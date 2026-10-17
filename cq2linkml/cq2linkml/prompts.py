@@ -76,10 +76,12 @@ TBOX_PROMPT = """你正在构建一个领域本体。给定一条能力问题及
   "classes": [
     {{
       "name": "PascalCase类名",
+      "label_zh": "简洁的纯中文类名，不含英文字母或编号",
       "description": "中文描述：该类代表什么现实世界概念",
       "attributes": [
         {{
           "name": "camelCase属性名",
+          "label_zh": "简洁的纯中文属性或关系名称，不含英文字母",
           "range": "string | integer | float | boolean | 另一个类名",
           "description": "简短的中文描述",
           "multivalued": false,

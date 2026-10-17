@@ -4,12 +4,16 @@ from __future__ import annotations
 import json
 import re
 import uuid
+import os
+import shutil
+import threading
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from .localization import display_metadata, complete_display_labels
 
 FONT_ROOT = Path('/Applications/Claude.app/Contents/Resources/fonts')
 FONT_FILES = {
@@ -118,7 +122,7 @@ def load_result(run_id: str, results: Path, runs: dict) -> dict:
     state = rec.get('state') or meta.get('state') or ('error' if outcome(status) == 'interrupted' else 'done')
     if state == 'running' and not rec:
         state = 'error'  # The server was restarted; do not claim an orphan is still running.
-    return {'state': state, 'run_id': rid, 'directory': directory.name,
+    result = {'state': state, 'run_id': rid, 'directory': directory.name,
             'title': meta.get('title') or task_title(source),
             'source_name': meta.get('source_name') or '原始材料.txt',
             'input_text': source, 'output_dir': str(directory),
@@ -134,10 +138,52 @@ def load_result(run_id: str, results: Path, runs: dict) -> dict:
             'validation': read_json(directory / 'validation_report.json', {}),
             'extraction': read_json(directory / 'stage_extract/extraction_result.json'),
             'instances': read_json(directory / 'stage_instances/instances.json')}
+    result['display_labels'] = display_metadata(result, read_json(directory / 'display_labels.json'))
+    return result
+
+
+def translation_client(prefs, payload):
+    from .cli import get_api_key
+    from .llm import LLMClient, PROVIDERS
+    provider = payload.get('provider') or prefs.get('provider', 'deepseek')
+    if provider not in PROVIDERS:raise ValueError('不支持此翻译服务商。')
+    key = payload.get('api_key') or get_api_key()[0]
+    return LLMClient(provider, payload.get('model') or prefs.get('model', 'deepseek-v4-pro'), key,
+                     cache_dir=Path(__file__).resolve().parent.parent / '.cache', use_cache=True)
 
 
 def create_router(get_results, get_runs, get_prefs) -> APIRouter:
     router = APIRouter()
+    translation_lock = threading.Lock()
+
+    @router.post('/api/localize/{run_id}')
+    def localize(run_id: str, request: Request, payload: dict | None = None):
+        origin = request.headers.get('origin')
+        if origin and urlsplit(origin).netloc != request.headers.get('host'):
+            raise HTTPException(403, '只允许从本机工作台补齐中文。')
+        directory = resolve_run(run_id, get_results(), get_runs())
+        if any(r.get('state') == 'running' for r in get_runs().values()):
+            raise HTTPException(409, '请等待当前构建完成后再补齐中文。')
+        if not translation_lock.acquire(blocking=False):
+            raise HTTPException(409, '正在补齐中文，请稍后重试。')
+        try:
+            result = load_result(run_id, get_results(), get_runs())
+            saved = read_json(directory / 'display_labels.json')
+            if not result['display_labels']['missing_count']:return result['display_labels']
+            translated = complete_display_labels(result, translation_client(get_prefs(), payload or {}), saved)
+            target = directory / 'display_labels.json'
+            if target.exists():shutil.copy2(target, directory / ('display_labels.backup-' + uuid.uuid4().hex[:8] + '.json'))
+            temporary = directory / ('.display_labels-' + uuid.uuid4().hex + '.tmp')
+            try:
+                temporary.write_text(json.dumps(translated, ensure_ascii=False, indent=2), encoding='utf-8')
+                os.replace(temporary, target)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return translated
+        except HTTPException:raise
+        except Exception:
+            raise HTTPException(502, '中文补齐未完成，请重试或检查模型配置；原结果保持不变。') from None
+        finally:translation_lock.release()
 
     @router.get('/api/ui-config')
     def ui_config():

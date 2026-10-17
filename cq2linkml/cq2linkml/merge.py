@@ -57,7 +57,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
         for cls in frag.classes:
             if cls.name not in classes_map:
                 classes_map[cls.name] = {
-                    "label": cls.name,
+                    "label": cls.label_zh or cls.name,
                     "definition": cls.description,
                     "aliases": [],
                     "source_cq_ids": [],
@@ -66,6 +66,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
                     "attrs": {},
                 }
             cm = classes_map[cls.name]
+            if cls.label_zh and cm['label'] == cls.name:
+                cm['label'] = cls.label_zh
             cm["source_cq_ids"].append(cq_id)
             if not cm["definition"] and cls.description:
                 cm["definition"] = cls.description
@@ -77,7 +79,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
             for attr in cls.attributes:
                 key = f"{cls.name}.{attr.name}"
                 attr_info = {
-                    "name": attr.name, "range": attr.range,
+                    "name": attr.name, "range": attr.range, "label_zh": attr.label_zh,
                     "description": attr.description,
                     "multivalued": attr.multivalued,
                     "evidence_quote": attr.evidence_quote,
@@ -88,6 +90,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
                 }
                 if key in cm["attrs"]:
                     existing = cm["attrs"][key]
+                    if attr.label_zh and not existing.get('label_zh'):
+                        existing['label_zh'] = attr.label_zh
                     if existing["range"] != attr.range:
                         # range 冲突
                         is_obj = (existing["range"] not in PRIMITIVES
@@ -150,12 +154,14 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
     for name, cm in classes_map.items():
         classes.append(IClass(
             id=name,
-            label=name,
+            label=cm['label'],
             definition=cm["definition"],
             aliases=cm["aliases"],
             source_cq_ids=list(set(cm["source_cq_ids"])),
             evidence_ids=cm["evidence_ids"],
             is_query_only=cm["is_query_only"],
+            bilingual={'label_zh': cm['label'] if cm['label'] != name else '',
+                       'definition_zh': cm['definition']},
         ))
 
     # 拆分 attributes 为 object 和 data properties
@@ -218,23 +224,25 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
             if is_obj:
                 object_properties.append(IObjectProperty(
                     id=prop_id,
-                    label=prop_id,
+                    label=attr.get('label_zh') or prop_id,
                     domain=cls_name,
                     range=r,
                     inverse_of="",
                     source_cq_ids=src_ids,
                     evidence_ids=ev_ids,
                     decision_type=attr["decision_type"],
+                    bilingual={'label_zh': attr.get('label_zh', ''), 'definition_zh': attr.get('description', '')},
                 ))
             else:
                 data_properties.append(IDataProperty(
                     id=prop_id,
-                    label=prop_id,
+                    label=attr.get('label_zh') or prop_id,
                     domain=cls_name,
                     datatype=r,
                     source_cq_ids=src_ids,
                     evidence_ids=ev_ids,
                     decision_type=attr["decision_type"],
+                    bilingual={'label_zh': attr.get('label_zh', ''), 'definition_zh': attr.get('description', '')},
                 ))
 
     # -----------------------------------------------------------------------

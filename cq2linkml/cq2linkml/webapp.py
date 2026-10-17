@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import os
 import re
 import threading
@@ -193,7 +194,13 @@ def history():
 
 @app.get("/studio", response_class=HTMLResponse)
 def studio():
-    return (STATIC_STUDIO / "index.html").read_text(encoding="utf-8")
+    page = (STATIC_STUDIO / "index.html").read_text(encoding="utf-8")
+    def versioned(match):
+        asset = STATIC_STUDIO / match.group(1)
+        version = hashlib.sha256(asset.read_bytes()).hexdigest()[:16]
+        return f'/static/studio/{match.group(1)}?v={version}'
+    page = re.sub(r'/static/studio/([A-Za-z0-9_./-]+\.(?:js|css))', versioned, page)
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 @app.get("/", include_in_schema=False)
 def index():
