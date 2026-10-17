@@ -102,6 +102,33 @@ def test_live_worker_leaves_output_creation_to_pipeline(tmp_path, monkeypatch):
         assert result['input_text'] == '进程 P1 处于运行态。'
 
 
+def test_request_key_never_replaces_process_environment(tmp_path, monkeypatch):
+    import os
+    import time
+    monkeypatch.setattr(webapp, 'RESULTS', tmp_path / 'results')
+    monkeypatch.setattr(webapp, '_runs', {})
+    monkeypatch.setenv('ONTOGPT_API_KEY', 'existing-environment-key')
+    observed = []
+
+    def pipeline(args, progress):
+        observed.append((getattr(args, 'api_key', None), os.environ['ONTOGPT_API_KEY']))
+        output = Path(args.output)
+        output.mkdir(parents=True)
+        (output / 'input.txt').write_text(Path(args.input).read_text())
+
+    monkeypatch.setattr(webapp, 'cli_run', pipeline)
+    with TestClient(webapp.app) as client:
+        run_id = client.post('/api/run', json={'text': '进程当前正在运行。', 'api_key': 'request-only-key'}).json()['run_id']
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and client.get('/api/status/' + run_id).json()['state'] == 'running':
+            time.sleep(.01)
+        assert observed == [('request-only-key', 'existing-environment-key')]
+        assert os.environ['ONTOGPT_API_KEY'] == 'existing-environment-key'
+        for path in (tmp_path / 'results').rglob('*'):
+            if path.is_file():
+                assert 'request-only-key' not in path.read_text()
+
+
 def test_recent_history_uses_activity_time_not_directory_name(studio):
     import os
     client, directory = studio

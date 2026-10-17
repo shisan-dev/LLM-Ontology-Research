@@ -8,14 +8,10 @@
 
 要求运行前保存失败记录。
 """
-import sys
 import json
 import yaml
 from pathlib import Path
 
-# 把项目根加入 sys.path
-PROJ_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJ_ROOT))
 
 from cq2linkml.schema import (
     IntermediateModel, IClass, IObjectProperty, IDataProperty,

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from .localization import display_metadata, complete_display_labels
+from .config import get_api_key, get_paths
 
 FONT_ROOT = Path('/Applications/Claude.app/Contents/Resources/fonts')
 FONT_FILES = {
@@ -143,13 +144,12 @@ def load_result(run_id: str, results: Path, runs: dict) -> dict:
 
 
 def translation_client(prefs, payload):
-    from .cli import get_api_key
     from .llm import LLMClient, PROVIDERS
     provider = payload.get('provider') or prefs.get('provider', 'deepseek')
     if provider not in PROVIDERS:raise ValueError('不支持此翻译服务商。')
     key = payload.get('api_key') or get_api_key()[0]
     return LLMClient(provider, payload.get('model') or prefs.get('model', 'deepseek-v4-pro'), key,
-                     cache_dir=Path(__file__).resolve().parent.parent / '.cache', use_cache=True)
+                     cache_dir=get_paths().cache, use_cache=True)
 
 
 def create_router(get_results, get_runs, get_prefs) -> APIRouter:

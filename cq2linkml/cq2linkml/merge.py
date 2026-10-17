@@ -35,7 +35,7 @@ except ImportError:
     pass
 
 
-def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateModel:
+def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[IntermediateModel, list[dict], list[dict]]:
     """合并所有片段 -> IntermediateModel（不做自动降级/第一个获胜）。
 
     冲突处理策略：
@@ -46,14 +46,10 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateMode
     - 对象/数据属性类型冲突：记录到 unresolved
     """
     classes_map: dict[str, dict] = {}  # name -> 聚合信息
-    prop_map: dict[str, dict] = {}     # object property key -> 聚合
-    dp_map: dict[str, dict] = {}       # data property key -> 聚合
     unresolved_list: list[dict] = []
-    all_cq_ids: list[str] = []
 
     for frag_idx, frag in enumerate(fragments):
         cq_id = f"CQ-{frag_idx + 1:03d}"
-        all_cq_ids.append(cq_id)
         for cls in frag.classes:
             if cls.name not in classes_map:
                 classes_map[cls.name] = {
@@ -301,7 +297,7 @@ def _mechanical_normalize(name: str) -> str:
 
 
 def _get_canonical(name: str) -> str:
-    """返回 canonical ID 或 None。"""
+    """返回已启用映射的 canonical ID，否则保留原名。"""
     lower = name.lower()
     if lower in _SEMANTIC_MERGE_MAP:
         canonical, active = _SEMANTIC_MERGE_MAP[lower]
@@ -363,8 +359,6 @@ def normalize_terms(
             canonical_map[orig] = orig
 
     # Step 2: 重写所有引用
-    unres_list = list(unresolved_list)
-
     # 重写类 ID（classes 列表直接修改）
     for cls in im.classes:
         orig_id = cls.id
@@ -398,25 +392,6 @@ def normalize_terms(
             cls_part = canonical_map.get(parts[0], parts[0])
             u.element = f"{cls_part}.{parts[1]}"
 
-    # 检查反向引用：如果两个属性因类合并而 domain 冲突
-    seen_props: dict[str, list[str]] = {}
-    for prop in im.object_properties:
-        seen_props.setdefault(prop.id, []).append(prop.domain)
-    for pid, domains in seen_props.items():
-        if len(domains) > 1:
-            unres_list.append({
-                "element": pid,
-                "reason": f"属性 {pid} 因类合并出现多个 domain：{domains}，"
-                         f"已分别保留各自的 domain（同一属性名在不同类中不等价时需进一步裁决）",
-                "candidates": [f"拆分为独立属性", "确认建模等价"],
-                "conflict_type": "domain_conflict_after_normalization",
-            })
-
-    # 构建 term_mapping 的 rewrite 部分（完整重写映射）
-    all_rewrites: dict[str, str] = {}
-    for tm in term_mapping:
-        all_rewrites.update(tm.get("rewrite", {}))
-
     return im, term_mapping
 
 
@@ -449,18 +424,6 @@ def build_linkml(im: IntermediateModel,
     # 如果没有 provided grounding，使用默认
     if grounding is None:
         grounding = {}
-
-    # 收集所有域类（非 primitive 的 range 引用）
-    all_class_names = {}
-    for cls in im.classes:
-        all_class_names[cls.id] = cls
-    # 额外收集 object_properties 中出现的 range（可能引用不存在于 classes 的类）
-    for op in im.object_properties:
-        if op.range not in all_class_names:
-            all_class_names[op.range] = None
-    for dp in im.data_properties:
-        if dp.datatype not in all_class_names:
-            all_class_names[dp.datatype] = None
 
     export_ids = export_property_ids(im)
 

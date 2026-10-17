@@ -1,5 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "llm-ontology-research"
 version = "0.1.0"
+description = "Evidence-aware CQ-driven ontology construction and local Studio"
+readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2,<3",
+    "PyYAML>=6,<7",
+    "rdflib>=7,<8",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+]
+
+[project.optional-dependencies]
+validation = ["linkml-runtime>=1.8,<2"]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "linkml-runtime>=1.8,<2"]
+
+[project.scripts]
+cq2linkml = "cq2linkml.cli:main"
+cq2linkml-studio = "cq2linkml.webapp:main"
+
+[tool.setuptools.packages.find]
+where = ["cq2linkml"]
+include = ["cq2linkml*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+cq2linkml = [
+    "static/studio/*.html", "static/studio/*.css", "static/studio/*.js",
+    "static/studio/vendor/*",
+    "fixtures/library/*.txt", "fixtures/library/*.md",
+    "fixtures/library/fake-responses/*.json", "fixtures/library/fake-responses/*.txt",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["cq2linkml/tests"]
+pythonpath = ["cq2linkml"]
+addopts = "-ra"

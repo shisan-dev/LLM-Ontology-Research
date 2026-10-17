@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import hashlib
-import os
 import re
 import threading
 import uuid
@@ -23,15 +22,16 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel as PyModel, Field
 
-from .cli import run as cli_run
-from .llm import PROVIDERS
-from .studio_service import create_router, list_history, load_result, resolve_run, read_json, task_title, outcome
+from .pipeline import run as cli_run
+from .config import get_paths, read_preferences
+from .studio_service import create_router, list_history, load_result, read_json, task_title
 
-PACKAGE_DIR = Path(__file__).resolve().parent
+_paths = get_paths()
+PACKAGE_DIR = _paths.package_dir
 PKG_ROOT = PACKAGE_DIR.parent
-PROJ_ROOT = PKG_ROOT.parent
-RESULTS = PROJ_ROOT / "api-results"
-LIBRARY_DATA = PKG_ROOT / "tests" / "library-test-data"
+PROJ_ROOT = _paths.project_root
+RESULTS = _paths.results
+LIBRARY_DATA = _paths.library_data
 FAKE_RESPONSES = LIBRARY_DATA / "fake-responses"
 STATIC_STUDIO = PACKAGE_DIR / "static" / "studio"
 
@@ -49,10 +49,7 @@ app.include_router(create_router(lambda: RESULTS, lambda: _runs, lambda: _read_p
 
 
 def _read_prefs() -> dict:
-    p = Path.home() / "Library" / "Application Support" / "OntologyStudio" / "preferences.json"
-    if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
-    return {"provider": "bit", "model": "deepseek-v4-flash"}
+    return read_preferences()
 
 
 class RunRequest(PyModel):
@@ -76,7 +73,6 @@ def _worker(run_id: str, req: RunRequest):
     rec = _runs[run_id]
     tmp_input: Path | None = None
     terminal_state = "error"
-    previous_key = os.environ.get("ONTOGPT_API_KEY")
     try:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         RESULTS.mkdir(parents=True, exist_ok=True)
@@ -89,11 +85,9 @@ def _worker(run_id: str, req: RunRequest):
         tmp_input = out_dir.parent / f".{run_id}-webinput.txt"
         tmp_input.write_text(req.text, encoding="utf-8")
 
-        if req.api_key:
-            os.environ["ONTOGPT_API_KEY"] = req.api_key
-
         args = argparse.Namespace(
             input=str(tmp_input), output=str(out_dir),
+            api_key=req.api_key,
             n_cqs=req.n_cqs, retries=3,
             provider=req.provider, model=req.model,
             no_cache=False, max_input_chars=50000,
@@ -116,10 +110,6 @@ def _worker(run_id: str, req: RunRequest):
         terminal_state = "error"
         rec["log"].append(f"\n运行停止：{e}")
     finally:
-        if previous_key is None:
-            os.environ.pop("ONTOGPT_API_KEY", None)
-        else:
-            os.environ["ONTOGPT_API_KEY"] = previous_key
         req.api_key = None
         if rec.get("output_dir"):
             meta_path = Path(rec["output_dir"]) / "studio.json"

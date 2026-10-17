@@ -1,8 +1,8 @@
-const {chromium}=require('/Users/a1/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
-const base=process.env.STUDIO_URL||'http://127.0.0.1:8770',out=path.resolve('.planning/studio-usability');
+const base=process.env.STUDIO_URL||'http://127.0.0.1:8766',out=path.resolve('.planning/studio-usability');fs.mkdirSync(out,{recursive:true});
 (async()=>{
- const b=await chromium.launch({headless:true,channel:'chrome'}),errors=[],badResources=[],checks=[];
+ const b=await chromium.launch({headless:true,...(process.env.STUDIO_BROWSER_CHANNEL?{channel:process.env.STUDIO_BROWSER_CHANNEL}:{})}),errors=[],badResources=[],checks=[];
  const context=await b.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce'});
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400&&!r.url().includes('/api/run'))badResources.push([r.status(),r.url()]);});
  let posts=0,payload=null,ready=false,deleted=false;
@@ -31,13 +31,13 @@ const base=process.env.STUDIO_URL||'http://127.0.0.1:8770',out=path.resolve('.pl
   await p.getByRole('tab',{name:/能力问题/}).click();assert((await p.locator('.question').innerText()).includes('N11'));await p.getByRole('tab',{name:/本体/}).click();assert((await p.locator('.class-list').innerText()).includes('节点'));
   await p.getByRole('tab',{name:/实例/}).click();await p.getByRole('textbox',{name:'搜索实例'}).fill('N22');assert.equal(await p.locator('tbody').first().locator('tr').count(),1);await p.getByRole('textbox',{name:'搜索实例'}).fill('');
   await p.reload();await p.waitForLoadState('networkidle');assert.equal(posts,1);assert((await p.locator('.submitted-text').innerText()).includes(text));
-  await p.locator('[data-action="export"]').click();assert.equal(await p.locator('dialog a[download]').count(),4);assert((await p.locator('dialog a').first().getAttribute('href')).includes('browsercheck1'));await p.keyboard.press('Escape');
+  await p.locator('[data-action="export"]').click();assert.deepEqual((await p.locator('dialog a[download]').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href').split('/').pop()))).sort(),['result.json','ontology.ttl','ontology.owl','template.yaml','report.md'].sort());assert((await p.locator('dialog a').first().getAttribute('href')).includes('browsercheck1'));await p.keyboard.press('Escape');
   checks.push('Current input/title/source survives reload; real-data tabs, relation endpoints, search, evidence and run-specific export');
   await p.evaluate(()=>document.fonts.ready);
   const cdp=await context.newCDPSession(p);await cdp.send('DOM.enable');await cdp.send('CSS.enable');const doc=await cdp.send('DOM.getDocument');const node=await cdp.send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'.submitted-text'});const platform=await cdp.send('CSS.getPlatformFontsForNode',{nodeId:node.nodeId});
-  assert(platform.fonts.some(f=>f.isCustomFont&&f.familyName.includes('Anthropic')),'Actual Anthropic font must render Latin glyphs');assert(platform.fonts.some(f=>f.familyName.includes('PingFang')),'Chinese fallback');fs.writeFileSync(out+'/fonts.json',JSON.stringify(platform,null,2));
+  if(fs.existsSync('/Applications/Claude.app/Contents/Resources/fonts'))assert(platform.fonts.some(f=>f.isCustomFont&&f.familyName.includes('Anthropic')),'Installed Anthropic font must render Latin glyphs');if(process.platform==='darwin')assert(platform.fonts.some(f=>f.familyName.includes('PingFang')),'Chinese fallback');assert(platform.fonts.length>0,'Text must render with available fonts');fs.writeFileSync(out+'/fonts.json',JSON.stringify(platform,null,2));
   await p.getByRole('button',{name:'切换到黑夜模式',exact:true}).click();assert.equal(await p.locator('body').evaluate(el=>getComputedStyle(el).color),'rgb(194, 192, 182)');await p.locator('#toast').evaluate(el=>el.hidden=true);await p.screenshot({path:out+'/result-dark.png',fullPage:true,animations:'disabled'});await p.getByRole('button',{name:'切换到白天模式',exact:true}).click();await p.screenshot({path:out+'/result-light.png',fullPage:true,animations:'disabled'});
-  checks.push('CDP confirms real Anthropic Sans and PingFang SC; softer dark body #c2c0b6');
+  checks.push('Available platform fonts verified, including local Claude fonts when installed; softer dark body #c2c0b6');
   await p.getByRole('button',{name:/删除任务：/}).first().click();await p.getByRole('button',{name:'取消',exact:true}).click();assert.equal(deleted,false);
   await p.getByRole('button',{name:/删除任务：/}).first().click();await p.locator('dialog').getByRole('button',{name:'删除任务',exact:true}).click();await p.waitForFunction(()=>location.hash==='#new');await p.reload();await p.waitForLoadState('networkidle');assert.equal(await p.locator('.history-row').count(),0);assert(await p.getByRole('heading',{name:'从一段材料开始'}).isVisible());checks.push('History delete cancellation, deletion, selected task cleared and stays absent after reload');
   await p.getByRole('button',{name:'搜索任务',exact:true}).click();assert(await p.getByRole('textbox',{name:'搜索任务',exact:true}).isVisible());await p.keyboard.press('Escape');

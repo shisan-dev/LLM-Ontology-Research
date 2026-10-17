@@ -18,6 +18,7 @@ set -euo pipefail
 
 PROJ_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PKG="$PROJ_ROOT/cq2linkml"
+RESULTS_ROOT="${CQ2LINKML_RESULTS_DIR:-${CQ2LINKML_PROJECT_ROOT:-$PROJ_ROOT}/api-results}"
 STUDIO_URL="http://127.0.0.1:8766/studio#new"
 ONTOGPT_ENV="${ONTOGPT_ENV:-/opt/homebrew/Caskroom/miniconda/base/envs/ontogpt}"
 
@@ -48,9 +49,9 @@ fi
 
 if [[ "${1:-}" == "--smoke" ]]; then
   echo "== 假 LLM 冒烟测试（不调 API、不烧钱）=="
-  exec "$ONTOGPT_ENV/bin/python" -m cq2linkml tests/library-test-data/input.txt \
-    --offline-response tests/library-test-data/fake-responses \
-    --output "$PROJ_ROOT/api-results/smoke-cq2linkml-$(date +%Y%m%d-%H%M%S)"
+  exec "$ONTOGPT_ENV/bin/python" -m cq2linkml cq2linkml/fixtures/library/input.txt \
+    --offline-response cq2linkml/fixtures/library/fake-responses \
+    --output "$RESULTS_ROOT/smoke-cq2linkml-$(date +%Y%m%d-%H%M%S)"
 fi
 
 INPUT="${1:?用法：bash scripts/run-cq2linkml.sh --web | --smoke | <输入文本>}"

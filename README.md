@@ -20,7 +20,18 @@ bash scripts/run-cq2linkml.sh --web
 /opt/homebrew/Caskroom/miniconda/base/envs/ontogpt
 ```
 
-其他位置可用 `ONTOGPT_ENV=/你的环境目录` 覆盖。该环境需有 FastAPI、Uvicorn、Pydantic 2、RDFLib、PyYAML；完整验证还使用 LinkML Runtime。当前依赖以该已有环境为准，根 `pyproject.toml` 尚不是完整的环境安装清单。
+其他位置可用 `ONTOGPT_ENV=/你的环境目录` 覆盖。
+
+新环境可以从项目根目录安装（Python 3.12 或以上）：
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+cq2linkml-studio
+```
+
+核心依赖和可选依赖由根 `pyproject.toml` 管理。只运行应用可安装 `'.[validation]'`；`dev` 额外包含测试工具。CLI 入口为 `cq2linkml <输入文件>`，也兼容 `python -m cq2linkml <输入文件>`。应用运行不需要 Node.js 或 OntoGPT/SPIRES。
 
 模型密钥在本机页面临时输入，或使用已有环境变量/钥匙串渠道；不要写入代码、Git 或浏览器持久化存储。
 
@@ -43,7 +54,12 @@ bash scripts/run-cq2linkml.sh --web
 | `cq2linkml/cq2linkml/static/studio/` | 唯一正式前端：界面、设置、关系图 |
 | `cq2linkml/cq2linkml/webapp.py` | FastAPI 服务与构建接口 |
 | `cq2linkml/cq2linkml/studio_service.py` | 历史、结果、下载和字体 |
-| `cq2linkml/cq2linkml/cli.py` | 构建流水线调度 |
+| `cq2linkml/cq2linkml/cli.py` | 命令行参数与兼容入口 |
+| `cq2linkml/cq2linkml/pipeline.py` | CLI 与 Web 共用的流水线调度 |
+| `cq2linkml/cq2linkml/config.py` | 运行路径、非敏感配置与凭证读取 |
+| `cq2linkml/cq2linkml/stages.py` / `extraction.py` | CQ、本体片段生成 / 实例抽取 |
+| `cq2linkml/cq2linkml/generation.py` / `offline.py` | 有界重试 / 显式离线响应回放 |
+| `cq2linkml/cq2linkml/fixtures/library/` | 随安装包提供的图书馆冒烟数据 |
 | `cq2linkml/cq2linkml/` 其余模块 | 模型调用、合并、证据、导出与校验 |
 | `api-ontology/` | 保留的旧基线算法、研究 API 辅助函数及测试；不再提供独立前端 |
 | `automatic-KG-creation-with-LLM/` | 原始研究基线 |
@@ -56,12 +72,16 @@ bash scripts/run-cq2linkml.sh --web
 在项目根目录运行（可按本机环境位置替换 Python 路径）：
 
 ```bash
-PYTHONPATH="$PWD/cq2linkml" /opt/homebrew/Caskroom/miniconda/base/envs/ontogpt/bin/python -m pytest cq2linkml/tests -q
+python -m pytest
 bash scripts/run-cq2linkml.sh --smoke
 ```
 
 离线冒烟使用固定图书馆夹具，不调用模型，不能代表自定义文本的真实效果。真实结果质量仍需核对证据、结构及领域语义。
 
+可选的浏览器开发检查使用 Node.js：`npm ci`、`npx playwright install chromium`，然后运行 `npm test`（语言与图数据检查）或 `npm run test:browser`（需已启动 Studio；构建请求使用测试拦截）。已有 Chrome 时可设置 `STUDIO_BROWSER_CHANNEL=chrome`。旧基线测试使用单独命令 `python -m pytest api-ontology`，其已知失败和架构边界见 [架构说明](docs/architecture.md)。
+
 构建结果右上角支持「中文 / 英文」切换，本体名称与定义、实例属性、关系图及图例使用同一套按任务保存的显示名称。中文为默认模式；旧任务若缺少中文，会显示「补齐中文」入口，使用当前模型补译并保存，日后查看或切换无需再次调用模型。编号、原文证据和导出的本体标识保留原值。
 
 OWL/RDF/XML 导出已有实现，但旧历史任务可能缺少 `.owl` 产物；任意自定义 API 构建仍有未接通部分。
+
+源码运行继续使用本仓库的历史与缓存位置；wheel 安装后默认把结果写入启动目录的 `api-results/`，不写入 `site-packages`。需要自定义时使用 `CQ2LINKML_PROJECT_ROOT`、`CQ2LINKML_RESULTS_DIR` 和 `CQ2LINKML_CACHE_DIR`，详情见 [架构说明](docs/architecture.md)。

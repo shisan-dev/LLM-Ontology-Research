@@ -8,12 +8,9 @@
 2. 同一类内同名属性 → 仍报错
 3. 重放真实失败的 TBox 响应 → 现在通过
 """
-import sys
 import json
 from pathlib import Path
 
-PROJ_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJ_ROOT))
 
 from cq2linkml.schema import (
     check_fragment_semantics, parse_fragment, TBoxFragment,
