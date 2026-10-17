@@ -1,0 +1,24 @@
+@prefix dlprov: <https://w3id.org/dlprov#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+dlprov:Dataset a owl:Class ;
+    rdfs:label "Dataset"^^xsd:string ;
+    rdfs:subClassOf prov:Entity .
+
+dlprov:Model a owl:Class ;
+    rdfs:label "Model"^^xsd:string ;
+    rdfs:subClassOf prov:Entity .
+
+dlprov:hasDataset a owl:ObjectProperty ;
+    rdfs:label "hasDataset"^^xsd:string .
+
+dlprov:modelName a owl:DatatypeProperty ;
+    rdfs:label "modelName"^^xsd:string .
+
+dlprov:isDatasetOf a owl:ObjectProperty ;
+    rdfs:label "isDatasetOf"^^xsd:string ;
+    owl:inverseOf dlprov:isDatasetOf .
+

@@ -1,0 +1,22 @@
+{
+  "competency_question": "What type of deep learning model is used and which frameworks implement it?",
+  "classes": [
+    {
+      "name": "Model",
+      "description": "The deep learning model used in the pipeline.",
+      "attributes": [
+        {"name": "modelType", "range": "string", "description": "Architecture, e.g. CNN.", "multivalued": false},
+        {"name": "framework", "range": "string", "description": "Implementation framework, e.g. PyTorch.", "multivalued": false},
+        {"name": "trainedOn", "range": "Hardware", "description": "Hardware used for training.", "multivalued": true}
+      ]
+    },
+    {
+      "name": "DataCollection",
+      "description": "An event of gathering raw data for the pipeline.",
+      "attributes": [
+        {"name": "collectionMethod", "range": "string", "description": "e.g. sensor recording, survey.", "multivalued": true},
+        {"name": "dataVolume", "range": "float", "description": "Volume in GB.", "multivalued": false}
+      ]
+    }
+  ]
+}

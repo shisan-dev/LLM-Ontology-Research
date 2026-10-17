@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>本体</title>
+<link rel="preload" href="/static/studio/style.css" as="style">
+<link rel="stylesheet" href="/studio-fonts.css">
+<link rel="stylesheet" href="/static/studio/style.css">
+<link rel="stylesheet" href="/static/studio/graph.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23d97757'/%3E%3Cpath d='M11 12l18 7-14 10-4-17' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">跳到主内容</a>
+<div class="app" id="app">
+ <aside class="sidebar" id="sidebar" aria-label="主导航"></aside>
+ <main id="main" tabindex="-1"><header class="topbar" id="topbar"></header><div id="page"></div></main>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"><header class="dialog-head"><h2 id="dialog-title"></h2><button class="ib" data-action="close-dialog" aria-label="关闭对话框">×</button></header><div id="dialog-body"></div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<input type="file" id="upload" accept=".txt,text/plain" hidden>
+<script src="/static/studio/icons.js"></script>
+<script src="/static/studio/settings.js"></script>
+<script src="/static/studio/vendor/dagre.min.js"></script>
+<script src="/static/studio/graph.js"></script>
+<script src="/static/studio/app.js"></script>
+</body></html>

@@ -1,0 +1,15 @@
+{
+  "competency_question": "借阅记录包含哪些信息（例如，借阅编号、借阅日期、归还日期）？",
+  "evidence_id": ["S3"],
+  "classes": [
+    {
+      "name": "BorrowingRecord",
+      "description": "一次借阅事件，关联一位读者和一本图书，记录借阅和归还日期。",
+      "attributes": [
+        {"name": "borrowingId", "range": "string", "description": "唯一的借阅编号", "multivalued": false, "evidence_quote": "每条借阅记录有一个唯一的借阅编号"},
+        {"name": "borrowDate", "range": "date", "description": "借阅日期", "multivalued": false, "evidence_quote": "并记录借阅日期"},
+        {"name": "returnDate", "range": "date", "description": "归还日期，在记录了归还信息时填写", "multivalued": false, "evidence_quote": "归还日期在记录了归还信息时填写"}
+      ]
+    }
+  ]
+}

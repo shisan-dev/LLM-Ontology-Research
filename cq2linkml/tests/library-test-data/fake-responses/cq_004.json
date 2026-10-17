@@ -1,0 +1,21 @@
+{
+  "competency_question": "读者和借阅记录之间是什么关系（哪条借阅记录属于哪位读者）？",
+  "evidence_id": ["S3", "S4"],
+  "classes": [
+    {
+      "name": "BorrowingRecord",
+      "description": "一次借阅事件，关联一位读者。",
+      "attributes": [
+        {"name": "borrowingId", "range": "string", "description": "唯一的借阅编号", "multivalued": false},
+        {"name": "reader", "range": "Reader", "description": "借阅该图书的读者", "multivalued": false, "evidence_quote": "关联一位读者"}
+      ]
+    },
+    {
+      "name": "Reader",
+      "description": "一个在图书馆办理登记的借阅者。",
+      "attributes": [
+        {"name": "readerId", "range": "string", "description": "唯一的读者编号", "multivalued": false}
+      ]
+    }
+  ]
+}

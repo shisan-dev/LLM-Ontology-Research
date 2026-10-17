@@ -1,0 +1,8 @@
+{
+  "triples": 13,
+  "classes": 2,
+  "self_inverse_properties": [
+    "https://w3id.org/dlprov#isDatasetOf"
+  ],
+  "note": "Original inverse-property semantics retained, not repaired."
+}

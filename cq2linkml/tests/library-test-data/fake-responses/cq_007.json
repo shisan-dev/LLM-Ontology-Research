@@ -1,0 +1,38 @@
+{
+  "competency_question": "读者、图书和借阅记录之间有哪些逆关系？有哪些约束条件？",
+  "evidence_id": ["S3", "S6"],
+  "classes": [
+    {
+      "name": "BorrowingRecord",
+      "description": "一次借阅事件，完整记录读者、图书和日期。",
+      "attributes": [
+        {"name": "borrowingId", "range": "string", "description": "唯一的借阅编号", "multivalued": false},
+        {"name": "reader", "range": "Reader", "description": "借阅者", "multivalued": false},
+        {"name": "book", "range": "Book", "description": "被借阅的图书", "multivalued": false},
+        {"name": "borrowDate", "range": "date", "description": "借阅日期", "multivalued": false},
+        {"name": "returnDate", "range": "date", "description": "归还日期", "multivalued": false},
+        {"name": "invalidBook", "range": "NonExistentClass", "description": "悬空range测试", "multivalued": false, "decision_type": "unconfirmed"}
+      ],
+      "inverse_relations": [
+        {"property_name": "reader", "inverse_range": "BorrowingRecord", "evidence_quote": "一条借阅记录属于一位读者，读者可以有多条借阅记录"},
+        {"property_name": "book", "inverse_range": "BorrowingRecord", "evidence_quote": "一本图书可以出现在多条借阅记录中"}
+      ],
+      "constraints": [
+        {"element": "BorrowingRecord.borrowingId", "constraint": "唯一性", "evidence_quote": "每条借阅记录有一个唯一的借阅编号", "support_status": "explicit"},
+        {"element": "Reader.readerId", "constraint": "唯一性", "evidence_quote": "每位读者有一个唯一的读者编号", "support_status": "explicit"},
+        {"element": "Book.title", "constraint": "必填", "evidence_quote": "记录了书名意味着书名是必填属性", "support_status": "unconfirmed"}
+      ]
+    },
+    {
+      "name": "Reader",
+      "description": "图书馆读者。读者与借阅者同义。",
+      "attributes": [
+        {"name": "readerId", "range": "string", "description": "读者编号", "multivalued": false},
+        {"name": "borrowings", "range": "BorrowingRecord", "description": "该读者的所有借阅记录", "multivalued": true, "evidence_quote": "一位读者可以有多条借阅记录"}
+      ],
+      "inverse_relations": [],
+      "constraints": []
+    }
+  ],
+  "unresolved": []
+}

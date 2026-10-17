@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tesseract · 本体构建模型</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --base: #0a0a0f; --surface: #0f0f1a; --card: #13132a; --accent: #6366f1; --cyan: #22d3ee; --teal: #2dd4bf; --border: #2a2a4a; --text: #e2e8f0; --text-dim: #64748b; --glow-accent: rgba(99,102,241,0.15); --glow-cyan: rgba(34,211,238,0.1); }
+body { font-family: -apple-system, "SF Pro", "Helvetica Neue", system-ui, sans-serif; background: var(--base); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.app { max-width: 1100px; margin: 0 auto; padding: 0 32px 0 80px; min-height: 100vh; }
+
+/* Floating sidebar (right side of left margin area) */
+.sidebar { position: fixed; left: 16px; top: 50%; transform: translateY(-50%); z-index: 10; }
+.sidebar-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; background: rgba(15,15,26,0.85); border: 1px solid var(--border); border-radius: 16px; padding: 16px 10px; box-shadow: 0 0 30px rgba(99,102,241,0.08); }
+.sidebar-inner .item { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all .3s cubic-bezier(.4,0,.2,1); cursor: pointer; }
+.sidebar-inner .item.active { background: var(--accent); box-shadow: 0 0 12px var(--glow-accent); }
+.sidebar-inner .item:hover { background: var(--accent); transform: scale(1.5); }
+.sidebar-label { font-size: 10px; color: var(--text-dim); writing-mode: vertical-rl; letter-spacing: 0.15em; }
+
+/* Header */
+.header { padding: 32px 0 24px; display: flex; justify-content: space-between; align-items: center; }
+.header h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.header .badge { display: flex; gap: 6px; }
+.header .badge span { font-size: 11px; padding: 4px 12px; border-radius: 100px; background: var(--card); border: 1px solid var(--border); color: var(--text-dim); }
+
+/* Input glow card */
+.input-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; transition: all .3s; }
+.input-card:focus-within { border-color: var(--accent); box-shadow: 0 0 24px var(--glow-accent); }
+.input-card textarea { width: 100%; background: transparent; border: none; resize: none; font-size: 15px; line-height: 1.7; color: var(--text); font-family: inherit; outline: none; min-height: 80px; }
+.input-card textarea::placeholder { color: var(--text-dim); }
+.input-card .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.input-card .footer .meta { font-size: 12px; color: var(--text-dim); }
+.input-card .footer .meta span { margin-right: 16px; }
+.input-card .footer .btn-go { background: linear-gradient(135deg, var(--accent), var(--cyan)); border: none; color: white; padding: 8px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: inherit; }
+.input-card .footer .btn-go:hover { transform: scale(1.04); box-shadow: 0 0 20px var(--glow-accent); }
+.input-card .footer .btn-go:active { transform: scale(0.97); }
+
+/* Data grid */
+.data-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+.data-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; transition: all .2s; }
+.data-cell:hover { border-color: var(--accent); box-shadow: 0 0 16px var(--glow-accent); }
+.data-cell .num { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
+.data-cell .num.accent { color: var(--accent); }
+.data-cell .num.cyan { color: var(--cyan); }
+.data-cell .num.teal { color: var(--teal); }
+.data-cell .lbl { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* Pill tabs */
+.pill-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+.pill-tabs button { padding: 6px 20px; border-radius: 100px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 13px; cursor: pointer; transition: all .2s; font-family: inherit; }
+.pill-tabs button.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 0 16px var(--glow-accent); }
+.pill-tabs button:hover:not(.active) { border-color: var(--accent); color: var(--text); }
+
+/* Entity cards grid */
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.entity-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; transition: all .25s; }
+.entity-card:hover { border-color: var(--cyan); box-shadow: 0 0 16px var(--glow-cyan); transform: translateY(-1px); }
+.entity-card .name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.entity-card .type { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+.entity-card .concept { display: inline-block; font-size: 11px; color: var(--cyan); margin-top: 8px; padding: 2px 8px; border-radius: 4px; background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.15); }
+
+/* Panels */
+.panel { display: none; }
+.panel.active { display: block; animation: fadeGlow .4s ease; }
+.panel pre { font-size: 13px; line-height: 1.6; color: var(--text-dim); white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+
+@keyframes fadeGlow { from { opacity: 0; filter: brightness(0.6); } to { opacity: 1; filter: brightness(1); } }
+
+/* Footer spacer */
+.footer-space { height: 48px; }
+
+@media (max-width: 768px) {
+  .app { padding: 0 20px; }
+  .sidebar { display: none; }
+  .data-grid { grid-template-columns: repeat(2, 1fr); }
+  .entity-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Floating sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-inner">
+      <span class="sidebar-label">历史</span>
+      <span class="item active" title="实验室设备"></span>
+      <span class="item" title="生物样本"></span>
+      <span class="item" title="化学试剂"></span>
+      <span class="item" title="仪器校准"></span>
+      <span class="item" title="安全审计"></span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <h1>本体构建模型</h1>
+    <div class="badge"><span>Ontology Builder</span><span>v2.1</span></div>
+  </div>
+
+  <!-- Input glow card -->
+  <div class="input-card">
+    <textarea id="inputText" placeholder="粘贴实验室文本，自动识别实体与概念…">离心机是实验室中用于分离混合物组分的常见设备。显微镜用于观察微观结构。实验室技术员负责维护这些精密仪器，并定期记录维修记录。离心机转子需要定期校准，显微镜镜头需要清洁保养。</textarea>
+    <div class="footer">
+      <div class="meta"><span id="charCount">79 字符</span><span>5 实体</span></div>
+      <button class="btn-go" onclick="analyze()">构建本体</button>
+    </div>
+  </div>
+
+  <!-- Data grid -->
+  <div class="data-grid">
+    <div class="data-cell"><div class="num accent">4</div><div class="lbl">概念分类</div></div>
+    <div class="data-cell"><div class="num cyan">3</div><div class="lbl">语义关系</div></div>
+    <div class="data-cell"><div class="num teal">2</div><div class="lbl">数据属性</div></div>
+    <div class="data-cell"><div class="num accent">12</div><div class="lbl">三元组</div></div>
+  </div>
+
+  <!-- Pill tabs -->
+  <div class="pill-tabs">
+    <button class="active" data-panel="overview" onclick="switchTab(this)">概览</button>
+    <button data-panel="raw" onclick="switchTab(this)">原始响应</button>
+    <button data-panel="ttl" onclick="switchTab(this)">TTL 输出</button>
+  </div>
+
+  <!-- Overview panel -->
+  <div class="panel active" id="panel-overview">
+    <div class="entity-grid">
+      <div class="entity-card"><div class="name">离心机</div><div class="type">设备</div><div class="concept">LabEquipment</div></div>
+      <div class="entity-card"><div class="name">显微镜</div><div class="type">设备</div><div class="concept">LabEquipment</div></div>
+      <div class="entity-card"><div class="name">实验室技术员</div><div class="type">人员</div><div class="concept">Personnel</div></div>
+      <div class="entity-card"><div class="name">离心机转子</div><div class="type">部件</div><div class="concept">Component</div></div>
+      <div class="entity-card"><div class="name">维修记录</div><div class="type">文档</div><div class="concept">Document</div></div>
+    </div>
+  </div>
+
+  <!-- Raw panel -->
+  <div class="panel" id="panel-raw">
+    <pre>{
+  "status": "success",
+  "triples_count": 12,
+  "entities": [
+    {"entity": "离心机", "type": "设备", "concept": "LabEquipment"},
+    {"entity": "显微镜", "type": "设备", "concept": "LabEquipment"},
+    {"entity": "实验室技术员", "type": "人员", "concept": "Personnel"},
+    {"entity": "离心机转子", "type": "部件", "concept": "Component"},
+    {"entity": "维修记录", "type": "文档", "concept": "Document"}
+  ],
+  "statistics": {"concepts": 4, "relationships": 3, "dataProperties": 2, "triples": 12}
+}</pre>
+  </div>
+
+  <!-- TTL panel -->
+  <div class="panel" id="panel-ttl">
+    <pre>@prefix owl: &lt;http://www.w3.org/2002/07/owl#&gt; .
+@prefix rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt; .
+@prefix lab: &lt;http://example.org/lab#&gt; .
+
+lab:离心机 rdf:type lab:LabEquipment .
+lab:显微镜 rdf:type lab:LabEquipment .
+lab:实验室技术员 rdf:type lab:Personnel .
+lab:离心机转子 rdf:type lab:Component .
+lab:维修记录 rdf:type lab:Document .
+lab:离心机 lab:用于分离 lab:混合物组分 .
+lab:实验室技术员 lab:维护 lab:离心机 .
+lab:显微镜 lab:需要 lab:清洁保养 .</pre>
+  </div>
+
+  <div class="footer-space"></div>
+</div>
+
+<script>
+function analyze() {
+  const btn = document.querySelector('.btn-go');
+  btn.textContent = '分析中…';
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = '构建本体';
+    btn.disabled = false;
+    document.querySelector('.pill-tabs button[data-panel="overview"]').click();
+  }, 1000);
+}
+
+function switchTab(el) {
+  document.querySelectorAll('.pill-tabs button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + el.dataset.panel).classList.add('active');
+}
+
+document.getElementById('inputText').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length + ' 字符';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "competency_question": "What preprocessing steps are performed before model training?",
+  "classes": [
+    {
+      "name": "Preprocessing",
+      "description": "A step transforming raw data before training.",
+      "attributes": [
+        {"name": "technique", "range": "string", "description": "e.g. normalization.", "multivalued": true},
+        {"name": "splitRatio", "range": "string", "description": "Train/val/test ratio, e.g. 70/15/15.", "multivalued": false},
+        {"name": "produces", "range": "DataSplit", "description": "The resulting data splits.", "multivalued": false}
+      ]
+    }
+  ]
+}

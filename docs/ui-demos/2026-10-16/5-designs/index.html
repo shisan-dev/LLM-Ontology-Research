@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>本体构建模型 · 5 Designs</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f7; color: #1d1d1f; -webkit-font-smoothing: antialiased; padding: 60px 24px; }
+.container { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+.sub { font-size: 16px; color: #86868b; margin-bottom: 48px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+.card { background: white; border-radius: 16px; overflow: hidden; transition: all .2s; text-decoration: none; color: inherit; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,.1); }
+.card .preview { height: 180px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #86868b; position: relative; overflow: hidden; }
+card .preview iframe { width: 100%; height: 100%; border: none; }
+.card .info { padding: 20px; }
+.card .info .name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.card .info .desc { font-size: 13px; color: #86868b; margin-top: 4px; line-height: 1.4; }
+.card .tag { display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 100px; background: #f0f0f0; margin-top: 8px; }
+
+/* Preview overlays */
+.preview-eidos { background: #ffffff; }
+.preview-tesseract { background: #0a0a0f; color: #e2e8f0; }
+.preview-raft { background: #f8f5f0; color: #2d2a24; font-family: Georgia, serif; }
+.preview-komorebi { background: #f5f0eb; color: #4a3f37; }
+.preview-void { background: #ffffff; color: #000000; font-weight: 700; }
+
+.preview-content { text-align: center; }
+.preview-content .big { font-size: 36px; font-weight: 700; line-height: 1; }
+.preview-content .small { font-size: 11px; margin-top: 4px; opacity: .5; letter-spacing: 0.1em; }
+.preview-content .decor { font-size: 10px; margin-top: 8px; opacity: .3; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>本体构建模型</h1>
+  <p class="sub">5 种视觉设计 · 第五次迭代</p>
+
+  <div class="grid">
+
+    <a class="card" href="design-1-eidos.html" target="_blank">
+      <div class="preview preview-eidos">
+        <div class="preview-content">
+          <div class="big" style="color:#007AFF;">Eidos</div>
+          <div class="small">ULTRAMINIMAL · APPLE</div>
+          <div class="decor">●●●●○ 顶端药丸导航</div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="name">Eidos</div>
+        <div class="desc">超极简 Apple 风格。白色空间、细字重、无边框。内容悬浮居中，导航为顶端药丸。</div>
+        <span class="tag">白 · 灰 · #007AFF</span>
+      </div>
+    </a>
+
+    <a class="card" href="design-2-tesseract.html" target="_blank">
+      <div class="preview preview-tesseract">
+        <div class="preview-content">
+          <div class="big" style="color:#6366f1;">Tesseract</div>
+          <div class="small">DARK MODE · DATA</div>
+          <div class="decor">○●●●● 浮动左侧栏</div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="name">Tesseract</div>
+        <div class="desc">深色数据中心风。深蓝底色、微光边框、数据卡片可悬停发光。</div>
+        <span class="tag">深色 · 靛蓝 · 青</span>
+      </div>
+    </a>
+
+    <a class="card" href="design-3-raft.html" target="_blank">
+      <div class="preview preview-raft">
+        <div class="preview-content">
+          <div class="big" style="color:#b8864e; font-style:italic;">Raft</div>
+          <div class="small" style="font-style:italic;">EDITORIAL · MAGAZINE</div>
+          <div class="decor" style="font-style:italic;">双栏排版</div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="name">Raft</div>
+        <div class="desc">暖色编辑/杂志风。暖米色底、衬线字体、双栏展开布局，像精美印刷品。</div>
+        <span class="tag">暖色 · 衬线 · 金色</span>
+      </div>
+    </a>
+
+    <a class="card" href="design-4-komorebi.html" target="_blank">
+      <div class="preview preview-komorebi">
+        <div class="preview-content">
+          <div class="big" style="color:#8a9a8a;">Komorebi</div>
+          <div class="small">JAPAN · TRANQUILITY</div>
+          <div class="decor">右侧垂直导航</div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="name">Komorebi</div>
+        <div class="desc">日本和风。右到左影响、竖向文字标签、纸纹理背景、鼠尾草绿与木色系。</div>
+        <span class="tag">自然 · 纸纹 · 右侧栏</span>
+      </div>
+    </a>
+
+    <a class="card" href="design-5-void.html" target="_blank">
+      <div class="preview preview-void">
+        <div class="preview-content">
+          <div class="big" style="color:#0044ff;">Void</div>
+          <div class="small">BRUTALIST · SWISS</div>
+          <div class="decor">顶部导航 · 零圆角</div>
+        </div>
+      </div>
+      <div class="info">
+        <div class="name">Void</div>
+        <div class="desc">极简粗野主义。黑白双色、零圆角、网格布局、超大字体、瑞士设计风。</div>
+        <span class="tag">黑白 · #0044FF · 网格</span>
+      </div>
+    </a>
+
+  </div>
+</div>
+</body>
+</html>

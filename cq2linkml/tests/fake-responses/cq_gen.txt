@@ -1,0 +1,8 @@
+[
+  "What data sources are used in the deep learning pipeline (e.g., public datasets, sensor recordings, surveys)?",
+  "What annotation techniques are applied to the data (e.g., bounding box annotation, instance segmentation)?",
+  "What preprocessing steps are performed before model training (e.g., normalization, cleaning, data splitting)?",
+  "What type of deep learning model is used and which frameworks implement it (e.g., CNN, PyTorch, TensorFlow)?",
+  "What hyperparameters and regularization methods are configured for training (e.g., learning rate, optimizer, dropout)?",
+  "Where is the trained model deployed and how is it evaluated (e.g., AWS, accuracy, precision, recall)?"
+]

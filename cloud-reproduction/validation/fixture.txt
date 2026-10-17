@@ -1,0 +1,4 @@
+Concepts: Dataset, Model
+Relationships: hasDataset
+DataProperties: modelName
+InverseProperties: isDatasetOf

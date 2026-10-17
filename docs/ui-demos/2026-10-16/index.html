@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>本体工作台 · 澄明</title>
+<link rel="stylesheet" href="refined.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><defs>
+<symbol id="i-network" viewBox="0 0 24 24"><path d="m8 7 7 3M8 8l1 8m3 2 5-5"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="11" r="3"/><circle cx="10" cy="19" r="3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8m-8 4h5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="m16 3 5 5L8 21H3v-5Zm-3 3 5 5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-lab" viewBox="0 0 24 24"><path d="M5 21V5h14v16M3 21h18M9 21v-5h6v5M9 8h1m4 0h1m-6 4h1m4 0h1"/></symbol>
+<symbol id="i-device" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="12" r="4"/><path d="M8 6h2m6 0h.01M12 8v4l3 2"/></symbol>
+<symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+<symbol id="i-tool" viewBox="0 0 24 24"><path d="M14 4a6 6 0 0 0-7 8L3 17a3 3 0 0 0 4 4l5-5a6 6 0 0 0 8-7l-4 3-4-4Z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 0-6-6l-4 4a4 4 0 0 0 0 6" transform="translate(3 1)"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h.1M3 12h.1M3 18h.1"/></symbol>
+<symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8a3 3 0 0 1 6 1c0 2-3 2-3 5m0 3v.1"/></symbol>
+</defs></svg>
+<div class="app">
+<aside class="sidebar">
+<a class="brand" href="./" aria-label="本体工作台首页"><span class="brand-symbol"><svg class="ico"><use href="#i-network"/></svg></span><span>本体工作台</span></a>
+<button class="new-project" data-action="new"><svg class="ico"><use href="#i-plus"/></svg>新建研究</button>
+<nav class="mainnav" aria-label="工作空间">
+<button class="navitem active" data-action="workspace"><svg class="ico"><use href="#i-grid"/></svg><span>工作空间</span><span class="nav-end">1</span></button>
+<button class="navitem" data-action="history"><svg class="ico"><use href="#i-history"/></svg><span>最近打开</span></button>
+</nav>
+<div class="side-label">当前研究</div>
+<button class="project" data-action="workspace"><span class="project-dot"></span><span>实验室设备</span><svg class="ico"><use href="#i-down"/></svg></button>
+<div class="project-tree"><button class="selected" data-tab="graph">构建结果<span>05</span></button><button data-action="source">原始材料<span>01</span></button></div>
+<div class="side-bottom"><div class="appearance"><button data-skin="pearl" class="active" aria-label="珍珠白外观" title="珍珠白"><span></span></button><button data-skin="linen" aria-label="暖纸色外观" title="暖纸色"><span></span></button><span id="skin-name">珍珠白</span></div><a class="compare" href="previous.html#studio">对比上一版 <span>↗</span></a><button class="profile" data-action="settings"><span class="avatar">研</span><span>个人工作空间<small>模型与偏好设置</small></span><svg class="ico"><use href="#i-settings"/></svg></button></div>
+</aside>
+<main>
+<header class="topbar"><div class="crumb">工作空间<span>/</span><b>实验室设备</b></div><div class="top-actions"><span class="demo-label">交互 Demo</span><button class="icon-btn" data-action="search" aria-label="搜索实例" title="搜索实例"><svg class="ico"><use href="#i-search"/></svg></button><button class="icon-btn mobile-settings" data-action="settings" aria-label="设置"><svg class="ico"><use href="#i-settings"/></svg></button></div></header>
+<div class="page-heading"><div><div class="eyebrow"><span class="tiny-dot"></span>知识构建 · 研究 001</div><h1>实验室设备<span class="title-dot">.</span></h1><p>实验室、设备与维修记录 · 2026年10月16日</p></div><div class="heading-right"><span class="completed"><svg class="ico"><use href="#i-check"/></svg>示例结果</span><button class="export-btn" data-action="export"><svg class="ico"><use href="#i-export"/></svg>导出<span class="desktop-only">结果</span></button></div></div>
+<div class="workspace">
+<section class="source-card" aria-label="原始材料"><div class="source-header"><div class="source-icon"><svg class="ico"><use href="#i-file"/></svg></div><div><h2>原始材料</h2><span>实验室设备.txt</span></div><button class="icon-btn" data-action="edit" aria-label="编辑材料" title="编辑材料"><svg class="ico"><use href="#i-edit"/></svg></button></div><div class="source-caption"><span>文本内容</span><span id="word-count"></span></div><div id="source-content"></div><div id="source-edit" hidden><label class="sr-only" for="editor">编辑原始文本</label><textarea id="editor" spellcheck="false"></textarea><button class="small-button" data-action="save-text">保存草稿</button></div><div class="source-note" id="source-note"><svg class="ico"><use href="#i-link"/></svg><span>选择结果，定位原文证据</span></div><div class="source-bottom"><button class="option" data-action="settings"><span>能力问题</span><span>自动生成<svg class="ico"><use href="#i-down"/></svg></span></button><button class="build-btn" data-action="preview">预览构建流程<svg class="ico"><use href="#i-arrow"/></svg></button><p class="demo-footnote">固定示例 · 不调用模型</p></div></section>
+<section class="result-card" aria-label="构建结果"><div class="result-tabs" role="tablist" aria-label="结果视图"><button role="tab" aria-selected="true" data-tab="graph"><svg class="ico"><use href="#i-network"/></svg>关系图</button><button role="tab" aria-selected="false" data-tab="entities">实例<span>5</span></button><button role="tab" aria-selected="false" data-tab="questions">能力问题<span>3</span></button><button role="tab" aria-selected="false" data-tab="issues">校验<span class="warning-count">1</span></button></div><div id="result-view" role="tabpanel" aria-label="关系图"></div></section>
+</div>
+<footer class="page-footer"><span><span class="tiny-dot"></span>本地设计预览<span class="footer-divider">/</span>基于已保存的实验室样例</span><span>澄明 <span class="revision">02</span></span></footer>
+</main>
+</div>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button class="icon-btn" data-action="close-dialog" aria-label="关闭"><svg class="ico"><use href="#i-close"/></svg></button></div><div id="dialog-body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file-input" accept=".txt,text/plain" hidden>
+<script src="refined.js"></script>
+</body>
+</html>

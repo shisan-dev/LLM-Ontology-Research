@@ -1,0 +1,22 @@
+{
+  "competency_question": "Where is the trained model deployed and how is it evaluated?",
+  "classes": [
+    {
+      "name": "Deployment",
+      "description": "The process of putting a trained model into production.",
+      "attributes": [
+        {"name": "platform", "range": "string", "description": "e.g. AWS, Azure.", "multivalued": false},
+        {"name": "containerized", "range": "boolean", "description": "Whether deployment uses a container.", "multivalued": false},
+        {"name": "deploys", "range": "Model", "description": "The model being deployed.", "multivalued": false}
+      ]
+    },
+    {
+      "name": "Evaluation",
+      "description": "Performance assessment of the trained model.",
+      "attributes": [
+        {"name": "metric", "range": "string", "description": "e.g. accuracy, precision, recall.", "multivalued": true},
+        {"name": "evaluates", "range": "Model", "description": "The model being evaluated.", "multivalued": false}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "mode": "offline-response",
+  "model": "deepseek-v4-flash-0910",
+  "base_url": "https://maas.bit.edu.cn/v1",
+  "input_mode": "text",
+  "input_file": "/Users/a1/LLM-Ontology-Research/api-ontology/示例文本.txt",
+  "input_characters": 68,
+  "max_tokens": 8192,
+  "prompt_sha256": "b03f1e3bd162ac2e14786bdec0c89146242c1adb8395d73ed7885321510c9a1b",
+  "ontology_source_sha256": "e67f72dc046bb542562dfe012c516a9f8419887df26a66b4708324e743e93e3d"
+}

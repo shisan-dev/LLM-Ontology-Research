@@ -1,0 +1,50 @@
+const {chromium}=require('/Users/a1/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const fs=require('fs'),assert=require('assert/strict'),path=require('path');
+const base=process.env.STUDIO_URL||'http://127.0.0.1:8770',out=path.resolve('.planning/studio-usability');
+(async()=>{
+ const b=await chromium.launch({headless:true,channel:'chrome'}),errors=[],badResources=[],checks=[];
+ const context=await b.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce'});
+ const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400&&!r.url().includes('/api/run'))badResources.push([r.status(),r.url()]);});
+ let posts=0,payload=null,ready=false,deleted=false;
+ const history=()=>({runs:deleted?[]:[{dir:'20261017-020000-browsercheck1-cq2linkml-web',run_id:'browsercheck1',title:'操作系统试用',status:ready?'success':'running'}]});
+ const result=()=>({state:'done',run_id:'browsercheck1',title:payload?.title||'操作系统试用',input_text:payload?.text||'',source_name:payload?.source_name||'原始材料.txt',status:{stages:{stage_sources:'success',stage_cq:'success',stage_tbox:'success',stage_merge:'success',stage_extract:'success',stage_instances:'success'}},intermediate_model:{classes:[{id:'Node',label:'节点',definition:'树节点'}],object_properties:[{id:'leftChild',domain:'Node',range:'Node'}],data_properties:[]},merge_log:{classes:1},sources:{segments:[{segment_id:'S1',content:payload?.text||''}]},cqs:[{question:'N11 的左孩子是什么？',evidence_ids:['S1'],answerability:'answerable'}],instances:{entities:[{entity_id:'N11',class_name:'Node',label:'根节点',attributes:[{attr_name:'key',value:'11'}],evidence_quote:'N11 的左孩子是 N22'},{entity_id:'N22',class_name:'Node',label:'左孩子',attributes:[],evidence_quote:'N11 的左孩子是 N22'}],relations:[{source_id:'N11',property_name:'leftChild',target_id:'N22',evidence_quote:'N11 的左孩子是 N22'}]},validation:{unresolved:[]},ontology:'@prefix : <https://example.test/> .',template:'id: test',report:'# Test result'});
+ await p.route('**/api/history',r=>r.fulfill({json:history()}));
+ await p.route('**/api/history/*',r=>{assert.equal(r.request().method(),'DELETE');deleted=true;return r.fulfill({json:{deleted:true,run_id:'browsercheck1'}});});
+ await p.route('**/api/run',async r=>{posts++;payload=r.request().postDataJSON();await new Promise(resolve=>setTimeout(resolve,150));return r.fulfill({json:{run_id:'browsercheck1'}});});
+ await p.route('**/api/status/browsercheck1',r=>r.fulfill({json:{state:ready?'done':'running',stage:ready?7:2,log:['[2/7] 构建本体片段']}}));
+ await p.route('**/api/result/browsercheck1',r=>r.fulfill({json:result()}));
+ try{
+  await p.goto(base+'/studio#new');await p.waitForLoadState('networkidle');await p.locator('#prompt').waitFor();
+  assert.equal(await p.getByRole('button',{name:'工作空间',exact:true}).count(),0);assert.equal(await p.getByRole('button',{name:'查看示例',exact:true}).count(),0);assert.equal(await p.getByRole('button',{name:'添加文本',exact:true}).count(),0);assert.equal(await p.locator('.new-actions').count(),0);assert.equal(await p.locator('[data-action="about"]').count(),0);
+  await p.screenshot({path:out+'/new-light.png',fullPage:true,animations:'disabled'});
+  await p.locator('.send').click();assert.equal(posts,0);
+  const chooser=p.waitForEvent('filechooser');await p.getByRole('button',{name:'添加文本文件',exact:true}).click();const file=await chooser;
+  const text='数据结构实验：二叉树 T9 中，N11 的左孩子是 N22。中文 Process 调度。';
+  await file.setFiles({name:'操作系统试用.txt',mimeType:'text/plain',buffer:Buffer.from(text)});await p.waitForFunction(text=>document.querySelector('#prompt').value===text,text);assert.equal(await p.locator('#prompt').inputValue(),text);assert(await p.locator('.upload-chip').isVisible());
+  await p.locator('#prompt').dispatchEvent('keydown',{key:'Enter',isComposing:true});assert.equal(posts,0);
+  await p.locator('.send').click();await p.waitForFunction(()=>location.hash.includes('browsercheck1'));
+  assert.equal(posts,1);assert.equal(payload.smoke,false);assert.equal(payload.text,text);assert.equal(payload.source_name,'操作系统试用.txt');assert.equal(await p.locator('.send').isDisabled(),true);assert((await p.locator('.submitted-text').innerText()).includes('N11 的左孩子是 N22'));
+  await p.locator('#composer').dispatchEvent('submit');assert.equal(posts,1);
+  ready=true;await p.locator('.rg-node').first().waitFor();await p.getByRole('tab',{name:/^实例/}).click();await p.locator('td.identifier').first().waitFor();assert((await p.locator('.list-head').innerText()).includes('2 个实例 · 1 条关系'));assert((await p.locator('.submitted-text').innerText()).includes(text));assert(!(await p.locator('#page').innerText()).includes('实验室设备'));assert(!(await p.locator('#page').innerText()).includes('草稿已保存'));assert.equal(await p.locator('#topbar h1').innerText(),'操作系统试用');assert.equal(await p.locator('.send').isDisabled(),false);
+  checks.push('Arrow submits uploaded text once to /api/run; no draft action, duplicate buttons or sample result; IME guard and busy state');
+  await p.locator('.evidence-link').first().click();assert((await p.locator('.source-paragraph.focused').innerText()).includes(text));await p.keyboard.press('Escape');
+  await p.getByRole('tab',{name:/能力问题/}).click();assert((await p.locator('.question').innerText()).includes('N11'));await p.getByRole('tab',{name:/本体/}).click();assert((await p.locator('.class-list').innerText()).includes('节点'));
+  await p.getByRole('tab',{name:/实例/}).click();await p.getByRole('textbox',{name:'搜索实例'}).fill('N22');assert.equal(await p.locator('tbody').first().locator('tr').count(),1);await p.getByRole('textbox',{name:'搜索实例'}).fill('');
+  await p.reload();await p.waitForLoadState('networkidle');assert.equal(posts,1);assert((await p.locator('.submitted-text').innerText()).includes(text));
+  await p.locator('[data-action="export"]').click();assert.equal(await p.locator('dialog a[download]').count(),4);assert((await p.locator('dialog a').first().getAttribute('href')).includes('browsercheck1'));await p.keyboard.press('Escape');
+  checks.push('Current input/title/source survives reload; real-data tabs, relation endpoints, search, evidence and run-specific export');
+  await p.evaluate(()=>document.fonts.ready);
+  const cdp=await context.newCDPSession(p);await cdp.send('DOM.enable');await cdp.send('CSS.enable');const doc=await cdp.send('DOM.getDocument');const node=await cdp.send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'.submitted-text'});const platform=await cdp.send('CSS.getPlatformFontsForNode',{nodeId:node.nodeId});
+  assert(platform.fonts.some(f=>f.isCustomFont&&f.familyName.includes('Anthropic')),'Actual Anthropic font must render Latin glyphs');assert(platform.fonts.some(f=>f.familyName.includes('PingFang')),'Chinese fallback');fs.writeFileSync(out+'/fonts.json',JSON.stringify(platform,null,2));
+  await p.getByRole('button',{name:'切换到黑夜模式',exact:true}).click();assert.equal(await p.locator('body').evaluate(el=>getComputedStyle(el).color),'rgb(194, 192, 182)');await p.locator('#toast').evaluate(el=>el.hidden=true);await p.screenshot({path:out+'/result-dark.png',fullPage:true,animations:'disabled'});await p.getByRole('button',{name:'切换到白天模式',exact:true}).click();await p.screenshot({path:out+'/result-light.png',fullPage:true,animations:'disabled'});
+  checks.push('CDP confirms real Anthropic Sans and PingFang SC; softer dark body #c2c0b6');
+  await p.getByRole('button',{name:/删除任务：/}).first().click();await p.getByRole('button',{name:'取消',exact:true}).click();assert.equal(deleted,false);
+  await p.getByRole('button',{name:/删除任务：/}).first().click();await p.locator('dialog').getByRole('button',{name:'删除任务',exact:true}).click();await p.waitForFunction(()=>location.hash==='#new');await p.reload();await p.waitForLoadState('networkidle');assert.equal(await p.locator('.history-row').count(),0);assert(await p.getByRole('heading',{name:'从一段材料开始'}).isVisible());checks.push('History delete cancellation, deletion, selected task cleared and stays absent after reload');
+  await p.getByRole('button',{name:'搜索任务',exact:true}).click();assert(await p.getByRole('textbox',{name:'搜索任务',exact:true}).isVisible());await p.keyboard.press('Escape');
+  await p.locator('#sidebar').getByRole('link',{name:'设置',exact:true}).click();await p.locator('#provider-form').waitFor();await p.getByRole('link',{name:'外观',exact:true}).click();await p.getByRole('button',{name:'跟随系统',exact:true}).click();await p.emulateMedia({colorScheme:'dark'});await p.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await p.getByRole('button',{name:'白天',exact:true}).click();await p.getByRole('button',{name:'返回',exact:true}).click();await p.locator('#prompt').waitFor();
+  for(const [width,height] of [[1440,940],[1280,900],[1024,768],[768,900],[390,844]]){await p.setViewportSize({width,height});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'viewport '+width);}
+  await p.screenshot({path:out+'/new-mobile.png',fullPage:true,animations:'disabled'});await p.getByRole('button',{name:'展开侧边栏',exact:true}).click();assert(await p.locator('dialog.nav-dialog').isVisible());await p.locator('dialog').getByRole('link',{name:'设置',exact:true}).click();await p.locator('#provider-form').waitFor();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await p.screenshot({path:out+'/settings-mobile.png',fullPage:true,animations:'disabled'});
+  assert.deepEqual(errors,[]);assert.deepEqual(badResources,[]);checks.push('Search/settings, system theme, five viewports, mobile navigation; no console errors or missing assets');
+  fs.writeFileSync(out+'/browser-checks.json',JSON.stringify({checks,errors,badResources,posts,apiMode:'Browser requests intercepted for deterministic interaction tests; live E2E checked separately.'},null,2));console.log('PASS',checks.length,'browser groups; platform fonts:',platform.fonts.map(f=>f.familyName).join(', '));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

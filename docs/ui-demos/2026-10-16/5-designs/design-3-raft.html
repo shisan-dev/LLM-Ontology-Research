@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raft · 本体构建模型</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #f8f5f0;
+  --fg: #2d2a24;
+  --accent: #b8864e;
+  --accent-light: rgba(184,134,78,0.1);
+  --gray-1: #f0ece4;
+  --gray-2: #ddd8ce;
+  --gray-3: #9a948a;
+  --gray-4: #5a554a;
+  --card: #ffffff;
+}
+body {
+  font-family: "Noto Serif SC", "Georgia", "Times New Roman", serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+.app { max-width: 1100px; margin: 0 auto; padding: 0; min-height: 100vh; }
+
+/* Header */
+.header { padding: 48px 32px 12px; border-bottom: 1px solid var(--gray-2); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.header h1 { font-family: "Noto Serif SC", "Georgia", "Times New Roman", serif; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); }
+.header .meta { font-size: 13px; color: var(--gray-3); }
+
+/* Two-column spread */
+.spread { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: calc(100vh - 120px); }
+.spread > div { padding: 32px; overflow-y: auto; }
+
+/* Left column - input */
+.input-section { border-right: 1px solid var(--gray-2); }
+.input-section h2 { font-family: "Noto Serif SC", "Georgia", "Times New Roman", serif; font-size: 14px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+.input-section textarea { width: 100%; border: none; background: var(--card); resize: none; font-size: 14px; line-height: 1.9; color: var(--fg); font-family: inherit; outline: none; min-height: 200px; padding: 16px; border-radius: 4px; border: 1px solid var(--gray-2); }
+.input-section textarea::placeholder { color: var(--gray-3); }
+.input-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.char-count { font-size: 12px; color: var(--gray-3); font-family: "SF Mono", "Menlo", monospace; }
+.btn-submit { background: var(--accent); color: white; border: none; padding: 10px 28px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: "Inter", sans-serif; letter-spacing: 0.02em; }
+.btn-submit:hover { opacity: .85; }
+
+/* Right column - output */
+.output-section { }
+.issue-number { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 4px; font-family: "SF Mono", "Menlo", monospace; }
+.issue-date { font-size: 11px; color: var(--gray-3); margin-bottom: 16px; font-family: "SF Mono", "Menlo", monospace; }
+.stats { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+.stat-item { background: var(--card); border: 1px solid var(--gray-2); padding: 8px 16px; display: flex; flex-direction: column; align-items: center; min-width: 64px; }
+.stat-item .num { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); }
+.stat-item .lbl { font-size: 10px; color: var(--gray-3); margin-top: 2px; letter-spacing: 0.02em; text-transform: uppercase; }
+
+/* Tabs */
+.tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 1px solid var(--gray-2); }
+.tab { padding: 8px 20px; font-size: 13px; color: var(--gray-3); cursor: pointer; transition: all .2s; background: transparent; border: none; font-family: "Inter", sans-serif; letter-spacing: 0.03em; position: relative; }
+.tab::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transition: transform .2s; }
+.tab.active { color: var(--fg); font-weight: 600; }
+.tab.active::after { transform: scaleX(1); }
+.tab:hover:not(.active) { color: var(--fg); }
+
+/* Entity list */
+.entity-list { }
+.entity-item { padding: 12px 0; border-bottom: 1px solid var(--gray-2); display: flex; justify-content: space-between; align-items: center; }
+.entity-item:last-child { border-bottom: none; }
+.entity-name { font-size: 15px; font-weight: 600; }
+.entity-type { font-size: 12px; color: var(--accent); }
+.entity-concept { font-size: 12px; color: var(--gray-3); font-family: "SF Mono", "Menlo", monospace; }
+
+/* Panels */
+.panel { display: none; }
+.panel.active { display: block; }
+.panel pre { font-size: 13px; line-height: 1.6; color: var(--gray-4); white-space: pre-wrap; background: var(--card); border: 1px solid var(--gray-2); padding: 16px; }
+
+/* Mobile toggle */
+.mobile-toggle { display: none; padding: 4px 32px 16px; }
+.mobile-toggle button { padding: 8px 0; font-size: 13px; font-weight: 600; letter-spacing: 0.05em; color: var(--accent); background: transparent; border: none; cursor: pointer; font-family: "Inter", sans-serif; }
+.mobile-toggle button::before { content: '← '; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .spread { grid-template-columns: 1fr; }
+  .spread > div { padding: 20px; overflow-y: visible; }
+  .input-section { border-right: none; border-bottom: 1px solid var(--gray-2); }
+  .mobile-toggle { display: block; }
+}
+
+/* Animations */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.spread > div:nth-child(1) { animation: fadeIn .4s cubic-bezier(.4,0,.2,1); }
+.spread > div:nth-child(2) { animation: fadeIn .4s cubic-bezier(.4,0,.2,1) .1s both; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="header">
+    <h1>领域本体编辑器</h1>
+    <div class="meta">第三版 · 杂志风格</div>
+  </header>
+
+  <div class="spread">
+    <!-- Input column -->
+    <div class="input-section">
+      <h2>资料来源</h2>
+      <textarea id="inputText" placeholder="粘贴或输入需要构建本体的文本内容…">离心机是实验室中用于分离混合物组分的常见设备。显微镜用于观察微观结构。实验室技术员负责维护这些精密仪器，并定期记录维修记录。离心机转子需要定期校准，显微镜镜头需要清洁保养。</textarea>
+      <div class="input-footer">
+        <span class="char-count" id="charCount">79 字符</span>
+        <button class="btn-submit" onclick="analyze()">构建本体</button>
+      </div>
+    </div>
+
+    <!-- Output column -->
+    <div class="output-section">
+      <div class="issue-number">Insight #09</div>
+      <div class="issue-date">2024年3月21日 · 第3版</div>
+
+      <div class="stats">
+        <div class="stat-item"><span class="num">4</span><span class="lbl">概念</span></div>
+        <div class="stat-item"><span class="num">3</span><span class="lbl">关系</span></div>
+        <div class="stat-item"><span class="num">2</span><span class="lbl">属性</span></div>
+        <div class="stat-item"><span class="num">12</span><span class="lbl">三元组</span></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-panel="overview" onclick="switchTab(this)">概览</button>
+        <button class="tab" data-panel="raw" onclick="switchTab(this)">原始响应</button>
+        <button class="tab" data-panel="ttl" onclick="switchTab(this)">TTL 输出</button>
+      </div>
+
+      <!-- Panel: Overview -->
+      <div class="panel active" id="panel-overview">
+        <div class="entity-list">
+          <div class="entity-item">
+            <div><span class="entity-name">离心机</span> <span class="entity-type">设备</span></div>
+            <span class="entity-concept">LabEquipment</span>
+          </div>
+          <div class="entity-item">
+            <div><span class="entity-name">显微镜</span> <span class="entity-type">设备</span></div>
+            <span class="entity-concept">LabEquipment</span>
+          </div>
+          <div class="entity-item">
+            <div><span class="entity-name">实验室技术员</span> <span class="entity-type">人员</span></div>
+            <span class="entity-concept">Personnel</span>
+          </div>
+          <div class="entity-item">
+            <div><span class="entity-name">离心机转子</span> <span class="entity-type">部件</span></div>
+            <span class="entity-concept">Component</span>
+          </div>
+          <div class="entity-item">
+            <div><span class="entity-name">维修记录</span> <span class="entity-type">文档</span></div>
+            <span class="entity-concept">Document</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Raw -->
+      <div class="panel" id="panel-raw">
+        <pre>{
+  "status": "success",
+  "triples_count": 12,
+  "entities": [
+    {"entity": "离心机", "type": "设备", "concept": "LabEquipment"},
+    {"entity": "显微镜", "type": "设备", "concept": "LabEquipment"},
+    {"entity": "实验室技术员", "type": "人员", "concept": "Personnel"},
+    {"entity": "离心机转子", "type": "部件", "concept": "Component"},
+    {"entity": "维修记录", "type": "文档", "concept": "Document"}
+  ],
+  "statistics": {"concepts": 4, "relationships": 3, "dataProperties": 2, "triples": 12}
+}</pre>
+      </div>
+
+      <!-- Panel: TTL -->
+      <div class="panel" id="panel-ttl">
+        <pre>@prefix owl: &lt;http://www.w3.org/2002/07/owl#&gt; .
+@prefix rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt; .
+@prefix lab: &lt;http://example.org/lab#&gt; .
+
+lab:离心机 rdf:type lab:LabEquipment .
+lab:显微镜 rdf:type lab:LabEquipment .
+lab:实验室技术员 rdf:type lab:Personnel .
+lab:离心机转子 rdf:type lab:Component .
+lab:维修记录 rdf:type lab:Document .
+lab:离心机 lab:用于分离 lab:混合物组分 .
+lab:实验室技术员 lab:维护 lab:离心机 .
+lab:显微镜 lab:需要 lab:清洁保养 .</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="mobile-toggle">
+    <button onclick="toggleMobile()">查看输入区</button>
+  </div>
+
+<script>
+function analyze() {
+  const btn = document.querySelector('.btn-submit');
+  btn.textContent = '分析中…';
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = '构建本体';
+    btn.disabled = false;
+    document.querySelector('.tab[data-panel="overview"]').click();
+  }, 800);
+}
+
+function switchTab(el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + el.dataset.panel).classList.add('active');
+}
+
+document.getElementById('inputText').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length + ' 字符';
+});
+
+let mobileView = 'output';
+function toggleMobile() {
+  const input = document.querySelector('.input-section');
+  const output = document.querySelector('.output-section');
+  const btn = document.querySelector('.mobile-toggle button');
+  if (mobileView === 'output') {
+    input.style.display = 'block';
+    output.style.display = 'none';
+    btn.innerHTML = '查看输出区 →';
+    mobileView = 'input';
+  } else {
+    input.style.display = '';
+    output.style.display = '';
+    btn.innerHTML = '← 查看输入区';
+    mobileView = 'output';
+  }
+}
+</script>
+</body>
+</html>

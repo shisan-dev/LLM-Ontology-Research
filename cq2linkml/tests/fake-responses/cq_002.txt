@@ -1,0 +1,14 @@
+{
+  "competency_question": "What annotation techniques are applied to the data?",
+  "classes": [
+    {
+      "name": "Annotation",
+      "description": "A labeling activity applied to raw data.",
+      "attributes": [
+        {"name": "technique", "range": "string", "description": "e.g. bounding box annotation.", "multivalued": true},
+        {"name": "appliedTo", "range": "DataCollection", "description": "The data being annotated.", "multivalued": false},
+        {"name": "annotatorCount", "range": "integer", "description": "Number of independent annotators.", "multivalued": false}
+      ]
+    }
+  ]
+}

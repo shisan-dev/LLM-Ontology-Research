@@ -1,0 +1,31 @@
+{
+  "competency_question": "哪些读者借阅了哪些图书（通过借阅记录查询）？",
+  "evidence_id": ["S3", "S4", "S5", "S6"],
+  "classes": [
+    {
+      "name": "BorrowingRecord",
+      "description": "一次借阅事件，完整记录读者、图书和日期。",
+      "attributes": [
+        {"name": "borrowingId", "range": "string", "description": "唯一的借阅编号", "multivalued": false},
+        {"name": "reader", "range": "Reader", "description": "借阅者", "multivalued": false},
+        {"name": "book", "range": "Book", "description": "被借阅的图书", "multivalued": false},
+        {"name": "borrowDate", "range": "date", "description": "借阅日期", "multivalued": false},
+        {"name": "returnDate", "range": "date", "description": "归还日期", "multivalued": false}
+      ]
+    },
+    {
+      "name": "Reader",
+      "description": "图书馆读者",
+      "attributes": [
+        {"name": "readerId", "range": "string", "description": "读者编号", "multivalued": false}
+      ]
+    },
+    {
+      "name": "Book",
+      "description": "图书馆图书",
+      "attributes": [
+        {"name": "shelfId", "range": "string", "description": "馆藏编号", "multivalued": false}
+      ]
+    }
+  ]
+}

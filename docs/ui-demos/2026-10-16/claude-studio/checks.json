@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-10-16T14:03:41.818Z",
+  "checks": [
+    "Sidebar collapse/reopen and theme persist after reload",
+    "Graph selection/evidence, pan/zoom, ontology layer, tables, CQs, warning, keyboard tabs and resizer",
+    "Custom provider create/save/default/model selection, protocol/address validation, theme system following, build settings",
+    "Secret visibility/clear, memory-only across views, absent from storage, cleared on reload",
+    "Provider delete, input composition guard, file import, drafts, search, new task and sample JSON export",
+    "Six viewports without horizontal overflow, mobile drawer/chat/results/settings, standalone file://"
+  ],
+  "javascriptErrors": [],
+  "externalOrApiRequests": []
+}

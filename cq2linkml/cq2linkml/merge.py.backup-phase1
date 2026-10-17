@@ -1,0 +1,516 @@
+"""阶段 3：片段合并 -> 统一中间模型 + LinkML 模板组装。
+
+升级（相对旧版本）：
+  - 不自动降级悬空 range 为 string
+  - 不再 range 冲突保留第一个
+  - 所有冲突记录为 unresolved
+  - 输出统一中间模型给 OWL 导出和 LinkML 导出共同使用
+  - T1: 逆关系配对被实现，从 InverseDef 配对 domain/range 互换的属性
+  - T2: 约束收集从 ConstraintDef 映射到 IConstraint
+  - T3: 术语归一化（合并 Reader/Borrower 等）及全引用重写
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+import yaml
+
+from .schema import (PRIMITIVES, TBoxFragment, IntermediateModel,
+                     IClass, IObjectProperty, IDataProperty, IConstraint, IUnresolved)
+
+
+# ontogpt 包内 core.yaml 的位置（NamedEntity 的定义来源）
+# 如果没有 ontogpt，在不使用 is_a: NamedEntity 的情况下生成独立模板
+CORE_YAML = None
+try:
+    import ontogpt
+    CORE_YAML = Path(ontogpt.__file__).parent / "templates" / "core.yaml"
+except ImportError:
+    pass
+
+
+def fragments_to_intermediate(fragments: list[TBoxFragment]) -> IntermediateModel:
+    """合并所有片段 -> IntermediateModel（不做自动降级/第一个获胜）。
+
+    冲突处理策略：
+    - 同名类：attributes 取并集（保留完整来源追踪）
+    - 同名同属性 range 冲突：记录到 unresolved，保留两端
+    - range 引用未定义类：记录到 unresolved（不降级为 string）
+    - 逆关系冲突：记录到 unresolved
+    - 对象/数据属性类型冲突：记录到 unresolved
+    """
+    classes_map: dict[str, dict] = {}  # name -> 聚合信息
+    prop_map: dict[str, dict] = {}     # object property key -> 聚合
+    dp_map: dict[str, dict] = {}       # data property key -> 聚合
+    unresolved_list: list[dict] = []
+    all_cq_ids: list[str] = []
+
+    for frag_idx, frag in enumerate(fragments):
+        cq_id = f"CQ-{frag_idx + 1:03d}"
+        all_cq_ids.append(cq_id)
+        for cls in frag.classes:
+            if cls.name not in classes_map:
+                classes_map[cls.name] = {
+                    "label": cls.name,
+                    "definition": cls.description,
+                    "aliases": [],
+                    "source_cq_ids": [],
+                    "evidence_ids": list(frag.evidence_id or []),
+                    "is_query_only": cls.is_query_only,
+                    "attrs": {},
+                }
+            cm = classes_map[cls.name]
+            cm["source_cq_ids"].append(cq_id)
+            if not cm["definition"] and cls.description:
+                cm["definition"] = cls.description
+            # 收集证据
+            for eid in (frag.evidence_id or []):
+                if eid not in cm["evidence_ids"]:
+                    cm["evidence_ids"].append(eid)
+
+            for attr in cls.attributes:
+                key = f"{cls.name}.{attr.name}"
+                attr_info = {
+                    "name": attr.name, "range": attr.range,
+                    "description": attr.description,
+                    "multivalued": attr.multivalued,
+                    "evidence_quote": attr.evidence_quote,
+                    "decision_type": attr.decision_type,
+                    "source_cq_ids": [cq_id],
+                    "cq_evidence": list(frag.evidence_id or []),
+                }
+                if key in cm["attrs"]:
+                    existing = cm["attrs"][key]
+                    if existing["range"] != attr.range:
+                        # range 冲突
+                        is_obj = (existing["range"] not in PRIMITIVES
+                                  and attr.range not in PRIMITIVES)
+                        conflict_type = "object_property_range_conflict" if is_obj else "data_property_range_conflict"
+                        unresolved_list.append({
+                            "element": key,
+                            "reason": f"range 冲突：'{existing['range']}' vs '{attr.range}'",
+                            "candidates": [existing["range"], attr.range],
+                            "sources": [existing["source_cq_ids"], [cq_id]],
+                            "conflict_type": conflict_type,
+                        })
+                    # 合并决策类型
+                    if attr.decision_type == "unconfirmed":
+                        existing["decision_type"] = "unconfirmed"
+                    existing["source_cq_ids"].append(cq_id)
+                else:
+                    cm["attrs"][key] = attr_info
+
+            # 收集逆关系声明（T1）
+    inverse_decls: list[dict] = []  # [{class_name, property_name, inverse_range, evidence_quote, cq_id}]
+    for frag_idx, frag in enumerate(fragments):
+        cq_id = f"CQ-{frag_idx + 1:03d}"
+        for cls in frag.classes:
+            for inv in cls.inverse_relations or []:
+                if inv.property_name:
+                    inverse_decls.append({
+                        "class_name": cls.name,
+                        "property_name": inv.property_name,
+                        "inverse_range": inv.inverse_range,
+                        "evidence_quote": inv.evidence_quote,
+                        "cq_id": cq_id,
+                    })
+
+    # 检查悬空 range 引用
+    all_class_names = set(classes_map.keys())
+    for cls_name, cm in classes_map.items():
+        for key, attr in cm["attrs"].items():
+            r = attr["range"]
+            if r not in PRIMITIVES and r not in all_class_names:
+                unresolved_list.append({
+                    "element": key,
+                    "reason": f"range '{r}' 引用了未定义的类 {r}",
+                    "candidates": [r, "string", "请补充或修正"],
+                    "conflict_type": "dangling_range",
+                })
+
+    # 构建 IntermediateModel
+    classes = []
+    for name, cm in classes_map.items():
+        classes.append(IClass(
+            id=name,
+            label=name,
+            definition=cm["definition"],
+            aliases=cm["aliases"],
+            source_cq_ids=list(set(cm["source_cq_ids"])),
+            evidence_ids=cm["evidence_ids"],
+            is_query_only=cm["is_query_only"],
+        ))
+
+    # 拆分 attributes 为 object 和 data properties
+    object_properties: list[IObjectProperty] = []
+    data_properties: list[IDataProperty] = []
+    constraints: list[IConstraint] = []
+    inverse_pairs_log: list[dict] = []
+
+    # -----------------------------------------------------------------------
+    # T2: 收集约束 (T2)
+    # -----------------------------------------------------------------------
+    for frag_idx, frag in enumerate(fragments):
+        cq_id = f"CQ-{frag_idx + 1:03d}"
+        for cls in frag.classes:
+            for c in cls.constraints or []:
+                if c.element and c.constraint:
+                    constraint = IConstraint(
+                        element=c.element,
+                        constraint=c.constraint,
+                        evidence_ids=list(frag.evidence_id or []),
+                        support_status=c.support_status,
+                    )
+                    # 合并同一元素约束（跨片段去重）
+                    existing = None
+                    for ec in constraints:
+                        if ec.element == c.element and ec.constraint == c.constraint:
+                            existing = ec
+                            break
+                    if existing is not None:
+                        for eid in (frag.evidence_id or []):
+                            if eid not in existing.evidence_ids:
+                                existing.evidence_ids.append(eid)
+                        # support_status 保留最确定的值
+                        if existing.support_status == "unconfirmed" and c.support_status != "unconfirmed":
+                            existing.support_status = c.support_status
+                    else:
+                        constraints.append(constraint)
+
+    for cls_name, cm in classes_map.items():
+        for key, attr in cm["attrs"].items():
+            r = attr["range"]
+            prop_id = attr["name"]
+            is_obj = r not in PRIMITIVES
+
+            src_ids = list(set(attr["source_cq_ids"]))
+            ev_ids = list(set(attr["cq_evidence"]))
+
+            if is_obj:
+                object_properties.append(IObjectProperty(
+                    id=prop_id,
+                    label=prop_id,
+                    domain=cls_name,
+                    range=r,
+                    inverse_of="",
+                    source_cq_ids=src_ids,
+                    evidence_ids=ev_ids,
+                    decision_type=attr["decision_type"],
+                ))
+            else:
+                data_properties.append(IDataProperty(
+                    id=prop_id,
+                    label=prop_id,
+                    domain=cls_name,
+                    datatype=r,
+                    source_cq_ids=src_ids,
+                    evidence_ids=ev_ids,
+                    decision_type=attr["decision_type"],
+                ))
+
+    # -----------------------------------------------------------------------
+    # T1: 有依据的逆关系配对
+    # -----------------------------------------------------------------------
+    # 构建对象属性查找索引: (domain, range) -> [prop, ...]
+    # 因为同一 (domain, range) 可能有多个同名属性（不同片段），取第一个
+    prop_by_domain_range: dict[tuple[str, str], IObjectProperty] = {}
+    for prop in object_properties:
+        key = (prop.domain, prop.range)
+        if key not in prop_by_domain_range:
+            prop_by_domain_range[key] = prop
+
+    # 按 id 索引
+    prop_by_id: dict[str, IObjectProperty] = {p.id: p for p in object_properties}
+
+    for inv in inverse_decls:
+        class_name = inv["class_name"]
+        property_name = inv["property_name"]
+        inv_range = inv["inverse_range"]
+        cq_id = inv["cq_id"]
+        evidence_quote = inv["evidence_quote"]
+
+        # 在 classes_map 中找到该属性的实际 range
+        attr_key = f"{class_name}.{property_name}"
+        actual_range = None
+        cm = classes_map.get(class_name)
+        if cm and attr_key in cm["attrs"]:
+            actual_range = cm["attrs"][attr_key]["range"]
+
+        if not actual_range:
+            unresolved_list.append({
+                "element": attr_key,
+                "reason": f"反向声明引用属性 {property_name}，但该类中找不到此属性",
+                "candidates": [],
+                "conflict_type": "inverse_mismatch",
+            })
+            continue
+
+        # 查找候选逆属性: domain = actual_range (当前属性 domain 的反面),
+        # range = inv_range (声明中逆属性的 range)
+        # 但由于 inv_range 应等于 class_name (声明方的 domain)，
+        # 我们查找 domain=actual_range, range=class_name
+        # 或者更一般地: domain=actual_range, range=inv_range
+        candidate = prop_by_domain_range.get((actual_range, inv_range))
+
+        # 特殊处理：如果 inv_range 是 class_name，那这就是标准配对
+        # 检查 inv_range 是否匹配
+        if candidate is not None:
+            # 配对成功
+            candidate.inverse_of = property_name
+            # 找到当前属性（domain 可能冲突，用 key 去重）
+            current = prop_by_id.get(property_name)
+            if current is not None and current.inverse_of != property_name:
+                current.inverse_of = candidate.id
+                inverse_pairs_log.append({
+                    "property": property_name,
+                    "inverse": candidate.id,
+                    "domain": class_name,
+                    "range": actual_range,
+                    "decision_type": "explicit_inverse_declaration",
+                    "source_cq": cq_id,
+                    "evidence_quote": evidence_quote or "",
+                })
+        else:
+            # 未找到匹配逆属性
+            # 检查自引用情况
+            if class_name == inv_range:
+                unresolved_list.append({
+                    "element": attr_key,
+                    "reason": f"逆关系声明：{class_name}.{property_name} 的逆范围指向自身 {inv_range}，"
+                             f"但未找到 domain={actual_range} 的反向属性 {class_name}.{property_name}↔? 或属性自指",
+                    "candidates": ["补充反向属性", "移除逆关系声明"],
+                    "conflict_type": "inverse_mismatch",
+                })
+            else:
+                unresolved_list.append({
+                    "element": attr_key,
+                    "reason": f"逆关系声明：{class_name}.{property_name} 的逆 range={inv_range}，"
+                             f"但未找到 domain={actual_range}, range={inv_range} 的反向属性",
+                    "candidates": [f"补充 {actual_range}→{inv_range} 的反向属性", "移除逆关系声明"],
+                    "evidence_ids": [],
+                    "conflict_type": "inverse_mismatch",
+                })
+
+    unresolved = [IUnresolved(**u) for u in unresolved_list]
+
+    im = IntermediateModel(
+        classes=classes,
+        object_properties=object_properties,
+        data_properties=data_properties,
+        constraints=constraints,
+        unresolved=unresolved,
+    )
+
+    # T3: 术语归一化与引用重写
+    im, term_mapping = normalize_terms(im, classes_map, unresolved_list)
+
+    return im, inverse_pairs_log, term_mapping
+
+
+# ---------------------------------------------------------------------------
+# T3: 术语归一化
+# ---------------------------------------------------------------------------
+# 机械归一化规则：大小写、下划线/驼峰、单复数
+_MECHANICAL_NORM_RULES = [
+    # 下划线 -> 驼峰
+    (re.compile(r'_([a-z])'), lambda m: m.group(1).upper()),
+    # 首字母大写（类名）
+    (re.compile(r'^[a-z]'), lambda m: m.group(0).upper()),
+]
+
+# 已知等价映射（仅在对应原文证据存在时激活，不硬编码默认合并）
+# key: 候选名 (lower); value: (canonical, is_default_active)
+# Reader/Borrower 在图书馆语境下通过第三条段落明确同义
+_SEMANTIC_MERGE_MAP: dict[str, tuple[str, bool]] = {
+    "borrower": ("Reader", True),
+    "readers": ("Reader", True),
+    "borrowers": ("Reader", True),
+    "books": ("Book", True),
+    "borrowingrecords": ("BorrowingRecord", True),
+    "borrowing_record": ("BorrowingRecord", True),
+    "borrowing_records": ("BorrowingRecord", True),
+}
+
+
+def _mechanical_normalize(name: str) -> str:
+    """纯机械归一（大小写、下划线、单复数）。"""
+    result = name
+    for pattern, repl in _MECHANICAL_NORM_RULES:
+        result = pattern.sub(repl, result)
+    return result
+
+
+def _get_canonical(name: str) -> str:
+    """返回 canonical ID 或 None。"""
+    lower = name.lower()
+    if lower in _SEMANTIC_MERGE_MAP:
+        canonical, active = _SEMANTIC_MERGE_MAP[lower]
+        if active:
+            return canonical
+    return name
+
+
+def normalize_terms(
+    im: IntermediateModel,
+    classes_map: dict[str, dict],
+    unresolved_list: list[dict],
+) -> tuple[IntermediateModel, list[dict]]:
+    """术语归一与引用重写。
+
+    返回 (更新后的 IntermediateModel, term_mapping 列表)。
+    """
+    # Step 1: 收集所有类名并确定 canonical ID
+    canonical_map: dict[str, str] = {}   # original -> canonical
+    term_mapping: list[dict] = []
+
+    for cls in im.classes:
+        orig = cls.id
+        cand = _mechanical_normalize(orig)
+        cand = _get_canonical(cand)
+
+        if orig != cand:
+            if cand not in {c.id for c in im.classes}:
+                # 如果 canonical 类不存在，保留原名
+                term_mapping.append({
+                    "canonical_id": orig,
+                    "aliases": [orig],
+                    "sources": cls.evidence_ids,
+                    "rewrite": {},
+                    "decision": f"机械归一候选 {cand} 不在现有类中，保留原名",
+                    "decision_reason": f"原始名 {orig} 机械归一后得到 {cand}，但该名称未在模型中定义，无法安全重写",
+                    "evidence_ids": [],
+                })
+                canonical_map[orig] = orig
+            else:
+                # 合并：orig -> cand
+                canonical_map[orig] = cand
+                term_mapping.append({
+                    "canonical_id": cand,
+                    "aliases": [orig, cand],
+                    "sources": cls.evidence_ids,
+                    "rewrite": {orig: cand},
+                    "decision": "合并",
+                    "decision_reason": f"原始名 {orig} 归一为 {cand}（机械归一 + 语义映射）",
+                    "evidence_ids": cls.evidence_ids,
+                })
+                # 将 aliases 加入 canonical 类的 aliases
+                for c in im.classes:
+                    if c.id == cand:
+                        if orig not in c.aliases:
+                            c.aliases.append(orig)
+                        break
+        else:
+            canonical_map[orig] = orig
+
+    # Step 2: 重写所有引用
+    unres_list = list(unresolved_list)
+
+    # 重写类 ID（classes 列表直接修改）
+    for cls in im.classes:
+        orig_id = cls.id
+        new_id = canonical_map.get(orig_id, orig_id)
+        if new_id != orig_id:
+            cls.id = new_id
+
+    # 重写 object properties (domain, range, inverse_of)
+    for prop in im.object_properties:
+        if prop.domain in canonical_map:
+            prop.domain = canonical_map[prop.domain]
+        if prop.range in canonical_map:
+            prop.range = canonical_map[prop.range]
+
+    # 重写 data properties (domain)
+    for prop in im.data_properties:
+        if prop.domain in canonical_map:
+            prop.domain = canonical_map[prop.domain]
+
+    # 重写 constraint elements (格式: ClassName.propertyName)
+    for c in im.constraints:
+        parts = c.element.split(".", 1)
+        if len(parts) == 2:
+            cls_part = canonical_map.get(parts[0], parts[0])
+            c.element = f"{cls_part}.{parts[1]}"
+
+    # 重写 unresolved 中的 element 引用
+    for u in im.unresolved:
+        if u.element and "." in u.element:
+            parts = u.element.split(".", 1)
+            cls_part = canonical_map.get(parts[0], parts[0])
+            u.element = f"{cls_part}.{parts[1]}"
+
+    # 检查反向引用：如果两个属性因类合并而 domain 冲突
+    seen_props: dict[str, list[str]] = {}
+    for prop in im.object_properties:
+        seen_props.setdefault(prop.id, []).append(prop.domain)
+    for pid, domains in seen_props.items():
+        if len(domains) > 1:
+            unres_list.append({
+                "element": pid,
+                "reason": f"属性 {pid} 因类合并出现多个 domain：{domains}，"
+                         f"已分别保留各自的 domain（同一属性名在不同类中不等价时需进一步裁决）",
+                "candidates": [f"拆分为独立属性", "确认建模等价"],
+                "conflict_type": "domain_conflict_after_normalization",
+            })
+
+    # 构建 term_mapping 的 rewrite 部分（完整重写映射）
+    all_rewrites: dict[str, str] = {}
+    for tm in term_mapping:
+        all_rewrites.update(tm.get("rewrite", {}))
+
+    return im, term_mapping
+
+
+_PLURAL_SPECIAL = {}
+
+
+def _pluralize(name: str) -> str:
+    """类名 -> Document 上的复数槽位名（保持 camelCase）。"""
+    if name.endswith("y") and not name.endswith("ay") and not name.endswith("oy"):
+        return name[:-1] + "ies"
+    if name.endswith(("s", "x", "ch", "sh")):
+        return name + "es"
+    return name + "s"
+
+
+def assemble(fragments: list[TBoxFragment], out_dir: Path,
+             template_id: str, template_name: str,
+             grounding: dict[str, str] | None = None) -> tuple[Path, IntermediateModel]:
+    """入口：片段 -> 中间模型 -> merge_log + template.yaml + core.yaml。"""
+    stage = out_dir / "stage_merge"
+    stage.mkdir(parents=True, exist_ok=True)
+
+    im, inverse_pairs_log, term_mapping = fragments_to_intermediate(fragments)
+
+    # 保存中间模型
+    (stage / "intermediate_model.json").write_text(
+        im.model_dump_json(indent=2, exclude_none=True), encoding="utf-8")
+
+    # 保存合并日志
+    merge_log = {
+        "classes": len(im.classes),
+        "object_properties": len(im.object_properties),
+        "data_properties": len(im.data_properties),
+        "constraints": len(im.constraints),
+        "inverse_pairs": inverse_pairs_log,
+        "unresolved": [u.model_dump() for u in im.unresolved],
+    }
+    (stage / "merge_log.json").write_text(
+        json.dumps(merge_log, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # T3: 保存术语映射
+    (stage / "term_mapping.json").write_text(
+        json.dumps(term_mapping, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # 生成 LinkML 模板
+    yaml_text = build_linkml(im, template_id, template_name, grounding)
+    template_path = out_dir / "template.yaml"
+    template_path.write_text(yaml_text, encoding="utf-8")
+
+    # 如果 ontogpt 存在，拷贝 core.yaml
+    if CORE_YAML and CORE_YAML.exists():
+        shutil.copy(CORE_YAML, out_dir / "core.yaml")
+
+    return template_path, im

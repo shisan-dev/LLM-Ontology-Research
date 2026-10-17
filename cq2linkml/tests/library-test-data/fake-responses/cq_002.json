@@ -1,0 +1,14 @@
+{
+  "competency_question": "本馆的图书有哪些属性（例如，馆藏编号、书名）？",
+  "evidence_id": ["S2"],
+  "classes": [
+    {
+      "name": "Book",
+      "description": "本馆按馆藏编号登记的可借阅对象。不同馆藏编号的图书即使书名相同也视为不同对象。",
+      "attributes": [
+        {"name": "shelfId", "range": "string", "description": "唯一的馆藏编号", "multivalued": false, "evidence_quote": "每本图书有一个唯一的馆藏编号"},
+        {"name": "title", "range": "string", "description": "图书的书名", "multivalued": false, "evidence_quote": "并记录书名"}
+      ]
+    }
+  ]
+}

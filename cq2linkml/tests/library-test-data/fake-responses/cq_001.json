@@ -1,0 +1,14 @@
+{
+  "competency_question": "每位读者有什么标识和基本信息（例如，读者编号、姓名）？",
+  "evidence_id": ["S1"],
+  "classes": [
+    {
+      "name": "Reader",
+      "description": "一个在图书馆办理登记的借阅者。在本材料中“读者”与“借阅者”同义。",
+      "attributes": [
+        {"name": "readerId", "range": "string", "description": "唯一的读者编号", "multivalued": false, "evidence_quote": "每位读者有一个唯一的读者编号"},
+        {"name": "name", "range": "string", "description": "读者的姓名", "multivalued": false, "evidence_quote": "并记录姓名"}
+      ]
+    }
+  ]
+}

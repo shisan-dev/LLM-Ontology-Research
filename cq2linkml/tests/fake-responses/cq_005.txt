@@ -1,0 +1,16 @@
+{
+  "competency_question": "What hyperparameters and regularization methods are configured for training?",
+  "classes": [
+    {
+      "name": "TrainingConfiguration",
+      "description": "Hyperparameter and regularization setup of a training run.",
+      "attributes": [
+        {"name": "epochs", "range": "integer", "description": "Number of training epochs.", "multivalued": false},
+        {"name": "learningRate", "range": "float", "description": "Optimizer learning rate.", "multivalued": false},
+        {"name": "optimizer", "range": "string", "description": "e.g. Adam, SGD.", "multivalued": false},
+        {"name": "regularization", "range": "string", "description": "e.g. dropout.", "multivalued": true},
+        {"name": "configuredFor", "range": "Model", "description": "The model being trained.", "multivalued": false}
+      ]
+    }
+  ]
+}

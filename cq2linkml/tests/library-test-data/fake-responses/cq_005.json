@@ -1,0 +1,21 @@
+{
+  "competency_question": "图书和借阅记录之间是什么关系（哪条借阅记录涉及哪本图书）？",
+  "evidence_id": ["S3"],
+  "classes": [
+    {
+      "name": "BorrowingRecord",
+      "description": "一次借阅事件，涉及一本图书。",
+      "attributes": [
+        {"name": "borrowingId", "range": "string", "description": "唯一的借阅编号", "multivalued": false},
+        {"name": "book", "range": "Book", "description": "被借阅的图书", "multivalued": false, "evidence_quote": "关联一位读者和一本图书"}
+      ]
+    },
+    {
+      "name": "Book",
+      "description": "按馆藏编号登记的可借阅对象。",
+      "attributes": [
+        {"name": "shelfId", "range": "string", "description": "唯一的馆藏编号", "multivalued": false}
+      ]
+    }
+  ]
+}

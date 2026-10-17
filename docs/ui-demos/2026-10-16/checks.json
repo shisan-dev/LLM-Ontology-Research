@@ -1,0 +1,10 @@
+{
+  "passed": [
+    "studio: graph, entities, evidence, settings, preview passed",
+    "document: graph, entities, evidence, settings, preview passed",
+    "pro: graph, entities, evidence, settings, preview passed"
+  ],
+  "mobile": "All 3 layouts fit 390px",
+  "javascriptErrors": [],
+  "apiRequests": []
+}

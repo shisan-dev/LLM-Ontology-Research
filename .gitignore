@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.cache/
+.env*
+*.egg-info/
+.pytest_cache/
+
+# Results (generated API outputs)
+api-results/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude/session data
+.workbuddy/
+.planning/
+.litellm_cache/
+
+# OS
+.DS_Store
+Thumbs.db

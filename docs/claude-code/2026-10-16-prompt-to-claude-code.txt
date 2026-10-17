@@ -1,0 +1,78 @@
+你接手 cq2linkml 的收尾工作。工作目录：/Users/a1/LLM-Ontology-Research
+
+一、背景（先看，别重做已完成的事）
+上一轮你重写 cq2linkml/cq2linkml/cli.py 时，流在半途断开（API Error: Connection lost mid-response），那次改写没有落盘。cli.py 之后已由另一个 agent 按同一份规格补完，离线链路已跑通。
+所以现在的状态是：前半段通了，后半段空着。
+
+二、必读两份文档
+1. docs/claude-code/2026-10-14-a-plus-b-library-prompt.md
+   —— 规格原文，唯一权威，所有验收标准以它为准。
+2. docs/claude-code/2026-10-16-cq2linkml-handoff.md
+   —— 交接稿：当前实测状态 + 按规格清点出的 11 项剩余任务（T1–T11）+ 每条任务的验收标准。
+
+三、环境（只有这一个解释器可用，勿用系统 python）
+/opt/homebrew/Caskroom/miniconda/base/envs/ontogpt/bin/python
+（pydantic 2.13.5、pyyaml、rdflib、ontogpt 1.2.0 均可用）
+
+离线冒烟命令（假 LLM，不烧钱，随时可跑）：
+cd ~/LLM-Ontology-Research/cq2linkml && /opt/homebrew/Caskroom/miniconda/base/envs/ontogpt/bin/python -u -m cq2linkml tests/library-test-data/input.txt --output /tmp/probe-cq2linkml --offline-response tests/library-test-data/fake-responses
+
+四、当前实测状态（这是你的起点）
+- 5 个阶段全 success，验收 1–4 层通过，8 段定位校验通过
+- 合并结果：3 类（Reader / Book / BorrowingRecord）、2 对象属性（reader: BorrowingRecord→Reader；book: BorrowingRecord→Book）、7 数据属性
+- inverse_of 全为空、constraints 为空、unresolved 为 0
+- stage_extract / stage_instances / stage_baseline 未执行
+- 注意：~/LLM-Ontology-Research 根目录不是 git 仓库（只有 automatic-KG-creation-with-LLM/.git）。动手前先自己备份一份 cq2linkml/。
+
+五、不要动的部分（已完成且经实测）
+sources.py（已修字符区间 bug）、schema.py、stages.py、validate.py、cli.py、README.md 均已按规格改过并跑通，别退回旧写法。
+llm.py 的缓存键已合规（sha256 覆盖 base_url + model + 完整 payload，prompt 全文进 key），不用改。
+
+六、任务：本轮只做 T1–T4，做完停下给我看结果
+
+T1 merge.py 逆关系配对（现在是 pass 占位）
+  现状：merge.py 收集 cls.inverse_relations 后什么都不做，导致 IObjectProperty.inverse_of 恒为空 → export.py 的 owl:inverseOf 永远导不出，LinkML 的 slot["inverse"] 永远不写。旧 A 链路「inverse 指向自身」的 bug 正是本次要修的，这是它的下半截。
+  规则（按此执行）：
+  ① 片段里 InverseDef(property_name=P, inverse_range=R) 表示 P 的逆属性 range 为 R，取 P 所在类为 domain，若反向属性确实存在则配对成功；
+  ② 若存在 P(domain=A,range=B) 与 Q(domain=B,range=A) 且来自同一 CQ 的证据邻域，视为一对，互相填 inverse_of；
+  ③ 禁止自指：domain == range 的属性绝不允许 inverse_of 指向自己；但规格明确「不要把数学上有效的对称属性一概判错」——对称必须由显式证据声明，不能默认生成；
+  ④ 配对失败记入 unresolved，conflict_type="inverse_mismatch"，候选写清「该属性自指（禁止）/ 补充反向属性 / 改为单一有向关系」；
+  ⑤ 声明与实际 domain/range 不符 → conflict_type="inverse_endpoint_mismatch"；
+  ⑥ 在 stage_merge/merge_log.json 里落一张 inverse_pairs 表。
+
+T2 merge.py 读取 constraints
+  现状：ClassDef.constraints（ConstraintDef: element/constraint/evidence_quote/support_status）从未被读取，im.constraints 恒空。
+  映射到 IConstraint，保留 support_status，evidence_ids 从片段 evidence_id 带过来。
+  ⚠️ 关键判断（规格 §5 阶段四明说）：模板层的默认值、multivalued、工程性限制不能直接当成原文支持的 OWL 基数公理；OWL 的 domain/range 也不等同于数据必填约束。本材料里「唯一的读者编号 / 馆藏编号 / 借阅编号」有原文依据；「归还日期在记录了归还信息时填写」是条件性而非必填；「书名必填」没有依据。
+  做法：IConstraint 保留在中间模型与 schema_mapping.json 中可追溯；OWL 里最多用 rdfs:comment 标注；要校验数据条件就另出 shacl.ttl 并说明它验证哪些数据条件。不允许把唯一性/必填默默翻译成 owl:minCardinality / owl:FunctionalProperty。
+
+T3 术语归一化与重写映射（当前完全缺失）
+  现状：merge.py 只按同名聚合，没有别名归一、没有 canonical ID 决策、没有重写映射，merge_log.json 里没有 term_mapping。
+  规格依据：§5 阶段三要求「保存 canonical ID、别名、所有来源、重写映射和决策原因」「同名不自动等价，不同名不自动不同」；§4 要求「『读者/借阅者』可合并，因为原文明示同义；B001/B003 不可合并，因为原文明示编号不同」。
+  要求：先做机械归一（大小写、下划线/驼峰、单复数），再对确有歧义的候选做受约束判断，顺序不能反；产出 stage_merge/term_mapping.json，每条含 canonical_id / aliases / sources / rewrite / decision / decision_reason / evidence_ids；别名回写到 IClass.aliases、LinkML 的 aliases、OWL 的 skos:altLabel；术语合并 ≠ 实例身份解析，Reader/Borrower 可合并，B001/B003 是实例层，绝不合并。
+
+T4 夹具补测（不做这步，T1–T3 等于没测）
+  现状：6 个片段夹具 inverse=0、constraints=0，合并后 unresolved 实测也是 0 —— 「逆关系错配」「悬空 range 不降级」「约束保留」三条规格验收项全在空转。
+  在 tests/library-test-data/fake-responses/ 补夹具，至少覆盖：
+  - 正确逆关系一对（BorrowingRecord.borrower ↔ Reader.borrowings，两端 domain/range 正确）→ 应出现在 inverse_pairs，且 ontology.ttl 里有 owl:inverseOf
+  - 错误逆关系一处（端点反了或自指）→ 应出现在 unresolved
+  - 有依据的唯一性约束两条 → support_status="explicit"
+  - 无依据的约束一条（如「书名必填」）→ "unconfirmed"，且不得当公理导出
+  - 悬空 range 一处（range 指向未定义类）→ conflict_type="dangling_range"，且不降级为 string
+  补完必须复跑上面的离线冒烟命令，并在 merge_log.json / validation_report.json 里能看到上述每一类。
+
+七、红线
+- 每步最多 3 次总尝试；失败时同时保留原任务、原文证据和具体错误，不能无限循环。
+- 不要覆盖或回退工作区里其他人的改动。
+- 不要把格式校验通过写成「本体语义正确」，不要声称做了未执行的 OWL 推理一致性验证。
+- 不要编造 ontogpt 的逐事实 provenance 功能（它没有）。
+- 只有会实质改变范围或结果的未知事项才停下来问，普通实现细节自己决定并写进说明。
+
+八、做完 T1–T4 后给我什么
+只跑一次离线冒烟，然后报告：
+1. 改了哪些文件
+2. 冒烟命令的实际输出
+3. ontology.ttl 里是否出现 owl:inverseOf
+4. merge_log.json 的 inverse_pairs 与 unresolved
+5. term_mapping.json 的样子
+先不要动 T5–T11（OntoGPT 抽取适配、6 条固定问题答案、A/B 对照、真实运行、回归变体、提示词说明、git 纳管），等我确认后再继续。

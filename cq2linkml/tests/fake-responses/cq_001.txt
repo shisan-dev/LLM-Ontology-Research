@@ -1,0 +1,20 @@
+{
+  "competency_question": "What data sources are used in the deep learning pipeline?",
+  "classes": [
+    {
+      "name": "DataCollection",
+      "description": "An event of gathering raw data for the pipeline.",
+      "attributes": [
+        {"name": "dataSource", "range": "string", "description": "Where the data came from, e.g. Zenodo.", "multivalued": false},
+        {"name": "dataFormat", "range": "string", "description": "File format such as JPEG or CSV.", "multivalued": true}
+      ]
+    },
+    {
+      "name": "Dataset",
+      "description": "A public dataset hosting the raw data.",
+      "attributes": [
+        {"name": "hostingPlatform", "range": "string", "description": "Platform hosting the dataset, e.g. Zenodo.", "multivalued": false}
+      ]
+    }
+  ]
+}

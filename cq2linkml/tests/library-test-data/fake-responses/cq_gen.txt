@@ -1,0 +1,37 @@
+[
+  {
+    "question": "每位读者有什么标识和基本信息（例如，读者编号、姓名）？",
+    "evidence_ids": ["S1", "S4"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "本馆的图书有哪些属性（例如，馆藏编号、书名）？",
+    "evidence_ids": ["S2", "S5"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "借阅记录包含哪些信息（例如，借阅编号、借阅日期、归还日期）？",
+    "evidence_ids": ["S3", "S6"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "读者和借阅记录之间是什么关系（哪条借阅记录属于哪位读者）？",
+    "evidence_ids": ["S3", "S6"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "图书和借阅记录之间是什么关系（哪条借阅记录涉及哪本图书）？",
+    "evidence_ids": ["S3", "S6"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "哪些读者借阅了哪些图书（通过借阅记录查询）？",
+    "evidence_ids": ["S6", "S7", "S8"],
+    "answerability": "answerable"
+  },
+  {
+    "question": "读者、图书和借阅记录之间有哪些逆关系？有哪些约束条件？",
+    "evidence_ids": ["S3", "S6"],
+    "answerability": "answerable"
+  }
+]

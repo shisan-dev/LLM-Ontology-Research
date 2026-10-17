@@ -1,0 +1,9 @@
+{
+  "triples": 13,
+  "classes": 2,
+  "object_properties": 2,
+  "self_inverse_properties": [
+    "https://w3id.org/dlprov#isDatasetOf"
+  ],
+  "warning": "保留作者self-inverse行为，尚未修复；成功解析不等于语义正确。"
+}

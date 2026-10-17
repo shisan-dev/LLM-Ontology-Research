@@ -1,0 +1,9 @@
+{
+  "mode": "offline-response",
+  "model": "deepseek-v4-flash-0910",
+  "base_url": "https://maas.bit.edu.cn/v1",
+  "cq_count": 28,
+  "max_tokens": 8192,
+  "prompt_sha256": "586592ca6a0e6d2eb0e46a35116828c86081680d9ba9432637f1b741b4aaed7a",
+  "ontology_source_sha256": "e67f72dc046bb542562dfe012c516a9f8419887df26a66b4708324e743e93e3d"
+}
