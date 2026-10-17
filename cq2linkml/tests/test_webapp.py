@@ -6,6 +6,17 @@ from fastapi.testclient import TestClient
 from cq2linkml import webapp
 
 
+def test_home_opens_the_integrated_studio_instead_of_a_second_ui():
+    with TestClient(webapp.app) as client:
+        response = client.get('/', follow_redirects=False)
+        assert response.status_code == 307
+        assert response.headers['location'] == '/studio#new'
+        studio = client.get('/studio')
+        assert studio.status_code == 200
+        assert '/static/studio/app.js' in studio.text
+        assert client.get('/static/studio/app.js').status_code == 200
+
+
 def test_offline_web_pipeline_returns_current_artifacts(tmp_path, monkeypatch):
     monkeypatch.setattr(webapp, 'RESULTS', tmp_path / 'results')
     monkeypatch.setenv('ONTOGPT_API_KEY', 'test-sentinel-not-a-real-key')

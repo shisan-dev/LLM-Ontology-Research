@@ -1,4 +1,4 @@
-"""Loopback-only UI for the existing ontology pipeline. No new dependencies."""
+"""Legacy research API helpers; the only UI is cq2linkml Studio on port 8766."""
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -222,7 +222,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(): return self.send(403,{'error':'仅允许本机同源访问。'})
         path=urllib.parse.urlsplit(self.path)
         try:
-            if path.path=='/': return self.send(200,(Path(__file__).parent/'web.html').read_bytes(),'text/html; charset=utf-8')
+            if path.path=='/':
+                self.send_response(307)
+                self.send_header('Location','http://127.0.0.1:8766/studio#new')
+                self.send_header('Content-Length','0')
+                self.end_headers()
+                return
             if path.path=='/api/providers': return self.send(200,profile_store.PROVIDERS)
             if path.path=='/api/profile': return self.send(200,profile_store.load())
             if path.path=='/api/history': return self.send(200,history())
@@ -270,8 +275,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8765); p.add_argument('--open',action='store_true'); a=p.parse_args()
     server=ThreadingHTTPServer(('127.0.0.1',a.port),Handler)
-    print(f'本体工作台：http://127.0.0.1:{a.port} （仅本机访问；Ctrl+C退出）',flush=True)
-    if a.open: webbrowser.open(f'http://127.0.0.1:{a.port}')
+    print(f'旧研究 API：http://127.0.0.1:{a.port}；唯一工作台：http://127.0.0.1:8766/studio#new',flush=True)
+    if a.open: webbrowser.open('http://127.0.0.1:8766/studio#new')
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally: server.server_close()

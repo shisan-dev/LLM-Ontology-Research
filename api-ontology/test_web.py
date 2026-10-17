@@ -5,6 +5,25 @@ from unittest.mock import patch
 import web_server as w
 
 class WebTests(unittest.TestCase):
+    def test_legacy_home_redirects_to_the_only_studio(self):
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+        server = ThreadingHTTPServer(('127.0.0.1', 0), w.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+        try:
+            connection.request('GET', '/')
+            response = connection.getresponse()
+            self.assertEqual(response.status, 307)
+            self.assertEqual(response.getheader('Location'), 'http://127.0.0.1:8766/studio#new')
+        finally:
+            connection.close()
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_validation_before_request(self):
         for payload in [{}, {'text':'hello','key':''}, {'text':' '*5,'key':'test'}, {'text':'x'*50001,'key':'test'}]:
             with self.assertRaises(ValueError): w.validate(payload)

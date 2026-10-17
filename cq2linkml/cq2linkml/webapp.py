@@ -1,11 +1,7 @@
 """cq2linkml Web 工作台：浏览器里贴文本 -> 点按钮 -> 看每阶段产物。
 
-访问：http://127.0.0.1:8766 （只绑本机回环）
-
-和另外两个服务的关系：
-  8765  api-ontology 工作台（旧链路：四行文本 -> dlprov.ttl）
-  8000  web-ontogpt（SPIRES 抽取 + 接地，用模板抽 ABox）
-  8766  本服务（新链路第②环：文本 -> CQ -> TBox -> LinkML 模板）
+唯一工作台：http://127.0.0.1:8766/studio#new （只绑本机回环）
+文本 -> CQ -> TBox -> LinkML/OWL -> 直接 LLM 实例抽取。
 
 密钥约定：页面密钥框留空 = 走环境变量/钥匙串；填了则只进本次进程内存。
 产物：api-results/<时间戳>-cq2linkml-web/
@@ -22,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel as PyModel, Field
 
@@ -199,188 +195,9 @@ def history():
 def studio():
     return (STATIC_STUDIO / "index.html").read_text(encoding="utf-8")
 
-PAGE = """<!DOCTYPE html>
-<html lang="zh-CN"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cq2linkml 工作台</title>
-<style>
-:root { color-scheme: light dark; }
-* { box-sizing: border-box; }
-body { margin:0; font-family: -apple-system, "PingFang SC", sans-serif;
-       background:#f5f5f7; color:#1d1d1f; padding:24px; }
-@media (prefers-color-scheme: dark) { body { background:#1c1c1e; color:#e6e6e6; } }
-.wrap { max-width: 980px; margin: 0 auto; }
-h1 { font-size: 22px; } h1 small { font-weight:400; opacity:.6; font-size:14px; }
-.card { background:rgba(127,127,127,.08); border-radius:12px; padding:18px; margin:14px 0; }
-label { font-size:13px; opacity:.75; display:block; margin:8px 0 4px; }
-textarea, input, select { width:100%; font:inherit; padding:8px 10px; border-radius:8px;
-  border:1px solid rgba(127,127,127,.4); background:transparent; color:inherit; }
-textarea { min-height:170px; font-family: ui-monospace, monospace; font-size:12.5px; }
-.row { display:flex; gap:12px; } .row > div { flex:1; }
-button { font:inherit; font-weight:600; padding:10px 22px; border:none; border-radius:9px;
-  background:#0a84ff; color:#fff; cursor:pointer; margin-top:12px; }
-button.sec { background:rgba(127,127,127,.25); color:inherit; }
-button:disabled { opacity:.4; cursor:default; }
-#log { font-family: ui-monospace, monospace; font-size:12px; white-space:pre-wrap;
-  background:rgba(127,127,127,.12); border-radius:8px; padding:12px; min-height:40px; }
-.bar { height:6px; border-radius:3px; background:rgba(127,127,127,.25); margin:10px 0; overflow:hidden;}
-.bar > i { display:block; height:100%; width:0; background:#30d158; transition:width .5s; }
-pre { background:rgba(127,127,127,.12); border-radius:8px; padding:12px; overflow:auto;
-  font-size:12px; max-height:420px; }
-ol li { margin:4px 0; font-size:14px; }
-.tab { display:inline-block; padding:6px 14px; border-radius:8px 8px 0 0; cursor:pointer;
-  font-size:13px; background:rgba(127,127,127,.15); }
-.tab.on { background:#0a84ff; color:#fff; }
-.err { color:#ff6961; } .ok { color:#30d158; }
-table { border-collapse:collapse; width:100%; font-size:13px; }
-td,th { padding:6px 8px; border-bottom:1px solid rgba(127,127,127,.25); text-align:left; }
-a { color:#0a84ff; }
-.hidden { display:none; }
-.note { font-size:12px; opacity:.6; }
-</style></head><body><div class="wrap">
-<h1>本体构建工作台</h1>
-
-<div class="card">
-  <label>领域文本（UTF-8，≤50000 字符）</label>
-  <textarea id="text" placeholder="粘贴一段领域文本……（或点「载入示例」）"></textarea>
-  <div class="row">
-    <div><label>CQ 数量</label><input id="n_cqs" type="number" value="7" min="1" max="20"></div>
-    <div><label>平台（默认读工作台偏好）</label>
-      <select id="provider"><option value="">（自动）</option>
-      <option value="bit">北理 MaaS</option><option value="deepseek">DeepSeek 官方</option></select></div>
-    <div><label>模型（留空 = 偏好里的模型）</label><input id="model" placeholder="deepseek-v4-flash"></div>
-    <div><label>接地前缀（可选）</label><input id="grounding" placeholder="如 MESH,NCIT"></div>
-  </div>
-  <label>API Key（留空 = 环境变量/钥匙串；填了只进本次进程内存，不落盘）</label>
-  <input id="key" type="password" autocomplete="off" placeholder="sk-...">
-  <button onclick="start(false)">生成本体与模板</button>
-  <button class="sec" onclick="loadExample()">载入示例</button>
-  <button class="sec" onclick="start(true)">运行固定样例（不调用模型）</button>
-  <p class="note">固定样例只演示流程；自定义文本需真实模型调用。结果可能包含待确认项。实例使用直接LLM抽取（不依赖OntoGPT），见"实例"页签。</p>
-</div>
-
-<div class="card hidden" id="runcard">
-  <div class="bar"><i id="barfill"></i></div>
-  <div id="log">…</div>
-</div>
-
-<div class="card hidden" id="resultcard">
-  <div>
-    <span class="tab on" data-t="cqs">CQ</span><span class="tab" data-t="frags">片段</span>
-    <span class="tab" data-t="tpl">模板 YAML</span><span class="tab" data-t="log">合并日志</span>
-    <span class="tab" data-t="owl">本体 Turtle</span><span class="tab" data-t="extract">抽取结果</span><span class="tab" data-t="inst">实例</span><span class="tab" data-t="val">验收与待确认</span><span class="tab" data-t="rep">报告</span>
-  </div>
-  <div id="panes" style="padding-top:12px"></div>
-</div>
-
-<div class="card">
-  <label>历史运行（api-results/ 目录）</label>
-  <div id="hist">…</div>
-</div>
-
-<script>
-let pollTimer = null, lastResult = null;
-const $ = id => document.getElementById(id);
-
-async function loadExample() {
-  $("text").value = await (await fetch("/api/example")).text();
-}
-async function start(smoke) {
-  if (smoke) await loadExample();
-  const body = { text: $("text").value, n_cqs: +$("n_cqs").value || 6,
-    provider: $("provider").value || null, model: $("model").value || null,
-    grounding: $("grounding").value || null, api_key: $("key").value || null, smoke };
-  if (!body.text.trim()) { alert("请先粘贴文本或载入示例"); return; }
-  const r = await fetch("/api/run", { method: "POST",
-    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
-  if (!r.ok) { alert((await r.json()).detail || r.statusText); return; }
-  const { run_id } = await r.json();
-  $("key").value = "";
-  if (pollTimer) clearInterval(pollTimer);
-  $("runcard").classList.remove("hidden");
-  $("resultcard").classList.add("hidden");
-  $("log").textContent = smoke ? "== 假 LLM 冒烟（不调 API）==\\n" : "";
-  pollTimer = setInterval(() => poll(run_id), 1200);
-}
-async function poll(run_id) {
-  const s = await (await fetch("/api/status/" + run_id)).json();
-  $("barfill").style.width = (s.stage * 20) + "%";
-  $("log").textContent = s.log.join("\\n");
-  $("log").scrollTop = 1e9;
-  if (s.state !== "running") {
-    clearInterval(pollTimer);
-    $("barfill").style.width = s.state === "done" ? "100%" : "0";
-    if (s.state === "done") showResult(run_id);
-    else $("log").textContent += "\\n\\n（失败。检查上面最后几行。）";
-  }
-}
-async function showResult(run_id) {
-  const d = await (await fetch("/api/result/" + run_id)).json();
-  lastResult = d;
-  $("resultcard").classList.remove("hidden");
-  const views = {
-    cqs: `<ol>${d.cqs.map(c=>`<li>${esc(c.question)}<br><small>证据：${esc((c.evidence_ids||[]).join(", "))}</small></li>`).join("")}</ol>`,
-    frags: `<p>${d.summary.classes} 个类 / ${d.summary.object_properties} 个对象属性 / ${d.summary.data_properties} 个数据属性</p><pre>${esc(JSON.stringify(d.merge_log, null, 2))}</pre>`,
-    tpl: `<pre>${esc(d.template)}</pre>`,
-    owl: `<pre>${esc(d.ontology)}</pre>`,
-    val: `<pre>${esc(JSON.stringify(d.validation, null, 2))}</pre>`,
-    log: `<pre>${esc(JSON.stringify(d.merge_log, null, 2))}</pre>`,
-    rep: `<pre>${esc(d.report)}</pre>`,
-    extract: (() => {
-      if (!d.extraction) return '<p class="note">暂无抽取结果（可能抽取失败或未执行）</p>';
-      const ex = d.extraction;
-      let html = `<p>抽取模式：${esc(ex.extraction_backend)} — ${ex.entities.length} 实体, ${ex.relations.length} 关系</p>`;
-      html += '<table><tr><th>ID</th><th>类</th><th>标签</th><th>属性</th><th>证据</th></tr>';
-      for (const e of ex.entities) {
-        const attrStr = (e.attributes || []).map(a => `${esc(a.attr_name)}=${esc(a.value)}`).join(', ');
-        html += `<tr><td>${esc(e.entity_id)}</td><td>${esc(e.class_name)}</td><td>${esc(e.label)}</td><td>${esc(attrStr)}</td><td>${esc((e.evidence_quote||'').slice(0,40))}</td></tr>`;
-      }
-      html += '</table>';
-      return html;
-    })(),
-    inst: (() => {
-      if (!d.extraction) return '<p class="note">暂无实例数据。</p>';
-      const ex = d.extraction;
-      let html = `<p><strong>关系列表</strong>（${ex.relations.length} 条）</p>`;
-      if (ex.relations.length) {
-        html += '<table><tr><th>源</th><th>关系</th><th>目标</th><th>证据</th></tr>';
-        for (const r of ex.relations) {
-          html += `<tr><td>${esc(r.source_id)}</td><td>${esc(r.property_name)}</td><td>${esc(r.target_id)}</td><td>${esc((r.evidence_quote||'').slice(0,40))}</td></tr>`;
-        }
-        html += '</table>';
-      }
-      if (d.instances && d.instances.evidence_verified != null) {
-        html += `<p>证据校验：${d.instances.evidence_verified ? '通过' : '有错误'}</p>`;
-      }
-      return html;
-    })(),
-  };
-  document.querySelectorAll(".tab").forEach(t=>{
-    t.classList.toggle("on", t.dataset.t === "cqs");
-    t.onclick = () => {
-      document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
-      t.classList.add("on");
-      $("panes").innerHTML = views[t.dataset.t];
-    };
-  });
-  $("panes").innerHTML = views.cqs;
-  loadHist();
-}
-async function loadHist() {
-  const h = await (await fetch("/api/history")).json();
-  $("hist").innerHTML = h.runs.length ? `<table><tr><th>目录</th><th>时间</th><th>CQ</th><th>类</th><th>终检</th></tr>` +
-    h.runs.map(r=>`<tr><td>${r.dir}</td><td>${r.created}</td><td>${r.cqs}</td>
-      <td>${r.classes}</td><td class="${r.ok?'ok':'err'}">${r.status==='success'?'结构检查通过':r.status==='partial'?'有待确认项':'失败'}</td></tr>`).join("") + "</table>"
-    : "（还没有运行记录）";
-}
-function esc(s){ return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
-loadHist();
-</script></div></body></html>"""
-
-
-@app.get("/", response_class=HTMLResponse)
+@app.get("/", include_in_schema=False)
 def index():
-    return PAGE
+    return RedirectResponse(url="/studio#new", status_code=307)
 
 
 @app.get("/api/example", response_class=PlainTextResponse)

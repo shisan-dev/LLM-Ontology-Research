@@ -1,6 +1,8 @@
-# cq2linkml — CQ → TBox → LinkML 模板（融合方案第②环）
+# cq2linkml — 文本 → 本体 → 实例关系
 
-> 领域文本 → 能力问题（CQ）→ 逐条无记忆生成 TBox 片段 → 合并 → **ontogpt 可直接使用的 LinkML 模板**
+> 领域文本 → 能力问题（CQ）→ 独立 TBox 片段 → 合并 → LinkML/OWL → 直接 LLM 实例抽取
+
+唯一正式界面：**http://127.0.0.1:8766/studio#new**。项目根 [README](../README.md) 提供当前启动与架构说明。
 
 这是 A+B 融合方案里的自研粘合层：
 
@@ -35,12 +37,12 @@ conda activate ontogpt   # /opt/homebrew/Caskroom/miniconda/base/envs/ontogpt
 
 ```bash
 bash ~/LLM-Ontology-Research/scripts/run-cq2linkml.sh --web
-# 打开 http://127.0.0.1:8766
+# 打开 http://127.0.0.1:8766/studio#new
 ```
 
 - 密钥框留空 = 环境变量/钥匙串自动取；填了只进本次进程内存，不落盘
-- 「冒烟测试」按钮 = 假 LLM 全链演练，不烧一分钱
-- 结果页有 5 个标签：CQ 列表 / 片段统计 / 模板 YAML / 合并日志 / 报告
+- 离线验证使用 `bash scripts/run-cq2linkml.sh --smoke`，不调用模型
+- 正式结果页支持关系图、本体、实例、能力问题、校验和产物下载
 - 同时只允许一个运行（避免并发重复计费），产物在 `api-results/*-cq2linkml-web/`
 
 **命令行**：
@@ -64,13 +66,7 @@ ontogpt extract -t template.yaml -i input.txt -o out.yaml
 `scripts/run-web-ontogpt.sh` 同一套约定），`--provider bit|deepseek --model ...` 可覆盖。
 DeepSeek 官方通道自动关思考模式（`thinking: disabled`）。
 
-本机三个服务的分工：
-
-| 端口 | 服务 | 干什么 |
-|---|---|---|
-| 8765 | api-ontology 工作台 | 旧链路：四行文本 -> dlprov.ttl |
-| 8000 | web-ontogpt | SPIRES 抽取 + 接地（用模板抽 ABox） |
-| **8766** | **cq2linkml 工作台** | **新链路第②环：文本 -> CQ -> TBox -> LinkML 模板** |
+正式界面和后端 API 统一由 8766 提供。当前实例抽取使用直接 LLM 模式，不必另外启动 OntoGPT Web。旧 Demo 与旧工作台页面已移除，基线研究代码保留。
 
 ## 输出目录契约（对齐《A+B 图书馆原型》规格 §7）
 
