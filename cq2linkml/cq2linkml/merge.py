@@ -266,7 +266,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
 # ---------------------------------------------------------------------------
 # T3: 术语归一化
 # ---------------------------------------------------------------------------
-# 机械归一化规则：大小写、下划线/驼峰、单复数
+# 拼写候选规则：首字母大小写、下划线/驼峰；不改写身份
 _MECHANICAL_NORM_RULES = [
     # 下划线 -> 驼峰
     (re.compile(r'_([a-z])'), lambda m: m.group(1).upper()),
@@ -274,36 +274,12 @@ _MECHANICAL_NORM_RULES = [
     (re.compile(r'^[a-z]'), lambda m: m.group(0).upper()),
 ]
 
-# 已知等价映射（仅在对应原文证据存在时激活，不硬编码默认合并）
-# key: 候选名 (lower); value: (canonical, is_default_active)
-# Reader/Borrower 在图书馆语境下通过第三条段落明确同义
-_SEMANTIC_MERGE_MAP: dict[str, tuple[str, bool]] = {
-    "borrower": ("Reader", True),
-    "readers": ("Reader", True),
-    "borrowers": ("Reader", True),
-    "books": ("Book", True),
-    "borrowingrecords": ("BorrowingRecord", True),
-    "borrowing_record": ("BorrowingRecord", True),
-    "borrowing_records": ("BorrowingRecord", True),
-}
-
-
 def _mechanical_normalize(name: str) -> str:
-    """纯机械归一（大小写、下划线、单复数）。"""
+    """生成机械拼写候选（不据此认定同义）。"""
     result = name
     for pattern, repl in _MECHANICAL_NORM_RULES:
         result = pattern.sub(repl, result)
     return result
-
-
-def _get_canonical(name: str) -> str:
-    """返回已启用映射的 canonical ID，否则保留原名。"""
-    lower = name.lower()
-    if lower in _SEMANTIC_MERGE_MAP:
-        canonical, active = _SEMANTIC_MERGE_MAP[lower]
-        if active:
-            return canonical
-    return name
 
 
 def normalize_terms(
@@ -311,87 +287,26 @@ def normalize_terms(
     classes_map: dict[str, dict],
     unresolved_list: list[dict],
 ) -> tuple[IntermediateModel, list[dict]]:
-    """术语归一与引用重写。
+    """Record spelling candidates without rewriting distinct identities.
 
-    返回 (更新后的 IntermediateModel, term_mapping 列表)。
+    The two legacy context arguments remain for caller compatibility. Neither
+    spelling similarity nor a domain-specific word list establishes equivalence.
+    An approved semantic merge is intentionally outside this automatic step.
     """
-    # Step 1: 收集所有类名并确定 canonical ID
-    canonical_map: dict[str, str] = {}   # original -> canonical
-    term_mapping: list[dict] = []
-
+    term_mapping = []
     for cls in im.classes:
-        orig = cls.id
-        cand = _mechanical_normalize(orig)
-        cand = _get_canonical(cand)
-
-        if orig != cand:
-            if cand not in {c.id for c in im.classes}:
-                # 如果 canonical 类不存在，保留原名
-                term_mapping.append({
-                    "canonical_id": orig,
-                    "aliases": [orig],
-                    "sources": cls.evidence_ids,
-                    "rewrite": {},
-                    "decision": f"机械归一候选 {cand} 不在现有类中，保留原名",
-                    "decision_reason": f"原始名 {orig} 机械归一后得到 {cand}，但该名称未在模型中定义，无法安全重写",
-                    "evidence_ids": [],
-                })
-                canonical_map[orig] = orig
-            else:
-                # 合并：orig -> cand
-                canonical_map[orig] = cand
-                term_mapping.append({
-                    "canonical_id": cand,
-                    "aliases": [orig, cand],
-                    "sources": cls.evidence_ids,
-                    "rewrite": {orig: cand},
-                    "decision": "合并",
-                    "decision_reason": f"原始名 {orig} 归一为 {cand}（机械归一 + 语义映射）",
-                    "evidence_ids": cls.evidence_ids,
-                })
-                # 将 aliases 加入 canonical 类的 aliases
-                for c in im.classes:
-                    if c.id == cand:
-                        if orig not in c.aliases:
-                            c.aliases.append(orig)
-                        break
-        else:
-            canonical_map[orig] = orig
-
-    # Step 2: 重写所有引用
-    # 重写类 ID（classes 列表直接修改）
-    for cls in im.classes:
-        orig_id = cls.id
-        new_id = canonical_map.get(orig_id, orig_id)
-        if new_id != orig_id:
-            cls.id = new_id
-
-    # 重写 object properties (domain, range, inverse_of)
-    for prop in im.object_properties:
-        if prop.domain in canonical_map:
-            prop.domain = canonical_map[prop.domain]
-        if prop.range in canonical_map:
-            prop.range = canonical_map[prop.range]
-
-    # 重写 data properties (domain)
-    for prop in im.data_properties:
-        if prop.domain in canonical_map:
-            prop.domain = canonical_map[prop.domain]
-
-    # 重写 constraint elements (格式: ClassName.propertyName)
-    for c in im.constraints:
-        parts = c.element.split(".", 1)
-        if len(parts) == 2:
-            cls_part = canonical_map.get(parts[0], parts[0])
-            c.element = f"{cls_part}.{parts[1]}"
-
-    # 重写 unresolved 中的 element 引用
-    for u in im.unresolved:
-        if u.element and "." in u.element:
-            parts = u.element.split(".", 1)
-            cls_part = canonical_map.get(parts[0], parts[0])
-            u.element = f"{cls_part}.{parts[1]}"
-
+        candidate = _mechanical_normalize(cls.id)
+        if candidate == cls.id:
+            continue
+        term_mapping.append({
+            "canonical_id": cls.id,
+            "aliases": [cls.id],
+            "sources": list(cls.evidence_ids),
+            "rewrite": {},
+            "decision": "保留原名",
+            "decision_reason": f"格式归一候选 {candidate} 尚未确认等价，保留原身份 {cls.id}",
+            "evidence_ids": list(cls.evidence_ids),
+        })
     return im, term_mapping
 
 

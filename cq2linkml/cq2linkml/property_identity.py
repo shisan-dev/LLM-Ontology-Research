@@ -6,11 +6,25 @@ intermediate-model inverse_of remains a local name in the forward range class.
 from collections import Counter
 
 
+def model_identity_errors(im):
+    """Check structural identities without guessing semantic equivalence."""
+    errors = []
+    for name, count in Counter(c.id for c in im.classes).items():
+        if count > 1:
+            errors.append(f'类身份重复：{name}。')
+    for kind, properties in [('对象', im.object_properties), ('数据', im.data_properties)]:
+        for (domain, name), count in Counter((p.domain, p.id) for p in properties).items():
+            if count > 1:
+                errors.append(f'{kind}属性身份重复：{domain}.{name}。')
+    return errors
+
+
 def export_property_ids(im):
+    errors = model_identity_errors(im)
+    if errors:
+        raise ValueError(' '.join(errors) + ' 必须解决重复身份，不能静默覆盖。')
     entries = [('object', p.domain, p.id) for p in im.object_properties]
     entries += [('data', p.domain, p.id) for p in im.data_properties]
-    if len(entries) != len(set(entries)):
-        raise ValueError('重复的属性身份：必须先解决同类同名属性冲突，不能静默覆盖。')
     counts = Counter(key[2] for key in entries)
     reserved = {c.id for c in im.classes}
     result = {}

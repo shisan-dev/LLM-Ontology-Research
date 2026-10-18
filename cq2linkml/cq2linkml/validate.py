@@ -14,11 +14,12 @@ from pathlib import Path
 
 from .schema import IntermediateModel, PRIMITIVES, CQItem
 from .sources import SourceDocument
+from .property_identity import model_identity_errors
 
 
 def validate_syntax(im: IntermediateModel) -> list[str]:
     """语法与结构检查。"""
-    errors: list[str] = []
+    errors: list[str] = model_identity_errors(im)
     if not im.classes:
         errors.append("中间模型没有类定义。")
     if not im.object_properties and not im.data_properties:
