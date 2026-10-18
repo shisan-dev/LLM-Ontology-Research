@@ -19,7 +19,7 @@ def main():
         assert paths.library_data.joinpath('input.txt').is_file()
         with TestClient(app) as client:
             assert client.get('/studio').status_code == 200
-            for resource in ['app.js', 'language.js', 'graph.js', 'style.css']:
+            for resource in ['app.js', 'api.js', 'preferences.js', 'language.js', 'graph.js', 'style.css']:
                 assert client.get('/static/studio/' + resource).status_code == 200
             text = client.get('/api/example').text
             response = client.post('/api/run', json={'text': text, 'smoke': True, 'n_cqs': 7})

@@ -78,7 +78,7 @@ bash scripts/run-cq2linkml.sh --smoke
 
 离线冒烟使用固定图书馆夹具，不调用模型，不能代表自定义文本的真实效果。真实结果质量仍需核对证据、结构及领域语义。
 
-可选的浏览器开发检查使用 Node.js：`npm ci`、`npx playwright install chromium`，然后运行 `npm test`（语言与图数据检查）或 `npm run test:browser`（需已启动 Studio；构建请求使用测试拦截）。已有 Chrome 时可设置 `STUDIO_BROWSER_CHANNEL=chrome`。旧基线测试使用单独命令 `python -m pytest api-ontology`，其已知失败和架构边界见 [架构说明](docs/architecture.md)。
+可选的浏览器开发检查使用 Node.js：`npm ci`、`npx playwright install chromium`，然后运行 `npm test`（请求/偏好存储、语言与图数据检查）或 `npm run test:browser`（需已启动 Studio；构建请求使用测试拦截）。已有 Chrome 时可设置 `STUDIO_BROWSER_CHANNEL=chrome`。旧基线测试使用单独命令 `python -m pytest api-ontology`，其已知失败和架构边界见 [架构说明](docs/architecture.md)。
 
 构建结果右上角支持「中文 / 英文」切换，本体名称与定义、实例属性、关系图及图例使用同一套按任务保存的显示名称。中文为默认模式；旧任务若缺少中文，会显示「补齐中文」入口，使用当前模型补译并保存，日后查看或切换无需再次调用模型。编号、原文证据和导出的本体标识保留原值。
 

@@ -83,3 +83,4 @@ jobs:
             .planning/studio-usability/
             ${{ runner.temp }}/studio.log
           retention-days: 7
+          include-hidden-files: true
