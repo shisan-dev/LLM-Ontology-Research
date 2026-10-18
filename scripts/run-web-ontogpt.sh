@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 历史 OntoGPT/SPIRES 复现工具；当前 Studio 不需要运行。用途与副作用见 scripts/README.md。
 # run-web-ontogpt.sh
 #
 # 一键启动 web-ontogpt，并接上自己的 OpenAI 兼容端点（北理 MaaS / DeepSeek 官方）。

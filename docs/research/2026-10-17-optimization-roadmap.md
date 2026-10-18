@@ -2,6 +2,8 @@
 
 核对日期：2026-10-17。依据为当前工作区源码、正式服务的 10 个历史任务，以及一手规范和研究资料。本轮只研究、复现和整理，不修改业务代码、不重跑收费模型、不删除历史数据。
 
+> 维护更新（2026-10-18）：默认领域合并、跨类同名误报与抽取状态失真已做确定性修复。下文保留 10 月 17 日的调研快照；剩余语义对齐和评估任务仍需独立验证。当前维护入口见 [架构说明](../architecture.md)。
+
 当前最值得投入的是建模正确性、评估闭环和实验复现。工作台已有文本输入、构建、历史、关系图、双语显示与导出能力；继续增加界面方案不会直接提高本体质量。
 
 ## 一、当前证据说明了什么
@@ -18,14 +20,14 @@
 
 代码定位：
 
-- [一致性与证据校验](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/validate.py:40)
-- [CQ 结构来源关联](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/validate.py:95)
-- [硬编码同义映射](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/merge.py:284)
-- [归一后的类与引用重写](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/merge.py:313)
-- [实例抽取校验](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/stages.py:153)
-- [本体表达模型](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/schema.py:158)
-- [OWL 导出](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/export.py:20)
-- [抽取之前预写 executed 的位置](/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/cli.py:338)
+- [一致性与证据校验](../../cq2linkml/cq2linkml/validate.py:40)
+- [CQ 结构来源关联](../../cq2linkml/cq2linkml/validate.py:95)
+- [硬编码同义映射](../../cq2linkml/cq2linkml/merge.py:284)
+- [归一后的类与引用重写](../../cq2linkml/cq2linkml/merge.py:313)
+- [实例抽取校验](../../cq2linkml/cq2linkml/extraction.py:30)
+- [本体表达模型](../../cq2linkml/cq2linkml/schema.py:158)
+- [OWL 导出](../../cq2linkml/cq2linkml/export.py:20)
+- [抽取之前预写 executed 的位置](../../cq2linkml/cq2linkml/pipeline.py)
 
 详细逐任务数据与最小复现保存在 `.planning/2026-10-17-ontology-optimization-research/`，分别为 `history-audit.json` 和 `normalization-reproduction.json`。这些统计不是准确率。
 

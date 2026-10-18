@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 历史 OntoGPT/SPIRES 复现工具；当前 Studio 不需要运行。用途与副作用见 scripts/README.md。
 # fix-ontogpt-webapp.sh
 #
 # 修复已安装的 ontogpt 的 webapp（web-ontogpt 命令）在 macOS 上起不来的问题。

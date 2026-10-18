@@ -87,3 +87,5 @@ OWL/RDF/XML 导出已有实现，但旧历史任务可能缺少 `.owl` 产物；
 源码运行继续使用本仓库的历史与缓存位置；wheel 安装后默认把结果写入启动目录的 `api-results/`，不写入 `site-packages`。需要自定义时使用 `CQ2LINKML_PROJECT_ROOT`、`CQ2LINKML_RESULTS_DIR` 和 `CQ2LINKML_CACHE_DIR`，详情见 [架构说明](docs/architecture.md)。
 
 GitHub Actions 在 push、PR 和手动触发时检查正式 Python 测试、Node 检查、独立浏览器交互和 wheel 安装。CI 不调用真实模型，也不依赖本机历史；通过仅表示软件回归检查通过，不代表本体语义准确率。
+
+维护入口：[文档索引](docs/README.md)、[脚本用途](scripts/README.md)、[实验结果保留规则](docs/results-policy.md)。历史提示词用于追溯，不能替代当前源码与测试。

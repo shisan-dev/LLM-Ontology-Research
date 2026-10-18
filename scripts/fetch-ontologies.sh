@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 历史 OntoGPT/SPIRES 复现工具；当前 Studio 不需要运行。用途与副作用见 scripts/README.md。
 # fetch-ontologies.sh
 #
 # 预下载 / 体检 ontogpt 做实体归一化（grounding）时需要的 OBO sqlite 本体库。

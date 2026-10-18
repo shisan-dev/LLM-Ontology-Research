@@ -10,3 +10,6 @@
 - Legacy research code lives in `api-ontology/` and `automatic-KG-creation-with-LLM/`. Run its separate checks with `python -m pytest api-ontology`; three pre-existing legacy normalization failures are documented in `docs/architecture.md`. Do not weaken assertions to hide them.
 - Offline fixtures and passed software tests do not establish live-model or semantic accuracy. Keep these claims separate.
 - Never put API keys in source, argv, browser persistent storage, reports or Git. Pass request keys in memory; do not modify process-wide credentials for a web request.
+
+- Current maintenance navigation is `docs/README.md` and `scripts/README.md`. Dated files in `docs/claude-code/` are historical context; verify their paths and requirements before reuse. Do not replay old environment patches to start the current Studio.
+- Preserve domain-scoped property identities and distinct class IDs. Spelling candidates are not evidence of semantic equivalence.
