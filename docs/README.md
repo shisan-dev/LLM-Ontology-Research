@@ -10,6 +10,7 @@
 | 脚本该不该运行 | [脚本索引](../scripts/README.md) |
 | 实验结果如何保留 | [结果保留规则](results-policy.md) |
 | 科研评价与后续能力 | [科研优化路线](research/2026-10-17-optimization-roadmap.md) |
+| 本轮维护的实际结果 | [维护结果](maintenance/2026-10-18.md) |
 | 本轮维护的范围与验收 | [维护方案](superpowers/plans/2026-10-18-maintenance-and-correctness.md) |
 | 早期阶段为什么这样设计 | [历史开发指令索引](claude-code/README.md) |
 
