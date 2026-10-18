@@ -1,0 +1,85 @@
+name: Studio checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest -q
+      - run: npm ci
+      - run: npm test
+      - name: Build and exercise installed package outside the checkout
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          wheel=$(find "$RUNNER_TEMP/wheels" -name '*.whl' -print -quit)
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install "${wheel}[dev]"
+          "$RUNNER_TEMP/wheel-env/bin/python" -I scripts/check-installed-package.py
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: python -m pip install -e '.[dev]'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check isolated Studio interactions without model requests
+        shell: bash
+        env:
+          STUDIO_URL: http://127.0.0.1:18766
+        run: |
+          export CQ2LINKML_RESULTS_DIR="$RUNNER_TEMP/studio-results"
+          export CQ2LINKML_CACHE_DIR="$RUNNER_TEMP/studio-cache"
+          python -m uvicorn cq2linkml.webapp:app --host 127.0.0.1 --port 18766 > "$RUNNER_TEMP/studio.log" 2>&1 &
+          studio_pid=$!
+          trap 'kill "$studio_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in {1..30}; do
+            if curl --fail --silent "$STUDIO_URL/studio" > /dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/studio.log"; exit 1; fi
+          npm run test:browser
+      - name: Save synthetic browser evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: studio-browser-checks
+          path: |
+            .planning/studio-usability/
+            ${{ runner.temp }}/studio.log
+          retention-days: 7

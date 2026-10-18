@@ -67,3 +67,7 @@ offline.py → 显式选择的夹具回放
 ## 数据与变更管理
 
 运行数据、用户环境、缓存和 `.planning/` 继续忽略；有价值的维护结论整理进 `docs/`。清理的源码备份可通过 Git 历史找回。不得把 `.planning/`、环境、密钥或 `api-results/` 整体加入提交。
+
+## 自动检查
+
+`.github/workflows/checks.yml` 在 Ubuntu / Python 3.12 / Node.js 22 下检查正式包、独立安装的 wheel 和拦截请求的浏览器交互。浏览器服务使用临时目录和 18766 端口；只保留合成测试日志与截图 7 天，不读取模型密钥或个人实验数据。`test:graph-browser` 仍是本机真实历史只读检查。
