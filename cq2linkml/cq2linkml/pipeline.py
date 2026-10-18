@@ -107,7 +107,7 @@ def run(args, progress=print) -> Path:
               "stage_extract": "pending", "stage_instances": "pending",
               "stage_baseline": "skipped"}
     notes = {
-        "stage_extract": "直接 LLM 抽取模式（direct_llm），以本次生成的模板抽取实例关系。",
+        "stage_extract": "直接 LLM 抽取模式（direct_llm），以统一中间模型摘要抽取实例关系。",
         "stage_instances": "规范化实例与关系输出（含来源原句校验）。",
         "stage_baseline": "未执行：需要 A 链路（automatic-KG-creation-with-LLM）用同一输入单独对照运行。",
     }
@@ -115,11 +115,24 @@ def run(args, progress=print) -> Path:
     if segment_errors:
         errors["stage_sources"] = segment_errors
 
+    validation_report = None
+
+    def extraction_state():
+        state = status['stage_extract']
+        attempted = state in ('running', 'success', 'failed', 'partial')
+        reason = errors.get('stage_extract', [notes['stage_extract']])[0]
+        return {'executed': attempted, 'state': state,
+                'backend': None if args.offline_response else 'direct_llm',
+                'reason': reason}
+
     def save_status():
         _save_json(out_dir / "status.json", {
             "mode": mode, "provider": provider, "model": model,
             "stages": status, "stage_notes": notes, "errors": errors,
         })
+        if validation_report is not None:
+            validation_report['layer_5_extraction'] = extraction_state()
+            _save_json(out_dir / 'validation_report.json', validation_report)
 
     def stage_failed(name: str, exc: Exception) -> None:
         status[name] = "failed"
@@ -192,7 +205,7 @@ def run(args, progress=print) -> Path:
     all_errors = syntax_errors + consistency_errors + evidence_errors + template_errors
     status["stage_validate"] = "success" if not all_errors else "partial"
 
-    _save_json(out_dir / "validation_report.json", {
+    validation_report = {
         "note": ("格式与结构检查通过，不等于本体语义正确；"
                  "第 5 层（LLM 直接抽取核对）见 stage_extract 产物。"),
         "layer_1_syntax": {"passed": not syntax_errors, "errors": syntax_errors},
@@ -201,17 +214,21 @@ def run(args, progress=print) -> Path:
         "layer_3_evidence": {"passed": not evidence_errors, "errors": evidence_errors},
         "layer_4_cq_coverage": coverage,
         "cq_coverage_method": CQ_COVERAGE_METHOD,
-        "layer_5_extraction": {"executed": True, "reason": "direct_llm"},
         "unresolved": [u.model_dump() for u in im.unresolved],
-    })
+    }
+    save_status()
 
     # ---- 阶段 6：直接 LLM 实例抽取 ----
     if args.offline_response:
         progress("[6/7] 离线模式跳过实例抽取。")
         status["stage_extract"] = "skipped"
         status["stage_instances"] = "skipped"
+        notes['stage_extract'] = '离线夹具回放未尝试实例抽取。'
+        notes['stage_instances'] = '离线模式没有实例抽取结果，跳过实例格式化。'
     else:
         progress("[6/7] 直接 LLM 抽取实例与关系（direct_llm）...")
+        status['stage_extract'] = 'running'
+        save_status()
         try:
             extraction_result = extract_instances_direct_llm(
                 client, text, im, out_dir / "stage_extract", retries=args.retries)
@@ -222,6 +239,7 @@ def run(args, progress=print) -> Path:
         except Exception as e:
             stage_failed("stage_extract", e)
             progress(f"      抽取失败：{type(e).__name__}: {e}")
+    save_status()
 
     # ---- 阶段 7：格式化实例结果 ----
     if args.offline_response:
@@ -266,6 +284,7 @@ def run(args, progress=print) -> Path:
                     })
             else:
                 status["stage_instances"] = "skipped"
+                notes['stage_instances'] = '实例抽取失败，未执行实例格式化。'
         except Exception as e:
             stage_failed("stage_instances", e)
             progress(f"      实例格式化失败：{type(e).__name__}: {e}")
@@ -298,6 +317,8 @@ def run(args, progress=print) -> Path:
         for u in im.unresolved))
     coverage_text = format_cq_coverage(coverage)
     stage_text = "\n".join(f"- {k}：{v}" for k, v in status.items())
+    extraction_label = {'pending': '未开始', 'running': '运行中', 'success': '已完成',
+                        'failed': '失败', 'partial': '部分完成', 'skipped': '已跳过'}[status['stage_extract']]
 
     report_path = write_report(out_dir, {
         "概览": (f"{len(text)} 字符 / {len(source_doc.segments)} 个段落 -> "
@@ -311,7 +332,9 @@ def run(args, progress=print) -> Path:
             f"2 引用/端点/逆关系一致性：{'通过' if not consistency_errors else '发现 ' + str(len(consistency_errors)) + ' 项'}\n"
             f"3 证据定位：{'通过' if not evidence_errors else '发现 ' + str(len(evidence_errors)) + ' 项'}\n"
             f"4 本次 CQ 结构来源关联：见下节（语义可回答性未自动验收）\n"
-            f"5 OntoGPT 实际抽取核对：未执行"),
+            f"5 直接实例抽取（direct_llm）：{extraction_label}。"
+            f"实例格式化与原句检查：{status['stage_instances']}；不等于语义正确性验收。\n"
+            f"OntoGPT/SPIRES：未执行"),
         "本次 CQ 结构来源关联": coverage_text,
         "待确认项": unresolved_text,
         "未执行项": "\n".join(f"- {k}：{v}" for k, v in notes.items()),
