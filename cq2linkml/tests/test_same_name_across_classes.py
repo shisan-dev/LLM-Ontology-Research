@@ -162,3 +162,23 @@ def test_three_classes_same_name():
     )
     errors = check_fragment_semantics(frag)
     assert not errors, f"三个不同类的同名属性 'value' 不应报错：{errors}"
+import pytest
+
+from cq2linkml.schema import IntermediateModel, IClass, IDataProperty
+from cq2linkml.validate import validate_consistency
+
+
+@pytest.mark.parametrize('second_type', ['string', 'integer'])
+def test_intermediate_cross_class_local_names_are_independent(second_type):
+    im = IntermediateModel(classes=[IClass(id='Student'), IClass(id='Teacher')],
+        data_properties=[IDataProperty(id='name', domain='Student'),
+                         IDataProperty(id='name', domain='Teacher', datatype=second_type)])
+    assert validate_consistency(im) == []
+
+
+def test_intermediate_same_class_same_kind_duplicates_still_fail():
+    im = IntermediateModel(classes=[IClass(id='Student')], data_properties=[
+        IDataProperty(id='name', domain='Student'),
+        IDataProperty(id='name', domain='Student', datatype='integer')])
+    assert any('Student.name' in error for error in validate_consistency(im))
+

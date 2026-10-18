@@ -40,13 +40,10 @@ def validate_syntax(im: IntermediateModel) -> list[str]:
 
 def validate_consistency(im: IntermediateModel) -> list[str]:
     """引用、属性端点、datatype、逆关系一致性检查。"""
-    errors: list[str] = []
-    class_names = {c.id for c in im.classes}
+    errors: list[str] = model_identity_errors(im)
     by_key = {}
     for prop in im.object_properties:
         key = (prop.domain, prop.id)
-        if key in by_key:
-            errors.append(f"对象属性身份重复：{prop.domain}.{prop.id}。")
         by_key.setdefault(key, []).append(prop)
 
     for prop in im.object_properties:
@@ -66,13 +63,8 @@ def validate_consistency(im: IntermediateModel) -> list[str]:
             if inv.inverse_of != prop.id:
                 errors.append(f"逆关系不配对：{key} 与 {target}。")
 
-    # 检查 data property domain 一致性（同属性不同 domain）
-    dp_domains: dict[str, set[str]] = {}
-    for prop in im.data_properties:
-        dp_domains.setdefault(prop.id, set()).add(prop.domain)
-    for pid, domains in dp_domains.items():
-        if len(domains) > 1:
-            errors.append(f"数据属性 {pid} 出现在多个 domain 中：{domains}。")
+    # Domain-scoped local names have independent export identities. Conflicting
+    # duplicate identities are checked above; do not conflate unrelated classes.
 
     return errors
 

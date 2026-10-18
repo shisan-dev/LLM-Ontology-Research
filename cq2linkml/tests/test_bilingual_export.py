@@ -273,3 +273,21 @@ def test_empty_model_bilingual():
     g_xml = Graph().parse(data=xml, format="xml")
     assert len(g_ttl) == 0
     assert g_ttl.isomorphic(g_xml)
+
+
+def test_cross_domain_same_name_keeps_distinct_domains_and_datatypes():
+    from rdflib import Namespace, RDF, OWL, XSD
+    ex = Namespace(BASE)
+    im = IntermediateModel(classes=[IClass(id='Student'), IClass(id='Teacher')],
+        data_properties=[IDataProperty(id='name', domain='Student', datatype='string'),
+                         IDataProperty(id='name', domain='Teacher', datatype='integer')])
+    ttl = Graph().parse(data=export_owl(im, base_iri=BASE), format='turtle')
+    xml = Graph().parse(data=export_owl_rdfxml(im, base_iri=BASE), format='xml')
+    assert ttl.isomorphic(xml)
+    properties = set(ttl.subjects(RDF.type, OWL.DatatypeProperty))
+    assert len(properties) == 2
+    student = set(ttl.subjects(RDFS.domain, ex.Student))
+    teacher = set(ttl.subjects(RDFS.domain, ex.Teacher))
+    assert len(student) == len(teacher) == 1 and student.isdisjoint(teacher)
+    assert (next(iter(student)), RDFS.range, XSD.string) in ttl
+    assert (next(iter(teacher)), RDFS.range, XSD.integer) in ttl
