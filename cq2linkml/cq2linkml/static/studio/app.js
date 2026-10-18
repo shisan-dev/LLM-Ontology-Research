@@ -1,29 +1,19 @@
 'use strict';
-const STORAGE='ontology-studio-ui-v2', RUN_STORAGE='ontology-studio-current-run';
+// Page state and rendering stay here; transport/storage have independent contracts.
+const {request} = StudioAPI.createClient(window.fetch.bind(window));
+let browserStorage;
+try { browserStorage = window.localStorage; } catch {}
+const preferenceStore = StudioPreferences.createStore(browserStorage);
 const builtins={deepseek:{id:'deepseek',name:'DeepSeek',protocol:'openai',baseUrl:'https://api.deepseek.com',model:'deepseek-v4-pro'},bit:{id:'bit',name:'学校平台',protocol:'openai',baseUrl:'https://maas.bit.edu.cn/v1',model:'deepseek-v4-flash'}};
-let prefs={theme:'light',sidebar:true,defaultId:'deepseek',cqCount:2,resultLanguage:'zh',providers:[{...builtins.deepseek}]};
-try{
- const old=JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem('ontology-claude-demo-v1')||'null');
- if(old){
-  if(['light','dark','system'].includes(old.theme))prefs.theme=old.theme;
-  if(typeof old.sidebar==='boolean')prefs.sidebar=old.sidebar;
-  if(['zh','en'].includes(old.resultLanguage))prefs.resultLanguage=old.resultLanguage;
-  if(Number.isInteger(old.cqCount)&&old.cqCount>=1&&old.cqCount<=30)prefs.cqCount=old.cqCount;
-  if(Array.isArray(old.providers)){
-   const valid=old.providers.filter(p=>p&&['id','name','protocol','baseUrl','model'].every(k=>typeof p[k]==='string'));
-   if(valid.length)prefs.providers=valid.map(({id,name,protocol,baseUrl,model})=>({id,name,protocol,baseUrl,model}));
-  }
-  if(prefs.providers.some(p=>p.id===old.defaultId))prefs.defaultId=old.defaultId;
- }
-}catch{}
+let prefs=preferenceStore.load({theme:'light',sidebar:true,defaultId:'deepseek',cqCount:2,resultLanguage:'zh',providers:[{...builtins.deepseek}]});
 const secrets=new Map(),formDrafts=new Map();
 let editingId=prefs.defaultId,activeModelId=prefs.defaultId;
 let pageRoute='new',currentTask=null,historyItems=[],draft='',uploadName='',tab='graph',resultOpen=true;
 let activeRunId=null,submitting=false,pollTimer=null,historyError='',loadVersion=0,toastTimer,dialogReturnFocus;
 let localizing=false,localizationError='';
 const mediaTheme=matchMedia('(prefers-color-scheme: dark)'),mobileNav=()=>innerWidth<=930;
-function persist(){try{localStorage.setItem(STORAGE,JSON.stringify({theme:prefs.theme,sidebar:prefs.sidebar,defaultId:prefs.defaultId,cqCount:prefs.cqCount,resultLanguage:prefs.resultLanguage,providers:prefs.providers.map(({id,name,protocol,baseUrl,model})=>({id,name,protocol,baseUrl,model}))}));}catch{}}
-function remember(id){try{if(id)localStorage.setItem(RUN_STORAGE,id);else localStorage.removeItem(RUN_STORAGE);localStorage.removeItem('lastResult');localStorage.removeItem('lastRunId');}catch{}}
+function persist() { preferenceStore.save(prefs); }
+function remember(id) { preferenceStore.rememberRun(id); }
 function effectiveTheme(){return prefs.theme==='system'?(mediaTheme.matches?'dark':'light'):prefs.theme;}
 function applyTheme(){document.documentElement.dataset.theme=effectiveTheme();const button=$('[data-action="theme"]');if(button){button.innerHTML=ico(effectiveTheme()==='dark'?'sun':'moon');button.setAttribute('aria-label',effectiveTheme()==='dark'?'切换到白天模式':'切换到黑夜模式');button.title=button.getAttribute('aria-label');}}
 mediaTheme.addEventListener('change',applyTheme);
@@ -32,12 +22,6 @@ function modal(title,html,cls=''){dialogReturnFocus=document.activeElement;$('#d
 function closeDialog(){if($('#dialog').open)$('#dialog').close();}
 $('#dialog').addEventListener('close',()=>{if(dialogReturnFocus?.isConnected)dialogReturnFocus.focus();});
 $('#dialog').addEventListener('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
-async function request(url,options={}){
- const response=await fetch(url,options);
- const data=await response.json().catch(()=>({}));
- if(!response.ok){const detail=typeof data.detail==='string'?data.detail:`请求失败（${response.status}）`;const error=new Error(detail);error.status=response.status;throw error;}
- return data;
-}
 function taskTitle(text,filename=''){
  if(filename)return filename.replace(/\.[^.]+$/,'').slice(0,40);
  const line=text.trim().replace(/\s+/g,' ').split('。')[0];return line.length>25?line.slice(0,25)+'…':line||'新建任务';
@@ -48,6 +32,9 @@ function renderNav(){const side=$('#sidebar');side.innerHTML=navigation();const 
 function renderHeader(){const settings=pageRoute.startsWith('settings');const title=settings?'设置':currentTask?.title||'新建任务';$('#topbar').innerHTML=`${mobileNav()||!prefs.sidebar?ib('sidebar','sidebar','展开侧边栏'):''}${settings?'<button class="back" data-action="return">'+ico('back')+'返回</button>':''}<h1>${settings?'':escape(title)}</h1>${!settings&&currentTask?ib('panel','toggle-result',resultOpen?'收起结果':'查看结果','aria-pressed="'+resultOpen+'"'):''}${ib(effectiveTheme()==='dark'?'sun':'moon','theme',effectiveTheme()==='dark'?'切换到白天模式':'切换到黑夜模式')}`;document.title=`${title} · 本体`;}
 function navigate(hash){closeDialog();if(location.hash===hash)route();else location.hash=hash;}
 async function route(){
+ // Every navigation invalidates pending task loads, even when returning to an
+ // already-rendered task or entering settings without another result request.
+ loadVersion++;
  captureProvider();clearTimeout(toastTimer);$('#toast').hidden=true;
  const hash=location.hash.slice(1)||'new';
  if(hash.startsWith('settings/')){pageRoute=['settings/api','settings/appearance','settings/build'].includes(hash)?hash:'settings/api';render();return;}
@@ -141,6 +128,7 @@ function installSplitter(){const divider=$('.splitter'),workspace=$('.workspace'
  divider.addEventListener('dblclick',()=>setWidth(350));divider.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();setWidth(e.key==='Home'?350:$('.conversation').getBoundingClientRect().width+(e.key==='ArrowLeft'?-20:20));}});
 }
 
+// Task lifecycle: loading, submission, polling and history mutations.
 async function openTask(id){
  const version=++loadVersion;
  try{
@@ -269,13 +257,14 @@ $('#upload').addEventListener('change',async e=>{
  try{const text=await file.text();if(text.length>50000){toast('材料超过 50000 字符，请缩短后上传');return;}draft=text;uploadName=file.name;if(pageRoute.startsWith('settings'))navigate('#new');else renderWorkspace();$('#prompt')?.focus();toast('文本已加入输入框');}catch{toast('无法读取此文本文件');}finally{e.target.value='';}
 });
 let previousMobile=mobileNav();window.addEventListener('resize',()=>{if(previousMobile!==mobileNav()){previousMobile=mobileNav();renderNav();renderHeader();}if(!mobileNav()&&$('#dialog').classList.contains('nav-dialog'))closeDialog();});
+// Bootstrap only after all display and service scripts are loaded.
 async function initialize(){
  applyTheme();
  try{const config=await request('/api/ui-config');if(builtins[config.provider]){let provider=prefs.providers.find(p=>p.id===config.provider);if(!provider){provider={...builtins[config.provider]};prefs.providers.push(provider);}provider.model=config.model;activeModelId=provider.id;editingId=provider.id;}}
  catch{toast('无法读取模型配置，请检查服务是否已更新');}
  const hash=location.hash;
  if(!hash||hash==='#workspace'){
-  const previous=localStorage.getItem(RUN_STORAGE)||localStorage.getItem('lastRunId');
+  const previous=preferenceStore.lastRunId();
   if(previous){location.hash='#task/'+encodeURIComponent(previous);}else{await route();}
  }else await route();
  await refreshHistory();

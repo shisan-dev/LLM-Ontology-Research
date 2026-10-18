@@ -44,6 +44,18 @@ await p.getByRole('tab',{name:/^实例/}).click();await p.locator('td.identifier
   await p.reload();await p.waitForLoadState('networkidle');assert.equal(posts,1);assert((await p.locator('.submitted-text').innerText()).includes(text));
   await p.locator('[data-action="export"]').click();assert.deepEqual((await p.locator('dialog a[download]').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href').split('/').pop()))).sort(),['result.json','ontology.ttl','ontology.owl','template.yaml','report.md'].sort());assert((await p.locator('dialog a').first().getAttribute('href')).includes('browsercheck1'));await p.keyboard.press('Escape');
   checks.push('Current input/title/source survives reload; real-data tabs, relation endpoints, search, evidence and run-specific export');
+  let releaseSlow;
+  const slowGate=new Promise(resolve=>releaseSlow=resolve);
+  await p.route('**/api/result/slowtask',async r=>{await slowGate;return r.fulfill({json:{...result(),run_id:'slowtask',title:'迟到的旧任务'}});});
+  const slowRequest=p.waitForRequest('**/api/result/slowtask');
+  await p.evaluate(()=>location.hash='#task/slowtask');await slowRequest;
+  await p.evaluate(()=>location.hash='#task/browsercheck1');
+  await p.waitForFunction(()=>document.querySelector('h1')?.textContent==='操作系统试用');
+  const slowResponse=p.waitForResponse('**/api/result/slowtask');releaseSlow();await slowResponse;
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await p.evaluate(()=>currentTask?.runId),'browsercheck1','A stale task response must not replace the current task');
+  checks.push('Returning to the already-open task invalidates an older pending load');
+
   await p.evaluate(()=>document.fonts.ready);
   const cdp=await context.newCDPSession(p);await cdp.send('DOM.enable');await cdp.send('CSS.enable');const doc=await cdp.send('DOM.getDocument');const node=await cdp.send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'.submitted-text'});const platform=await cdp.send('CSS.getPlatformFontsForNode',{nodeId:node.nodeId});
   if(fs.existsSync('/Applications/Claude.app/Contents/Resources/fonts'))assert(platform.fonts.some(f=>f.isCustomFont&&f.familyName.includes('Anthropic')),'Installed Anthropic font must render Latin glyphs');if(process.platform==='darwin')assert(platform.fonts.some(f=>f.familyName.includes('PingFang')),'Chinese fallback');assert(platform.fonts.length>0,'Text must render with available fonts');fs.writeFileSync(out+'/fonts.json',JSON.stringify(platform,null,2));

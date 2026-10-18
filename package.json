@@ -2,7 +2,7 @@
   "name": "ontology-studio-checks",
   "private": true,
   "scripts": {
-    "test": "node cq2linkml/tests/studio-language-check.cjs && node cq2linkml/tests/studio-graph-check.cjs",
+    "test": "node cq2linkml/tests/studio-services-check.cjs && node cq2linkml/tests/studio-language-check.cjs && node cq2linkml/tests/studio-graph-check.cjs",
     "test:browser": "node cq2linkml/tests/studio-browser-check.cjs",
     "test:graph-browser": "node cq2linkml/tests/studio-graph-browser-check.cjs"
   },
