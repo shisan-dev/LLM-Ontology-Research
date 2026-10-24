@@ -25,10 +25,10 @@ for base,name in [('all_direct','conservative-results.json'),('cq_direct','conse
  candidate_summary.extend({'baseline':base,**r} for r in data['summary'])
 metrics=('class_precision','class_recall','class_f1','property_precision','property_recall','property_f1')
 with (DEST/'保守合并逐项结果.csv').open('w',newline='') as f:
- keys=['baseline','model','variant','representation','domain','repeat',*metrics,'property_f1_delta'];w=csv.DictWriter(f,fieldnames=keys,extrasaction='ignore');w.writeheader();w.writerows(candidate)
+ keys=['baseline','model','variant','representation','domain','repeat',*metrics,'property_f1_delta'];w=csv.DictWriter(f,fieldnames=keys,extrasaction='ignore',lineterminator='\n');w.writeheader();w.writerows(candidate)
 for name,rows in [('E06汇总指标.csv',read(OUT/'analysis/summary.json')['summary']),('保守合并汇总指标.csv',candidate_summary)]:
  with (DEST/name).open('w',newline='') as f:
-  keys=['baseline','cohort','model','variant','representation','attempts','successes']+[m+'_'+s for m in metrics for s in ('mean','sd')];w=csv.DictWriter(f,fieldnames=keys,extrasaction='ignore');w.writeheader()
+  keys=['baseline','cohort','model','variant','representation','attempts','successes']+[m+'_'+s for m in metrics for s in ('mean','sd')];w=csv.DictWriter(f,fieldnames=keys,extrasaction='ignore',lineterminator='\n');w.writeheader()
   for row in rows:w.writerow({**row,**{m+'_'+s:row[m][s] for m in metrics for s in ('mean','sd')}})
 
 (DEST/'交付清单.md').write_text('''# 全局规划及保守增补交付清单
@@ -47,6 +47,10 @@ E06完成360份真实生成相关最终状态，352成功、8失败；E07另有2
 原始模型请求、响应、usage、失败及向量仍在独立实验目录outputs/，未进Git或本包。实验分支codex/global-planning-ablation；当前67页PPT尚未追加本轮内容。费用未取得单价，不推测金额。完整B实例后端与新材料盲测仍未完成，不作为本轮成果。
 ''')
 
+for p in DEST.glob('*.csv'):
+ original=p.read_bytes();normalized=original.replace(b'\r\n',b'\n')
+ assert list(csv.reader(original.decode().splitlines()))==list(csv.reader(normalized.decode().splitlines()))
+ p.write_bytes(normalized)
 results=ROOT/'results';results.mkdir(exist_ok=True)
 for p in DEST.iterdir():
  if p.is_file() and p.suffix in {'.md','.csv','.json','.docx'} and p.name not in {'archive-verification.json','交付SHA256.json'}:shutil.copy2(p,results/p.name)

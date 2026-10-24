@@ -1,0 +1,2818 @@
+[
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 27,
+    "labels_with_han": 18
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 25,
+    "labels_with_han": 23
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 12
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 25,
+    "labels_with_han": 23
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 31,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 9
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 29,
+    "labels_with_han": 7
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 21,
+    "labels_with_han": 21
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 21,
+    "labels_with_han": 21
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 21,
+    "labels_with_han": 21
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 20,
+    "labels_with_han": 12
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 16,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 11
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 26,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 25,
+    "labels_with_han": 22
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 25,
+    "labels_with_han": 22
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 18,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 4,
+    "labels_with_han": 4
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 8,
+    "labels_with_han": 8
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 5,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 33,
+    "labels_with_han": 7
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 14
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 11
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 14
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 31,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 19,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 12,
+    "labels_with_han": 7
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 4,
+    "labels_with_han": 4
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 30,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 26,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 29,
+    "labels_with_han": 28
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 26,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 29,
+    "labels_with_han": 28
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 26,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 26,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 18,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 18,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 23,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 19,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 19,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 28,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 35,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 27,
+    "labels_with_han": 17
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 27,
+    "labels_with_han": 17
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 20,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 25,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 25,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 23
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 23
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 16,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 25,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 25,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 20,
+    "labels_with_han": 7
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 16
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 18,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 26,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 21,
+    "labels_with_han": 11
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 17
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 15,
+    "labels_with_han": 15
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 8,
+    "labels_with_han": 4
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 6
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 11
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 10,
+    "labels_with_han": 10
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 4,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 3,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 35,
+    "labels_with_han": 8
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 29
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 31,
+    "labels_with_han": 29
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 28,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 2
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 7
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 23,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 19,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 19,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_direct",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_direct",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 32,
+    "labels_with_han": 3
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 29,
+    "labels_with_han": 25
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_coverage",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 15,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_targeted",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "cq_planned_targeted",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 29,
+    "labels_with_han": 25
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_planned_review",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "A_shared_plan",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 28,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_direct",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_direct",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_coverage",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_targeted",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "cq_planned_targeted",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_planned_review",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "A_shared_plan",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 27,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 13,
+    "labels_with_han": 13
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 14,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 9
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 1,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 2,
+    "classes_extracted": 5,
+    "labels_with_han": 5
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 1,
+    "classes_extracted": 8,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 3,
+    "classes_extracted": 16,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 3,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 3,
+    "classes_extracted": 9,
+    "labels_with_han": 9
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 12,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 1,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 9,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 2,
+    "classes_extracted": 16,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 2,
+    "classes_extracted": 10,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "vgo",
+    "repeat": 3,
+    "classes_extracted": 13,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 3,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "awo",
+    "repeat": 3,
+    "classes_extracted": 5,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 2,
+    "classes_extracted": 17,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 2,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "wine",
+    "repeat": 1,
+    "classes_extracted": 7,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "swo",
+    "repeat": 2,
+    "classes_extracted": 6,
+    "labels_with_han": 0
+  },
+  {
+    "model": "deepseek-v4.1-flash-1017",
+    "variant": "all_reflection_control",
+    "domain": "odrl",
+    "repeat": 1,
+    "classes_extracted": 18,
+    "labels_with_han": 0
+  },
+  {
+    "model": "qwen3.8-flash",
+    "variant": "all_reflection_control",
+    "domain": "water",
+    "repeat": 1,
+    "classes_extracted": 11,
+    "labels_with_han": 0
+  }
+]

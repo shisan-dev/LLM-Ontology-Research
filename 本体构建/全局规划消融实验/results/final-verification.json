@@ -1,0 +1,2773 @@
+{
+  "status": "pass",
+  "complete_360_live_states": true,
+  "live_states": 360,
+  "historical_states": 108,
+  "scored_rows": 936,
+  "missing_states": [],
+  "duplicate_states": [],
+  "summary_metric_cells_independently_recomputed": 312,
+  "canonical_graphs_verified": 459,
+  "repair_preservations_verified": 106,
+  "repairs_with_other_semantic_losses": 11,
+  "repairs_with_export_uri_migrations": 11,
+  "repairs_with_unexplained_semantic_loss": 0,
+  "protected_current_files": 1823,
+  "current_source_changed": [],
+  "original_report_files_checked": 447,
+  "original_reports_changed": [],
+  "upstream_files_checked": 2032,
+  "upstream_changed": [],
+  "state_counts": {
+    "success": 352,
+    "failed": 8
+  },
+  "served_model_mismatches": [],
+  "cost": {
+    "generation_attempts": 1880,
+    "http_200": 1880,
+    "generation_reported_tokens": 4331217,
+    "generation_usage_unknown": 0,
+    "embedding_attempts": 108,
+    "embedding_reported_tokens": 16047,
+    "served_models": [
+      {
+        "requested": "qwen3.8-flash",
+        "served": "qwen3.8-flash",
+        "requests": 946
+      },
+      {
+        "requested": "deepseek-v4.1-flash-1017",
+        "served": "deepseek-v4.1-flash-1017",
+        "requests": 934
+      }
+    ]
+  },
+  "per_variant_logical_costs": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_direct",
+      "attempts": 18,
+      "mean_known_tokens": 2551.6666666666665,
+      "mean_requests": 1,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 2772,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1589,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3091,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3720,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 2766,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1342,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3252,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1213,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3517,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3400,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 2755,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1231,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3585,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 2883,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1537,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 2549,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1869,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 2859,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "cq_direct",
+      "attempts": 18,
+      "mean_known_tokens": 21578.166666666668,
+      "mean_requests": 19.5,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 21,
+          "known_tokens": 20404,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 5,
+          "known_tokens": 4315,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 35,
+          "known_tokens": 40232,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 31,
+          "known_tokens": 35295,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 21,
+          "known_tokens": 20146,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 7,
+          "known_tokens": 6854,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 35,
+          "known_tokens": 40732,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 7,
+          "known_tokens": 6820,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 18,
+          "known_tokens": 22105,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 35,
+          "known_tokens": 40461,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 21,
+          "known_tokens": 19834,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 7,
+          "known_tokens": 6768,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 31,
+          "known_tokens": 35132,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 31,
+          "known_tokens": 35132,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 5,
+          "known_tokens": 4425,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 18,
+          "known_tokens": 22213,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 5,
+          "known_tokens": 4733,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 18,
+          "known_tokens": 22806,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_planned",
+      "attempts": 18,
+      "mean_known_tokens": 4041.9444444444443,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 4025,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 2752,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5841,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 4455,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4402,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 1846,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5338,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 1915,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4974,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 5706,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 4160,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 1881,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5300,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4768,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 2729,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 4962,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 2577,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5124,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "cq_planned",
+      "attempts": 18,
+      "mean_known_tokens": 28578.61111111111,
+      "mean_requests": 20.5,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 22,
+          "known_tokens": 29650,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 6,
+          "known_tokens": 5855,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 36,
+          "known_tokens": 57815,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 32,
+          "known_tokens": 43145,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 22,
+          "known_tokens": 29624,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 8,
+          "known_tokens": 7001,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 36,
+          "known_tokens": 58957,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 8,
+          "known_tokens": 7227,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 19,
+          "known_tokens": 29310,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 36,
+          "known_tokens": 58431,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 22,
+          "known_tokens": 30960,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 8,
+          "known_tokens": 6626,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 32,
+          "known_tokens": 42281,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 32,
+          "known_tokens": 42556,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 6,
+          "known_tokens": 5970,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 19,
+          "known_tokens": 25921,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 6,
+          "known_tokens": 5910,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 19,
+          "known_tokens": 27176,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_coverage",
+      "attempts": 18,
+      "mean_known_tokens": 2878,
+      "mean_requests": 1,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3113,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1490,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 4097,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3342,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3097,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1291,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3771,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 992,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3905,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 4518,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3109,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1291,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3502,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3410,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1635,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3641,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1603,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3997,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_planned_targeted",
+      "attempts": 18,
+      "mean_known_tokens": 18622.166666666668,
+      "mean_requests": 4,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 17891,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 11129,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 27224,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 22035,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 18411,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 8479,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 27631,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 8812,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 20843,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 29667,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 18121,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 9056,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 24935,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 25502,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 10958,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 19791,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 12529,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 22185,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "cq_planned_targeted",
+      "attempts": 18,
+      "mean_known_tokens": 47548.666666666664,
+      "mean_requests": 22.38888888888889,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 24,
+          "known_tokens": 49950,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 8,
+          "known_tokens": 14445,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 38,
+          "known_tokens": 88391,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 34,
+          "known_tokens": 66838,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 24,
+          "known_tokens": 50832,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 8,
+          "known_tokens": 7001,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 38,
+          "known_tokens": 88707,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 10,
+          "known_tokens": 15064,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 21,
+          "known_tokens": 56058,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 38,
+          "known_tokens": 89133,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 24,
+          "known_tokens": 57040,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 10,
+          "known_tokens": 13133,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 34,
+          "known_tokens": 65653,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 34,
+          "known_tokens": 65600,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 8,
+          "known_tokens": 15524,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 21,
+          "known_tokens": 47468,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 8,
+          "known_tokens": 15167,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 21,
+          "known_tokens": 49872,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_planned_review",
+      "attempts": 18,
+      "mean_known_tokens": 17613.722222222223,
+      "mean_requests": 4,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 17641,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 10822,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 25840,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 20003,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 20544,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 8573,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 21721,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 7935,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 19474,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 25844,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 19902,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 9415,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 22640,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 21630,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 11022,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 20612,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 13549,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 19880,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "A_shared_plan",
+      "attempts": 18,
+      "mean_known_tokens": 9650.444444444445,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 12073,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 6255,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 14072,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 10096,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 14194,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 3882,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 15071,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4280,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 10088,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 14307,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 15021,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 3520,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 9372,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 9937,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6686,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 9809,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6441,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 8604,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_reflection_control",
+      "attempts": 18,
+      "mean_known_tokens": 4985.888888888889,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5325,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 3825,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6065,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5765,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4799,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 3209,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 6206,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 3631,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6002,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6266,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5116,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 2459,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6525,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6495,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 3393,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5569,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 3369,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5727,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_direct",
+      "attempts": 18,
+      "mean_known_tokens": 4035.4444444444443,
+      "mean_requests": 1.2222222222222223,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 8127,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1122,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1167,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1495,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3368,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3794,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 9084,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3326,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 4598,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3202,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 10911,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1691,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 2903,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 8145,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1168,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1355,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3882,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3300,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "cq_direct",
+      "attempts": 18,
+      "mean_known_tokens": 21980.722222222223,
+      "mean_requests": 19.555555555555557,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 18,
+          "known_tokens": 20285,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 7,
+          "known_tokens": 5603,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 7,
+          "known_tokens": 5795,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 5,
+          "known_tokens": 3897,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 31,
+          "known_tokens": 37103,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 35,
+          "known_tokens": 42188,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 18,
+          "known_tokens": 21152,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 31,
+          "known_tokens": 36452,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 35,
+          "known_tokens": 42978,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 21,
+          "known_tokens": 20505,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 31,
+          "known_tokens": 37218,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 5,
+          "known_tokens": 4426,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 18,
+          "known_tokens": 21839,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 21,
+          "known_tokens": 20743,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 7,
+          "known_tokens": 5632,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 5,
+          "known_tokens": 4651,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 36,
+          "known_tokens": 44568,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 21,
+          "known_tokens": 20618,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_planned",
+      "attempts": 18,
+      "mean_known_tokens": 4015.4444444444443,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 3856,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 2102,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 2386,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 2364,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5212,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 5010,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 3879,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4782,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6181,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4997,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5337,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 2440,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 3896,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 4885,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 2144,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 2362,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5564,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 4881,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "cq_planned",
+      "attempts": 18,
+      "mean_known_tokens": 29380.722222222223,
+      "mean_requests": 20.5,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 19,
+          "known_tokens": 26217,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 8,
+          "known_tokens": 7386,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 8,
+          "known_tokens": 7484,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 6,
+          "known_tokens": 5948,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 32,
+          "known_tokens": 47605,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 36,
+          "known_tokens": 58732,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 19,
+          "known_tokens": 26215,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 32,
+          "known_tokens": 46528,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 36,
+          "known_tokens": 59197,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 22,
+          "known_tokens": 30500,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 32,
+          "known_tokens": 45422,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 6,
+          "known_tokens": 6264,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 19,
+          "known_tokens": 25967,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 22,
+          "known_tokens": 30428,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 8,
+          "known_tokens": 7434,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 6,
+          "known_tokens": 5801,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 36,
+          "known_tokens": 61236,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 22,
+          "known_tokens": 30489,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_coverage",
+      "attempts": 18,
+      "mean_known_tokens": 4492.388888888889,
+      "mean_requests": 1.1666666666666667,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 12130,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1175,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 1315,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 2581,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 10847,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 4771,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3888,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3961,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 4717,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 3733,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 3923,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1963,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 4071,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 9970,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 1,
+          "known_tokens": 1283,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 1977,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 1,
+          "known_tokens": 5012,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 1,
+          "known_tokens": 3546,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_planned_targeted",
+      "attempts": 18,
+      "mean_known_tokens": 18763.666666666668,
+      "mean_requests": 4.111111111111111,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 5,
+          "known_tokens": 24088,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 8654,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 10245,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 11014,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 26291,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 24167,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 5,
+          "known_tokens": 25138,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 24106,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 25620,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 20219,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 28672,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 10615,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 15384,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 20129,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 8986,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 9162,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 25615,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 19641,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "cq_planned_targeted",
+      "attempts": 18,
+      "mean_known_tokens": 45055.166666666664,
+      "mean_requests": 22.38888888888889,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 19,
+          "known_tokens": 26217,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 10,
+          "known_tokens": 15665,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 10,
+          "known_tokens": 16081,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 8,
+          "known_tokens": 15466,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 34,
+          "known_tokens": 72134,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 38,
+          "known_tokens": 84874,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 21,
+          "known_tokens": 46314,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 34,
+          "known_tokens": 69074,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 38,
+          "known_tokens": 84824,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 24,
+          "known_tokens": 45211,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 34,
+          "known_tokens": 66413,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 8,
+          "known_tokens": 14754,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 21,
+          "known_tokens": 43492,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 24,
+          "known_tokens": 47043,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 10,
+          "known_tokens": 14875,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 8,
+          "known_tokens": 15437,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 38,
+          "known_tokens": 87975,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 24,
+          "known_tokens": 45144,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_planned_review",
+      "attempts": 18,
+      "mean_known_tokens": 17360,
+      "mean_requests": 4.111111111111111,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 5,
+          "known_tokens": 24138,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 7987,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 9979,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 8881,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 5,
+          "known_tokens": 33739,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 21151,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 14516,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 20216,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 27787,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 18358,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 22259,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 9806,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 15041,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 18778,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 4,
+          "known_tokens": 8454,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 9874,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 4,
+          "known_tokens": 22418,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 4,
+          "known_tokens": 19098,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "A_shared_plan",
+      "attempts": 18,
+      "mean_known_tokens": 9730.833333333334,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 8308,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 4969,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5485,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6087,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 10277,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 15291,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 9768,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 10102,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 15312,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 12811,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 9643,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 5785,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 8740,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 13020,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4694,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 6192,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 15400,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 13271,
+          "usage_unknown": 0
+        }
+      ]
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_reflection_control",
+      "attempts": 18,
+      "mean_known_tokens": 5662.833333333333,
+      "mean_requests": 2,
+      "usage_unknown": 0,
+      "per_run": [
+        {
+          "domain": "odrl",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6191,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 3877,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 3886,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 4022,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 7045,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 7581,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 6169,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 7027,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 6955,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 5695,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "vgo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6432,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 4267,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "odrl",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 5666,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6243,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "awo",
+          "repeat": 3,
+          "requests": 2,
+          "known_tokens": 3231,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "wine",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 4531,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "swo",
+          "repeat": 2,
+          "requests": 2,
+          "known_tokens": 6839,
+          "usage_unknown": 0
+        },
+        {
+          "domain": "water",
+          "repeat": 1,
+          "requests": 2,
+          "known_tokens": 6274,
+          "usage_unknown": 0
+        }
+      ]
+    }
+  ],
+  "benchmark_commit": "ded082853bf4e8d0a84070063c67c9f156654594",
+  "benchmark_files_verified": 30,
+  "benchmark_changed": [],
+  "live_input_cq_hashes_verified": 360,
+  "repairs_with_provenance_loss": 34
+}

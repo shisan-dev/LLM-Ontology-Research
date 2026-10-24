@@ -1,0 +1,53 @@
+[
+  {
+    "domain": "wine",
+    "input_cq_count": 5,
+    "gold_cq_reference_count": 5,
+    "unmatched_gold_references": [],
+    "cq_definitions_count": 0
+  },
+  {
+    "domain": "awo",
+    "input_cq_count": 7,
+    "gold_cq_reference_count": 7,
+    "unmatched_gold_references": [],
+    "cq_definitions_count": 0
+  },
+  {
+    "domain": "odrl",
+    "input_cq_count": 18,
+    "gold_cq_reference_count": 18,
+    "unmatched_gold_references": [
+      "CQNew1",
+      "CQNew2",
+      "CQNew3",
+      "CQNew4",
+      "CQNew5",
+      "CQNew6"
+    ],
+    "cq_definitions_count": 0
+  },
+  {
+    "domain": "swo",
+    "input_cq_count": 35,
+    "gold_cq_reference_count": 35,
+    "unmatched_gold_references": [],
+    "cq_definitions_count": 0
+  },
+  {
+    "domain": "vgo",
+    "input_cq_count": 31,
+    "gold_cq_reference_count": 31,
+    "unmatched_gold_references": [
+      "CQNew1"
+    ],
+    "cq_definitions_count": 0
+  },
+  {
+    "domain": "water",
+    "input_cq_count": 21,
+    "gold_cq_reference_count": 21,
+    "unmatched_gold_references": [],
+    "cq_definitions_count": 0
+  }
+]
