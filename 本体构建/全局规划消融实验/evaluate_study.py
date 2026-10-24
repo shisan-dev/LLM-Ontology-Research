@@ -35,6 +35,8 @@ def rows():
  data=read(OUT/'analysis/historical_runs.json') if (OUT/'analysis/historical_runs.json').exists() else []
  p=OUT/'analysis/ontology_runs.json'
  if p.exists():data+=[{**x,'cohort':'live'} for x in read(p)]
+ p=OUT/'analysis/control_runs.json'
+ if p.exists():data+=[{**x,'cohort':'live'} for x in read(p)]
  return data
 
 
@@ -122,7 +124,7 @@ def aggregate(data):
 
 
 def contrasts(data):
- pairs=[('all_planned','all_direct','planning_with_all_questions'),('cq_planned','cq_direct','planning_with_per_CQ'),('all_coverage','all_direct','coverage_prompt_only'),('all_planned_targeted','all_planned','targeted_after_planned_all'),('cq_planned_targeted','cq_planned','targeted_after_planned_per_CQ'),('all_planned_targeted','all_planned_review','targeted_vs_generic_same_stage_count'),('all_planned','A_shared_plan','structured_vs_author_shared_plan')]
+ pairs=[('all_planned','all_direct','planning_with_all_questions'),('cq_planned','cq_direct','planning_with_per_CQ'),('all_coverage','all_direct','coverage_prompt_only'),('all_planned_targeted','all_planned','targeted_after_planned_all'),('cq_planned_targeted','cq_planned','targeted_after_planned_per_CQ'),('all_planned_targeted','all_planned_review','targeted_vs_generic_same_stage_count'),('all_planned','A_shared_plan','structured_vs_author_shared_plan'),('all_planned','all_reflection_control','planning_vs_general_deliberation_same_stage_count')]
  results=[]
  for model in core.MODELS.values():
   for representation in ('original','canonical'):
@@ -163,7 +165,8 @@ def report():
  lines=['# 全局规划消融实验结果','', '这是独立实验目录的真实结果；正式A+B与旧材料未覆盖。原样与只改标签的表示诊断分别报告。生成时未读取参考本体。','', '## 当前覆盖与实际用量','',json.dumps(cost,ensure_ascii=False,indent=2),'']
  for representation in ('original','canonical'):
   lines+=['## '+('原样评价' if representation=='original' else '统一英文ID显示的表示诊断'),'','| 模型 | 方法 | 类P | 类R | 类F1 | 属性P | 属性R | 属性F1 | 成功/尝试 | 范围 |','|---|---|---:|---:|---:|---:|---:|---:|---:|---|']
-  for x in sorted((x for x in summary if x['cohort']=='live' and x['representation']==representation),key=lambda x:(x['model'],core.VARIANTS.index(x['variant']))):
+  order=core.VARIANTS+('all_reflection_control',)
+  for x in sorted((x for x in summary if x['cohort']=='live' and x['representation']==representation),key=lambda x:(x['model'],order.index(x['variant']))):
    vals=['%.2f%%'%(100*x[m]['mean']) for m in METRICS]
    lines.append('| '+' | '.join([display[x['model']],x['variant'],*vals,f"{x['successes']}/{x['attempts']}",'六域三轮' if x['full_six_domain_three_repeat'] else '部分运行，非全量结论'])+' |')
  lines+=['','## 对照解释','','四组核心比较必须固定生成方式再看规划开关；A共享同一规划，但输出格式和PROV-O上下文仍不同。规划增加调用，不能把所有差值解释成严格等计算预算的纯内容效应。定点补全与一般复查阶段数及上限一致，实际tokens另记。','', '共享规划和初始本体只算一次物理调用；不能将每组依赖成本相加当成总消耗。未知usage不按零费用，未取得单价，不推测货币金额。','', '统一表示只改RDFS标签，所有类/属性URI、端点及非标签三元组保持；其分数变化不是新的生成能力。原样分数与历史报告保持可追溯。','', '需求检查是模型提出的结构要求与缺口，不把它自评的covered当作真实可回答性。金标准CQ编号映射的审计见cq-mapping-audit.json；本轮不伪造完整查询可回答率。可加载LinkML不等于完整SPIRES或事实准确。','', '完整数据、配对差值和失败均保存在analysis/，原始提示/响应/usage在transport/及cells/，未提交Git。']

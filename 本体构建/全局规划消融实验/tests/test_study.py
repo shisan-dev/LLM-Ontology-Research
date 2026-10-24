@@ -62,6 +62,15 @@ def test_review_requires_current_cqs_and_known_statuses():
  assert s.validate_review({'reviews':[{'cq_id':'OTHER','status':'covered'}]},['CQ1'])
 
 
+def test_final_audit_rejects_stale_or_incomplete_evaluation():
+ import audit_study as audit
+ row={'cohort':'live','model':'fixture','domain':'wine','repeat':1,'variant':'all_direct'}
+ scored=[{**row,'representation':v} for v in ('original','canonical')]
+ assert audit.verify_scored_coverage([row],scored)==2
+ with pytest.raises(AssertionError):audit.verify_scored_coverage([row],scored[:1])
+ with pytest.raises(AssertionError):audit.verify_scored_coverage([row],[*scored,scored[0]])
+
+
 def test_existing_projection_retains_every_property_identity():
  old=fragment();out=s.merge_projection([old])
  assert {x['name'] for x in out['classes']}=={'Student','Course'}
@@ -82,6 +91,27 @@ def test_structural_audit_preserves_direction_and_rejects_empty_proof():
  audit=s.verify_requirements(review,draft)
  assert audit['reviews'][0]['requirements'][0]['exact_structure']=='missing'
  assert audit['reviews'][1]['exact_structure']=='no_requirements_proposed'
+
+
+def test_extra_call_control_keeps_global_inventory_out_of_generation(tmp_path):
+ import json
+ import run_controls
+ path=tmp_path/'cqs.json';path.write_text(json.dumps([{'id':'CQ1','value':'Which courses do students take?'}]))
+ seen=[]
+ class Fake:
+  def __init__(self,role):self.role=role;self.ids=[]
+  def complete(self,prompt,**kwargs):
+   seen.append((self.role,prompt,kwargs));self.ids.append('fixture-'+self.role)
+   if self.role=='notes':text='Check ambiguity and avoid unsupported assumptions.'
+   else:text=json.dumps({'competency_question':'Course selection','classes':[{'name':'Student','description':'Student','attributes':[]}],'unresolved':[]})
+   return text,{}
+ cell={'cell_id':'fixture','model':'fixture','tag':'fixture','domain':'fixture','repeat':1,'cq_file':str(path)}
+ result=run_controls.run_control(cell,tmp_path/'out',Fake)
+ assert result['state']=='success',result
+ assert len(result['request_ids'])==2
+ assert seen[0][2]['max_tokens']==4096
+ assert 'GLOBAL PLANNING CANDIDATES' not in seen[1][1]
+ assert 'Check ambiguity and avoid unsupported assumptions.' in seen[1][1]
 
 
 def test_offline_full_cell_exports_reusable_schemas_without_endpoint_rewrites(tmp_path):
