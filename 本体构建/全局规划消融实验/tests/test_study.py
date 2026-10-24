@@ -68,6 +68,22 @@ def test_existing_projection_retains_every_property_identity():
  assert out['classes'][0]['attributes'][0]['range']=='Course'
 
 
+def test_structural_audit_does_not_accept_classes_without_required_relation():
+ draft={'classes':[{'name':'Student','attributes':[]},{'name':'Course','attributes':[]}]}
+ review={'reviews':[{'cq_id':'CQ1','status':'covered','requirements':[{'kind':'object_property','name':'enrolls','domain':'Student','range':'Course','status':'covered'}]}]}
+ audit=s.verify_requirements(review,draft)
+ assert audit['reviews'][0]['requirements'][0]['exact_structure']=='missing'
+ assert audit['review_disagreements']==1
+
+
+def test_structural_audit_preserves_direction_and_rejects_empty_proof():
+ draft=fragment()
+ review={'reviews':[{'cq_id':'CQ1','requirements':[{'kind':'object_property','name':'enrolls','domain':'Course','range':'Student'}]},{'cq_id':'CQ2','requirements':[]}]}
+ audit=s.verify_requirements(review,draft)
+ assert audit['reviews'][0]['requirements'][0]['exact_structure']=='missing'
+ assert audit['reviews'][1]['exact_structure']=='no_requirements_proposed'
+
+
 def test_offline_full_cell_exports_reusable_schemas_without_endpoint_rewrites(tmp_path):
  import json
  import run_study as run
