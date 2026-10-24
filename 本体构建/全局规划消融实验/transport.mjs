@@ -23,4 +23,3 @@ export async function startStudy({key,project,root,requestLimit=2200,tokenLimit=
  const queue=old.serveDirectory(runtime,output,6);
  return {runtime,queue};
 }
-

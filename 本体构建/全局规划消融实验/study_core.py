@@ -108,4 +108,3 @@ def validate_review(value,cq_ids):
  if set(cq_ids)-set(seen):errors.append('Missing CQ reviews: '+str(sorted(set(cq_ids)-set(seen))))
  if not isinstance(value.get('issues',[]),list):errors.append('issues must be an array')
  return errors
-

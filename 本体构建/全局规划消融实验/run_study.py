@@ -207,4 +207,3 @@ if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('action',choices=['run','collect']);p.add_argument('--pilot',action='store_true');a=p.parse_args()
  if a.action=='run':run(a.pilot)
  else:print(json.dumps({'runs':len(collect())}))
-

@@ -91,4 +91,3 @@ def test_offline_full_cell_exports_reusable_schemas_without_endpoint_rewrites(tm
  assert all(r['state']=='success' for r in result.values()),{k:v.get('error') for k,v in result.items()}
  assert all(r['template_valid'] for k,r in result.items() if k!='A_shared_plan')
  for name in ['all_planned_targeted','cq_planned_targeted','all_planned_review']:assert result[name]['additive_preservation_passed']
-
