@@ -71,6 +71,38 @@ def test_final_audit_rejects_stale_or_incomplete_evaluation():
  with pytest.raises(AssertionError):audit.verify_scored_coverage([row],[*scored,scored[0]])
 
 
+def test_pairwise_failure_impact_is_separate_from_common_success_delta():
+ import evaluate_study as e
+ data=[]
+ for domain,newer,base,base_state in [('wine',.6,.5,'success'),('awo',.4,0,'failed')]:
+  for variant,value,state in [('all_planned',newer,'success'),('all_direct',base,base_state)]:
+   data.append({'cohort':'live','model':s.MODELS['deepseek'],'representation':'original','domain':domain,'repeat':1,'variant':variant,'state':state,**{m:value for m in e.METRICS}})
+ result=next(x for x in e.contrasts(data) if x['contrast']=='planning_with_all_questions')
+ assert result['class_f1']==pytest.approx(.25)
+ assert result['common_success_delta']['class_f1']==pytest.approx(.1)
+ assert result['common_success_pairs']==1
+
+
+def test_persisted_graph_audit_handles_blank_nodes_but_detects_uri_change():
+ import audit_study as audit
+ text='@prefix : <http://example.org/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . :Student a owl:Class ; owl:equivalentClass [ a owl:Restriction ; owl:onProperty :enrolls ; owl:someValuesFrom :Course ] .'
+ a=Graph().parse(data=text,format='turtle');b=Graph().parse(data=a.serialize(format='turtle'),format='turtle')
+ assert audit.non_label_isomorphic(a,b)
+ for subject in list(b.subjects(OWL.someValuesFrom,None)):
+  b.set((subject,OWL.someValuesFrom,Namespace('http://example.org/').Teacher))
+ assert not audit.non_label_isomorphic(a,b)
+
+
+def test_export_collision_diagnostic_preserves_domain_identity_distinction():
+ import audit_study as audit
+ before={'classes':[{'id':'Student'},{'id':'Course'},{'id':'Teacher'}],'object_properties':[{'id':'takes','domain':'Student','range':'Course'}]}
+ after={**before,'object_properties':[*before['object_properties'],{'id':'takes','domain':'Teacher','range':'Course'}]}
+ migrations=audit.export_migrations(before,after)
+ assert len(migrations)==1
+ assert migrations[0]['domain']=='Student'
+ assert migrations[0]['new_uri'].endswith('object.Student.takes')
+
+
 def test_existing_projection_retains_every_property_identity():
  old=fragment();out=s.merge_projection([old])
  assert {x['name'] for x in out['classes']}=={'Student','Course'}

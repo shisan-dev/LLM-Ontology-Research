@@ -135,7 +135,9 @@ def contrasts(data):
      for repeat in (1,2,3):
       a=by.get((newer,domain,repeat));b=by.get((base,domain,repeat))
       if a and b:values.append({'domain':domain,'repeat':repeat,'both_success':a['state']==b['state']=='success',**{m:a[m]-b[m] for m in METRICS}})
-    if values:results.append({'model':model,'representation':representation,'contrast':name,'newer':newer,'baseline':base,'pairs':len(values),'common_success_pairs':sum(x['both_success'] for x in values),**{m:statistics.mean(x[m] for x in values) for m in METRICS},'per_pair':values})
+    if values:
+     common=[x for x in values if x['both_success']]
+     results.append({'model':model,'representation':representation,'contrast':name,'newer':newer,'baseline':base,'pairs':len(values),'common_success_pairs':len(common),**{m:statistics.mean(x[m] for x in values) for m in METRICS},'common_success_delta':{m:statistics.mean(x[m] for x in common) if common else None for m in METRICS},'per_pair':values})
  return results
 
 
@@ -156,7 +158,16 @@ def report():
  for run in rows():
   if run.get('cohort')!='live' or not run.get('source_variant'):continue
   directory=Path(run['output']);rp=directory/'review.json';before=directory.parent/run['source_variant']/'projection.json'
-  if rp.exists() and before.exists():structural.append({'model':run['model'],'variant':run['variant'],'domain':run['domain'],'repeat':run['repeat'],**core.verify_requirements(read(rp),read(before))})
+  if rp.exists() and before.exists():
+   review=read(rp);initial=core.verify_requirements(review,read(before));after=directory/'projection.json'
+   record={'model':run['model'],'variant':run['variant'],'domain':run['domain'],'repeat':run['repeat'],**initial}
+   if after.exists():
+    patched=core.verify_requirements(review,read(after));record['after_patch']=patched
+    transitions=[]
+    for old,new in zip(initial['reviews'],patched['reviews']):
+     for a,b in zip(old['requirements'],new['requirements']):transitions.append((a['exact_structure'],b['exact_structure']))
+    record['fixed_candidate_requirement_transitions']={'total':len(transitions),'missing_to_covered':sum(a=='missing' and b=='covered' for a,b in transitions),'covered_to_missing':sum(a=='covered' and b=='missing' for a,b in transitions),'scope':'Same checker-proposed candidates before/after, not independently validated CQ answerability'}
+   structural.append(record)
  save(OUT/'analysis/structural-reviews.json',structural)
  save(OUT/'analysis/summary.json',{'summary':summary,'paired_contrasts':effects,'usage':cost,'evaluation':'Original and canonical separately; author top3 with fixed Qwen embeddings, not default leaderboard','cq_mapping_audit':audit})
  with (OUT/'analysis/results.csv').open('w',newline='') as f:
