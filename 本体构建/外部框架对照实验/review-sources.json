@@ -1,0 +1,34 @@
+[
+  {
+    "repo": "andylolu2/ollm",
+    "git_blob_sha": "4d291b59c62a830dcbec3c449bafc2d664040742",
+    "url": "https://github.com/andylolu2/ollm/blob/master/README.md",
+    "local": "upstream/review-snapshots/andylolu2--ollm--README.md",
+    "inspected": "2026-10-26",
+    "scope": "Read-only README snapshot; not installed, not benchmarked."
+  },
+  {
+    "repo": "anuzzolese/frodo",
+    "git_blob_sha": "96d7af85855466384d78d5b7a0618089bccd0ccc",
+    "url": "https://github.com/anuzzolese/frodo/blob/main/README.md",
+    "local": "upstream/review-snapshots/anuzzolese--frodo--README.md",
+    "inspected": "2026-10-26",
+    "scope": "Read-only README snapshot; not installed, not benchmarked."
+  },
+  {
+    "repo": "monarch-initiative/curategpt",
+    "git_blob_sha": "ff9f29f370d26d5810e81511415af63e51e344d4",
+    "url": "https://github.com/monarch-initiative/curategpt/blob/main/README.md",
+    "local": "upstream/review-snapshots/monarch-initiative--curategpt--README.md",
+    "inspected": "2026-10-26",
+    "scope": "Read-only README snapshot; not installed, not benchmarked."
+  },
+  {
+    "repo": "schwallergroup/ontorag",
+    "git_blob_sha": "aa208ff40b57b0ae36151685ca5cfdb4da3b8cf3",
+    "url": "https://github.com/schwallergroup/ontorag/blob/main/src/OntoGen/README.md",
+    "local": "upstream/review-snapshots/schwallergroup--ontorag--README.md",
+    "inspected": "2026-10-26",
+    "scope": "Read-only README snapshot; not installed, not benchmarked."
+  }
+]
