@@ -25,6 +25,8 @@ def main(argv=None):
     p.add_argument("--output", help="输出目录（默认 api-results/<时间戳>-cq2linkml）")
     p.add_argument("--n-cqs", type=int, default=6, help="生成 CQ 数量（默认 6）")
     p.add_argument("--retries", type=int, default=3, help="校验失败回喂重试次数")
+    p.add_argument("--tbox-strategy", choices=['per-cq', 'coverage', 'coverage-no-repair'],
+                   default='per-cq', help="TBox 策略（默认逐 CQ；coverage 为实验性需求驱动生成）")
     p.add_argument("--provider", choices=list(PROVIDERS), help="覆盖平台")
     p.add_argument("--model", help="覆盖模型名")
     p.add_argument("--no-cache", action="store_true", help="禁用磁盘缓存（会重复计费）")

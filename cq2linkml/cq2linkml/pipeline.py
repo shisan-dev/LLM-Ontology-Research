@@ -15,6 +15,7 @@ from .offline import FakeLLM
 from .merge import assemble
 from .sources import split_segments, verify_segment
 from .stages import generate_cqs, generate_fragments
+from .coverage import generate_coverage_fragments
 from .extraction import extract_instances_direct_llm
 from .validate import (CQ_COVERAGE_METHOD, CQ_COVERAGE_NOTE, check_cq_coverage, format_cq_coverage,
                        validate_consistency, validate_evidence,
@@ -94,6 +95,7 @@ def run(args, progress=print) -> Path:
         "n_cqs": args.n_cqs, "retries": args.retries,
         "use_cache": (not args.no_cache) and mode == "live",
         "grounding": args.grounding,
+        "tbox_strategy": getattr(args, 'tbox_strategy', 'per-cq'),
     })
 
     grounding = None
@@ -151,10 +153,18 @@ def run(args, progress=print) -> Path:
     progress(f"      {len(cqs)} 条 CQ 已落盘 stage_cq/cqs.json")
 
     # ---- 阶段 2：逐条 CQ -> TBox 片段（无记忆、含证据定位）----
-    progress("[2/5] 逐条 CQ 生成 TBox 片段（无记忆独立生成）...")
+    strategy = getattr(args, 'tbox_strategy', 'per-cq')
+    progress("[2/5] 逐条 CQ 生成 TBox 片段（无记忆独立生成）..." if strategy == 'per-cq'
+             else f"[2/5] 需求驱动 TBox 生成（实验策略：{strategy}）...")
     try:
-        fragments = generate_fragments(client, cqs, source_doc,
-                                       out_dir / "stage_tbox", retries=args.retries)
+        if strategy == 'per-cq':
+            fragments = generate_fragments(client, cqs, source_doc,
+                                           out_dir / "stage_tbox", retries=args.retries)
+        elif strategy in {'coverage', 'coverage-no-repair'}:
+            fragments = generate_coverage_fragments(client, cqs, source_doc,
+                out_dir / "stage_tbox", retries=args.retries, repair=strategy == 'coverage')
+        else:
+            raise ValueError(f'Unknown TBox strategy: {strategy}')
         status["stage_tbox"] = "success"
     except Exception as e:
         stage_failed("stage_tbox", e)
