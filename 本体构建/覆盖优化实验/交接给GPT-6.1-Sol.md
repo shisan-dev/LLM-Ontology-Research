@@ -29,7 +29,7 @@
 4. 完成生成后 `experiment.py collect`；用 embedCoverage 补足真实嵌入；然后 `experiment.py score`、`summarize.py`。
 5. 六种方法：all_direct、cq_direct、requirements、requirements_targeted、requirements_generic、A_original。同输入同评分，失败计零。两个修补分支共用同一底稿，各自修补，不能串联。
 6. 小试只验证可运行性；六域第一轮后依据预设门槛判断是否扩大三轮，不按得分重采样。所有六域都是开发数据。
-7. 每轮在 README 增加问题/改动/版本/结果/解释/下一步；保留负结果，不覆盖原始输出。用户此前授权 feature branch GitHub 存档，尚未把本轮分支 push。
+7. 每轮在 README 增加问题/改动/版本/结果/解释/下一步；保留负结果，不覆盖原始输出。用户此前授权 feature branch GitHub 存档，分支为 `codex/ontology-coverage-v2`；提交/推送只是存档，不代表完成审查或效果验证。
 
 解释器：`/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/.venv/bin/python`。
 原 main 及其已有未提交编辑保持原样；不要切 main 覆盖原实验或合并未验证新模式。
