@@ -59,3 +59,36 @@ def test_concurrent_loader_never_returns_partially_initialized_module(monkeypatc
     with ThreadPoolExecutor(max_workers=8) as pool:
         ready = list(pool.map(lambda _: hasattr(mod.coverage_module(), 'fully_initialized'), range(8)))
     assert all(ready), 'Concurrent cells observed a partially initialized coverage module'
+
+
+def test_scoring_rejects_an_unfinished_planned_cell(tmp_path, monkeypatch):
+    mod = module()
+    monkeypatch.setattr(mod, 'OUT', tmp_path)
+    cells = mod.design(repeats=[1], domains=['wine'])
+    mod.save(tmp_path / 'planned-cells.json', cells)
+    rows = [dict(cell_id=c['cell_id'], variant=v) for c in cells for v in mod.VARIANTS]
+    with pytest.raises(ValueError, match='Missing'):
+        mod.require_complete_runs(rows[:-1])
+    mod.require_complete_runs(rows)
+
+
+def test_generation_dependencies_include_frozen_runtime_and_author_prompts():
+    mod = module()
+    files = set(map(str, mod.generation_dependencies()))
+    assert str(mod.core.OLD / 'runtime-source/cq2linkml/cq2linkml/schema.py') in files
+    assert str(mod.previous.upstream.UPSTREAM / 'Code/mixtral/Ontology_creation.py') in files
+    assert all(str(mod.previous.upstream.UPSTREAM / p) in files
+               for p in mod.previous.upstream.PROMPTS.values())
+
+
+def test_author_phase_budget_is_explicit():
+    mod = module()
+    calls = []
+    class Queue:
+        def complete(self, text, max_tokens):
+            calls.append((text, max_tokens))
+            return 'answer', {}
+    queue = Queue()
+    assert mod.AuthorPhaseClient(queue, 4096).invoke('plan') == 'answer'
+    assert mod.AuthorPhaseClient(queue, 12288).invoke('ontology') == 'answer'
+    assert calls == [('plan',4096), ('ontology',12288)]

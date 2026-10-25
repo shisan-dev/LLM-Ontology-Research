@@ -77,10 +77,24 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def freeze():
+def generation_dependencies():
     files = [ROOT / 'protocol.json', ROOT / 'experiment.py',
              CHECKOUT / 'cq2linkml/cq2linkml/coverage.py',
              LEGACY / 'run_study.py', LEGACY / 'study_core.py', core.OLD / 'pilot.py']
+    files += list((core.OLD / 'runtime-source/cq2linkml/cq2linkml').glob('*.py'))
+    files += [Path(previous.author.__file__), Path(previous.upstream.__file__),
+              PROJECT / '本体构建/原版A复现实验/transport-continuous.mjs',
+              LEGACY / 'transport.mjs', ROOT / 'transport.mjs']
+    upstream = previous.upstream.UPSTREAM
+    files += [upstream / p for p in previous.upstream.PROMPTS.values()]
+    files += [upstream / 'Code/mixtral' / name for name in
+              ('helper_functions.py', 'Concepts_relations_generate.py', 'Ontology_creation.py')]
+    files.append(upstream / 'SOTAOntologies/prov-o.owl')
+    return sorted(set(files))
+
+
+def freeze():
+    files = generation_dependencies()
     files += [Path(c['cq_file']) for c in design()]
     fingerprint = {str(p): digest(p) for p in sorted(set(files))}
     path = OUT / 'frozen-inputs.json'
@@ -112,6 +126,16 @@ def checked_json(client, prompt, directory, validator, stem):
         if value is not None and not errors:
             return value
     raise ValueError(f'{stem} validation exhausted: {errors}')
+
+
+class AuthorPhaseClient:
+    """Explicit per-stage cap; the author opens its output before calling invoke."""
+    def __init__(self, client, max_tokens):
+        self.client = client
+        self.max_tokens = max_tokens
+
+    def invoke(self, text):
+        return self.client.complete(text, max_tokens=self.max_tokens)[0]
 
 
 def run_cell(cell):
@@ -162,13 +186,10 @@ def run_cell(cell):
         plan_file = directory / 'concepts.raw.txt'
         cfg = previous.author_config(cqs, directory, plan_file)
         helpers = author.load_functions('Code/mixtral/helper_functions.py', ['load_cqs','read_txt','get_base_onto_class'], {'Graph': Graph, 'Namespace': Namespace})
-        class AuthorClient:
-            def invoke(self, text):
-                cap = 4096 if not plan_file.exists() else PROTOCOL['max_tokens']
-                return client.complete(text, max_tokens=cap)[0]
-        llm = AuthorClient()
-        scope = {**helpers, 'llm': llm, 'PromptTemplate': author.PromptTemplate}
+        scope = {**helpers, 'llm': AuthorPhaseClient(client, PROTOCOL['author_plan_max_tokens']),
+                 'PromptTemplate': author.PromptTemplate}
         author.load_functions('Code/mixtral/Concepts_relations_generate.py', ['Concepts_relations_generate'], scope)['Concepts_relations_generate'](cfg)
+        scope = {**scope, 'llm': AuthorPhaseClient(client, PROTOCOL['max_tokens'])}
         author.load_functions('Code/mixtral/Ontology_creation.py', ['Ontology_creation'], scope)['Ontology_creation'](cfg)
         decoded = upstream.decode_ontology((directory / 'ontology.author.rdf').read_text(), directory)
         if not decoded['success']:
@@ -219,10 +240,21 @@ def collect_runs():
     return [read(p) for p in sorted((OUT / 'cells').glob('*/*/run.json'))]
 
 
+def require_complete_runs(rows):
+    planned = read(OUT / 'planned-cells.json')
+    errors = validate_run_rows(rows, planned)
+    if errors:
+        raise ValueError('Incomplete fixed-denominator study: ' + '; '.join(errors))
+
+
 def run(repeats, domains):
     freeze()
     cells = design(repeats, domains)
     save(OUT / 'current-design.json', cells)
+    planned_path = OUT / 'planned-cells.json'
+    planned = {c['cell_id']: c for c in read(planned_path)} if planned_path.exists() else {}
+    planned.update({c['cell_id']: c for c in cells})
+    save(planned_path, list(planned.values()))
     with ThreadPoolExecutor(max_workers=PROTOCOL['concurrent_cells']) as pool:
         for future in as_completed([pool.submit(run_cell, cell) for cell in cells]):
             result = future.result()
@@ -297,14 +329,19 @@ def aggregate(rows):
 def score():
     import semantic_scores as official
     import evaluate_study as evaluator
-    vectors = read(OUT/'evaluation/embedding-cache.json')['vectors']
+    runs = collect_runs()
+    require_complete_runs(runs)
+    stored = read(OUT/'evaluation/embedding-cache.json')
+    if stored['model'] != PROTOCOL['embedding_model']:
+        raise ValueError('Embedding model differs from protocol')
+    vectors = stored['vectors']
     required = read(OUT/'evaluation/embedding-texts.json')['texts']
     if set(required)-vectors.keys():
         raise ValueError('Missing real embedding vectors; do not substitute fake or lexical-only scores')
     cm, pm = official.configure(vectors)
     gold = gold_files()
     rows = []
-    for run in collect_runs():
+    for run in runs:
         for view,filename in [('original','ontology.ttl'),('canonical','ontology.canonical.ttl')]:
             row = {**run,'representation':view}
             if run['state']=='success':
