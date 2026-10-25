@@ -28,3 +28,15 @@ def test_recovery_cannot_invent_statements_for_non_rdf_or_truncated_output():
     m=module()
     for raw in ('This is a class called Student.', '@prefix : <http://e/> . :Student a ['):
         with pytest.raises(ValueError):m.decode_compat(raw)
+
+
+def test_non_parser_failure_is_not_regenerated(tmp_path,monkeypatch):
+    m=module();monkeypatch.setattr(m,'OUT',tmp_path/'recovery')
+    original=tmp_path/'original';original.mkdir()
+    row={'cell_id':'cell','variant':'ontogenia_no_patterns','state':'failed',
+         'model':'model','domain':'awo','output':str(original),
+         'cq_file':str(tmp_path/'not-needed.json'),'request_ids':[],
+         'error':'RuntimeError: Incomplete model response: length'}
+    result=m.recover(row)
+    assert result['state']=='failed' and result['output']==str(original)
+    assert result['new_request_ids']==[]

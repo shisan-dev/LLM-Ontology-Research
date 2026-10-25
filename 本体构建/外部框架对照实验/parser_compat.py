@@ -46,6 +46,14 @@ def checked(client,prompt,directory):
 def recover(row):
     if row['state']=='success' or row['variant'] not in EXTERNAL:
         return {**row,'source_state':row['state'],'recovery':'unchanged_base','new_request_ids':[]}
+    recoverable=False
+    for rawfile in Path(row['output']).glob('cq-*/raw-*.txt'):
+        try:
+            _,info=decode_compat(rawfile.read_text())
+            recoverable=recoverable or info['preamble_removed']
+        except ValueError:pass
+    if not row.get('error','').startswith('ValueError: Serialization retry exhausted:') or not recoverable:
+        return {**row,'source_state':row['state'],'recovery':'unchanged_non_parser_failure','new_request_ids':[]}
     directory=OUT/'cells'/row['cell_id']/row['variant']
     if (directory/'run.json').exists():return e.read(directory/'run.json')
     directory.mkdir(parents=True,exist_ok=True)
