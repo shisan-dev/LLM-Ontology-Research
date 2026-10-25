@@ -1,0 +1,17 @@
+{
+  "parser-compat/recovery.json": "5e9dbfc53cce7b9dc64edd3c9b39d0db9bef6d96e629bd0434e7305dd680e03c",
+  "parser-compat/results.csv": "0651de9e6cba0e9dac1e3afc5c09d1d4bbd4d0229f4ab07a3c4204c5caf48978",
+  "parser-compat/scored.json": "1c0fb578c9a4f3b6b6a34ded528fed56a30c04e2dad4975929f3f8efc4cc3089",
+  "parser-compat/summary.json": "3975b170b4cc65c1625d48a859e7f3925890c3c24bd879e0f5b74c2d01af308e",
+  "parser-compat/兼容修复结果.md": "fc434849148139a4aeae60ff699a71decb2b686c63fed783f033217636d0ae07",
+  "parser-compat-protocol.json": "2e035003f4e11fa58f3ec7d7569d7b339ea700976067e2bf4eaceb4e6f323352",
+  "protocol.json": "b54d420898d006bed1a8e6dd1f7db69936ea7cf799352c808a59078e64a2111d",
+  "report.json": "1a3cf4b416906de71e3607201abb6d273882d5e9ba7144c78216541a4ecff19e",
+  "results.csv": "3a0a02c3f9dd39c620cb6ed4119c8c463c1bf6ae0135b1db159146342cd76cbd",
+  "scored.json": "7de517b8b7468eff44fedee1ecc310f2712f11d95e311ed7d8caf8ae1a9c6b96",
+  "source-manifest.json": "ee317c955d3bdd764fde08f24cd9ece21e3317ec351d4c0f4413183182055a45",
+  "summary.json": "ed86410e7c7f4bfb5396de1574473f90e35c58198c0e4c452a1e69de8b89a8d9",
+  "verification.json": "4662063f07f58ee2b05627a4c520a114a2239e0e49a009f4c66f52a04f9d9bfe",
+  "仓库调研.md": "072c8c0dc4bf5b66df077c81dd8ab22ff2e933f50e6bee841e7af33cd16bd127",
+  "结果解读.md": "46ff4c9f391c349db7020af6ca2f5f524b77e0042f2cbb83bcafa5d38699d69e"
+}

@@ -1,0 +1,11 @@
+{
+  "study": "E09-parser-compatibility-recovery",
+  "date": "2026-10-26",
+  "reason": "Author Memoryless prompt explicitly requests a natural-language preamble. Qwen produced unfenced valid Turtle after that preamble; primary adapter rejected the mixed text.",
+  "chosen_before_any_f1_scoring": true,
+  "rule": "Try original decoder, then only remove the prefix before a line-start Turtle prefix/PREFIX or RDF/XML root. Parse without changing RDF. Apply this rule to all failed external arms, not score-selected arms.",
+  "reuse": "Complete original runs unchanged. Partial originally successful stages retain actual successful response. Failed stages reuse first response parseable under this rule; continue only missing CQs with the identical author prompt and original API settings.",
+  "cost": "All original attempts, format repairs and supplementary calls count. Existing total request/token cap remains in force.",
+  "retention": "Primary 20 states and scores are never overwritten. Recovery is a separately labelled engineering comparison, not independent repeats or exact paper reproduction.",
+  "failure_policy": "All20 fixed method-domain-model states retained; still-failed states zero. No F1-based selection, ontology editing, label aliasing or added gold knowledge."
+}

@@ -1,0 +1,63 @@
+{
+  "primary_states": 20,
+  "primary_success": 17,
+  "compatibility_states": 20,
+  "compatibility_success": 19,
+  "not_independent_repeats": true,
+  "score_rows_per_cohort": 40,
+  "summary_arithmetic_verified": true,
+  "identifier_non_label_graphs_preserved": {
+    "primary": 17,
+    "parser_compat": 19
+  },
+  "protected_main_files_unchanged": 46,
+  "generation_dependencies_unchanged": 51,
+  "pinned_dataset_files_unchanged": 30,
+  "primary_generation": {
+    "requests": 85,
+    "reported_tokens": 874765,
+    "unknown_usage": 0
+  },
+  "parser_recovery_generation": {
+    "requests": 10,
+    "reported_tokens": 29358,
+    "unknown_usage": 0
+  },
+  "total_generation": {
+    "requests": 95,
+    "reported_tokens": 904123,
+    "unknown_usage": 0
+  },
+  "cost_by_variant_including_recovery": {
+    "A_original": {
+      "requests": 8,
+      "reported_tokens": 21087,
+      "unknown_usage": 0
+    },
+    "memoryless_author": {
+      "requests": 26,
+      "reported_tokens": 77140,
+      "unknown_usage": 0
+    },
+    "ontogenia_no_patterns": {
+      "requests": 24,
+      "reported_tokens": 119882,
+      "unknown_usage": 0
+    },
+    "ontogenia_patterns": {
+      "requests": 25,
+      "reported_tokens": 627565,
+      "unknown_usage": 0
+    },
+    "requirements_generic": {
+      "requests": 12,
+      "reported_tokens": 58449,
+      "unknown_usage": 0
+    }
+  },
+  "embedding_requests": 38,
+  "embedding_reported_tokens": 5735,
+  "embedding_unknown_usage": 0,
+  "served_model_id_mismatches": 0,
+  "scope": "Software, persisted data, arithmetic and graph preservation. No independent semantic or answerability acceptance."
+}
