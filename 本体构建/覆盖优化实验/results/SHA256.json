@@ -1,0 +1,15 @@
+{
+  "evaluation-config.json": "12400f547b0444246accdc7248eed372bfa81afeda9ee3cd67c398915da1415a",
+  "fusion_replay.json": "45da801a4a40e8b9b83e2d53310eddaebb0bedfdcd2404ff6ec6a52f9e9e968d",
+  "identifier_diagnostic.json": "69e9bcdd200a26f356267b77f2d26339b6c9d2fadedfe84535b8fbedd05c8ca4",
+  "protocol.json": "d751dff3a306b440b1267fbef2ca2b48aa9424f4591089446871ffef1cb315d3",
+  "report.json": "cc955993640de7f4132890f0e71ffd1163c943ad8c518301fe2f82a4de7c6a2f",
+  "results.csv": "014f802929a0a6a9b9d4c3cee729e0683a5a75f8bd0a6761d17374ff0dfb3db2",
+  "strict_class_diagnostic.json": "4660d86e6693d8f221d56c1e7e47b1fbc925f69ffb64dc1640f9ff0726ded8c0",
+  "summary.json": "28334de337cddb8b551f3662dc60631b0a275d517eb882619486492219a9b21a",
+  "verification.json": "3012a2ba52229f455b00b32b91761924e1c2c5e92c32e4cc1dd4878e2fdbc564",
+  "样例观察.md": "3c2b6c7444d74aaebac10ef1b9d02c2b5d798d135503cfaf380a3aaf7892d64a",
+  "结果解读.md": "d7dbe6d84b9ae43e386920aa28963c5ed97a3c3af6427f9955b5363522f25d85",
+  "结论与下一步.md": "92c5dd9b109c9903f8095c50197c84a529aceaf3a654d22f15a0178486abf5e0",
+  "验证记录.md": "fa72e6e900d8fcac7192ebed52099b2b66756d0e1cb46ecb66f6a3f7223ab221"
+}

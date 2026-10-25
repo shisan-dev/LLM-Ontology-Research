@@ -1,0 +1,44 @@
+{
+  "states": 72,
+  "successful": 69,
+  "scored_rows": 144,
+  "summary_groups": 24,
+  "successful_repairs_preserved": 22,
+  "accepted_additions": {
+    "property": 261,
+    "class": 48
+  },
+  "quarantined_candidates": {
+    "existing_semantics_changed": 1,
+    "existing_class_metadata": 36,
+    "unproposed_class": 3,
+    "dangling_range": 4,
+    "export_identity_migration": 1
+  },
+  "served_model_mismatches": 0,
+  "generation_files_unchanged": 45,
+  "main_source_files_unchanged": 46,
+  "pinned_benchmark_files_unchanged": 30,
+  "fusion_derived_graphs_preserved": 72,
+  "fusion_class_scores_unchanged": true,
+  "identifier_non_label_graphs_preserved": 69,
+  "supplementary_summary_arithmetic_verified": true,
+  "failures": [
+    {
+      "cell_id": "deepseek-r1-swo",
+      "variant": "requirements",
+      "error": "RuntimeError: Incomplete model response: length"
+    },
+    {
+      "cell_id": "deepseek-r1-swo",
+      "variant": "requirements_generic",
+      "error": "RuntimeError: Requirements draft failed; no repair input"
+    },
+    {
+      "cell_id": "deepseek-r1-swo",
+      "variant": "requirements_targeted",
+      "error": "RuntimeError: Requirements draft failed; no repair input"
+    }
+  ],
+  "scope": "Persisted structure and score arithmetic; no independent semantic validation."
+}

@@ -1,0 +1,437 @@
+{
+  "generation_usage": {
+    "requests": 319,
+    "http_200": 318,
+    "reported_tokens": 866603,
+    "missing_usage": 1
+  },
+  "embedding_usage": {
+    "requests": 39,
+    "http_200": 39,
+    "reported_tokens": 5849,
+    "missing_usage": 0
+  },
+  "per_variant_logical_usage": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "A_original",
+      "requests": 12,
+      "http_200": 12,
+      "reported_tokens": 55634,
+      "missing_usage": 0
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "all_direct",
+      "requests": 6,
+      "http_200": 6,
+      "reported_tokens": 16437,
+      "missing_usage": 0
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "cq_direct",
+      "requests": 118,
+      "http_200": 117,
+      "reported_tokens": 131412,
+      "missing_usage": 1
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "requests": 13,
+      "http_200": 13,
+      "reported_tokens": 117883,
+      "missing_usage": 0
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "requests": 18,
+      "http_200": 18,
+      "reported_tokens": 172142,
+      "missing_usage": 0
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "requests": 18,
+      "http_200": 18,
+      "reported_tokens": 170732,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "A_original",
+      "requests": 12,
+      "http_200": 12,
+      "reported_tokens": 59720,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "all_direct",
+      "requests": 6,
+      "http_200": 6,
+      "reported_tokens": 17849,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "cq_direct",
+      "requests": 117,
+      "http_200": 117,
+      "reported_tokens": 130653,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "requests": 13,
+      "http_200": 13,
+      "reported_tokens": 91937,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "requests": 19,
+      "http_200": 19,
+      "reported_tokens": 159168,
+      "missing_usage": 0
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "requests": 19,
+      "http_200": 19,
+      "reported_tokens": 162676,
+      "missing_usage": 0
+    }
+  ],
+  "usage_note": "Physical generation requests are counted once. Logical variant costs include shared dependencies and must not be summed across variants. Cached embeddings have earlier costs, not zero end-to-end cost.",
+  "paired_comparisons": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.37030949067715063,
+      "delta_common_success": -0.44437138881258076
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.18063333333333334,
+      "delta_common_success": -0.19608
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.5902434129651792,
+      "delta_common_success": -0.5979472679720081
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.2642,
+      "delta_common_success": -0.2753
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.35881523780358743,
+      "delta_common_success": -0.4305782853643049
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.18063333333333334,
+      "delta_common_success": -0.19608
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.578749160091616,
+      "delta_common_success": -0.5841541645237323
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.2642,
+      "delta_common_success": -0.2753
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.37030949067715063,
+      "delta_common_success": -0.44437138881258076
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "baseline": "all_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.18063333333333334,
+      "delta_common_success": -0.19608
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.5902434129651792,
+      "delta_common_success": -0.5979472679720081
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 5,
+      "delta_all": -0.2642,
+      "delta_common_success": -0.2753
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.10561424024647295,
+      "delta_common_success": -0.10561424024647295
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": 0.018416666666666668,
+      "delta_common_success": 0.018416666666666668
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.09867185111491525,
+      "delta_common_success": -0.09867185111491525
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.0011000000000000014,
+      "delta_common_success": -0.0011000000000000014
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.06193144454754821,
+      "delta_common_success": -0.06193144454754821
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": 0.07673333333333335,
+      "delta_common_success": 0.07673333333333335
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.05498905541599051,
+      "delta_common_success": -0.05498905541599051
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": 0.05721666666666668,
+      "delta_common_success": 0.05721666666666668
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.05338701711499452,
+      "delta_common_success": -0.05338701711499452
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "baseline": "cq_direct",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": 0.12963333333333335,
+      "delta_common_success": 0.12963333333333335
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "class_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": -0.04644462798343682,
+      "delta_common_success": -0.04644462798343682
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "baseline": "A_original",
+      "representation": "original",
+      "metric": "property_f1",
+      "paired_n": 6,
+      "common_success_n": 6,
+      "delta_all": 0.11011666666666667,
+      "delta_common_success": 0.11011666666666667
+    }
+  ],
+  "development_gate": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements",
+      "baseline": "all_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.37030949067715063,
+      "property_f1_delta": -0.18063333333333334,
+      "meets_development_expansion_gate": false
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_targeted",
+      "baseline": "all_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.35881523780358743,
+      "property_f1_delta": -0.18063333333333334,
+      "meets_development_expansion_gate": false
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "variant": "requirements_generic",
+      "baseline": "all_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.37030949067715063,
+      "property_f1_delta": -0.18063333333333334,
+      "meets_development_expansion_gate": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements",
+      "baseline": "cq_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.10561424024647298,
+      "property_f1_delta": 0.018416666666666692,
+      "meets_development_expansion_gate": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_targeted",
+      "baseline": "cq_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.06193144454754823,
+      "property_f1_delta": 0.07673333333333338,
+      "meets_development_expansion_gate": false
+    },
+    {
+      "model": "qwen3.8-flash",
+      "variant": "requirements_generic",
+      "baseline": "cq_direct",
+      "six_domains_present": true,
+      "class_f1_delta": -0.05338701711499455,
+      "property_f1_delta": 0.12963333333333332,
+      "meets_development_expansion_gate": false
+    }
+  ],
+  "automatic_promotion": false,
+  "boundary": "Development data, term alignment only; no significance or full semantic accuracy claim."
+}

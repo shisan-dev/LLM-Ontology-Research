@@ -1,0 +1,22 @@
+{
+  "methods": [
+    "hard_match",
+    "sequence_match",
+    "levenshtein",
+    "jaro_winkler",
+    "semantic"
+  ],
+  "top_n": 3,
+  "class_threshold": 0.6,
+  "property_threshold": 0.7,
+  "embedding_model": "qwen3.7-text-embedding-flash",
+  "embedding_dimensions": 1024,
+  "scope": "Term alignment, not default leaderboard or semantic truth",
+  "recording_time": "After completed scoring; files were not edited during this run",
+  "files": {
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/semantic_scores.py": "8462c388b97b82ce107b12893acb197312378f265e61df543cad2135e754433e",
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/scripts/concept/eval_concept.py": "c558f5f40dc73968440314368bdf0b58045ef0ac205a23d96dd5a40b27ed0c3b",
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/scripts/property/eval_property.py": "845bea86348c59be4447dbcaee4cb39ac82addaf42cabda2ab26bc9bd3ee4fba",
+    "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/全局规划消融实验/evaluate_study.py": "d148204cc019a3f668945babcf13dab4472d8c024f15eece587ba65960f7cdaa"
+  }
+}

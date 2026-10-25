@@ -19,7 +19,7 @@ DEFAULT_BASE = "http://example.org/library/"
 
 def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
                file_path: Path | None = None,
-               language: str = "zh") -> str:
+               language: str = "zh", *, label_mode: str = "preferred") -> str:
     """中间模型 -> OWL/Turtle 字符串，可选落盘。
 
     显式区分类、对象属性、数据属性。
@@ -30,7 +30,13 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
       - language="zh"（默认）：使用 label/definition/aliases（中文）
       - language="en"：使用 bilingual.label_en/bilingual.definition_en（英文标签）
       - 当请求语言的标签为空时，fallback 到主 label/definition
+      - 显式 label_mode="identifier"：英文视图使用原始类/属性局部ID作标签，
+        用于技术标识显示和表示诊断，不翻译、不修改身份或关系端点。
     """
+    if label_mode not in {'preferred', 'identifier'}:
+        raise ValueError(f'Unknown label mode: {label_mode}')
+    if label_mode == 'identifier' and language != 'en':
+        raise ValueError('Identifier labels require language="en".')
     g = Graph()
     ns = Namespace(base_iri)
     SKOS = Namespace("http://www.w3.org/2004/02/skos/core#")
@@ -48,7 +54,9 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
     for cls in im.classes:
         uri = ns[cls.id]
         g.add((uri, RDF.type, OWL.Class))
-        if is_en and cls.bilingual.label_en:
+        if label_mode == 'identifier':
+            g.add((uri, RDFS.label, Literal(cls.id, lang="en")))
+        elif is_en and cls.bilingual.label_en:
             g.add((uri, RDFS.label, Literal(cls.bilingual.label_en, lang="en")))
         elif cls.label:
             g.add((uri, RDFS.label, Literal(cls.label, lang="zh")))
@@ -65,7 +73,9 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
     for prop in im.object_properties:
         uri = ns[export_ids[("object", prop.domain, prop.id)]]
         g.add((uri, RDF.type, OWL.ObjectProperty))
-        if is_en and prop.bilingual.label_en:
+        if label_mode == 'identifier':
+            g.add((uri, RDFS.label, Literal(prop.id, lang="en")))
+        elif is_en and prop.bilingual.label_en:
             g.add((uri, RDFS.label, Literal(prop.bilingual.label_en, lang="en")))
         elif prop.label:
             g.add((uri, RDFS.label, Literal(prop.label, lang="zh")))
@@ -81,7 +91,9 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
     for prop in im.data_properties:
         uri = ns[export_ids[("data", prop.domain, prop.id)]]
         g.add((uri, RDF.type, OWL.DatatypeProperty))
-        if is_en and prop.bilingual.label_en:
+        if label_mode == 'identifier':
+            g.add((uri, RDFS.label, Literal(prop.id, lang="en")))
+        elif is_en and prop.bilingual.label_en:
             g.add((uri, RDFS.label, Literal(prop.bilingual.label_en, lang="en")))
         elif prop.label:
             g.add((uri, RDFS.label, Literal(prop.label, lang="zh")))
@@ -108,7 +120,7 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
 
 def export_owl_rdfxml(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
                       file_path: Path | None = None,
-                      language: str = "zh") -> str:
+                      language: str = "zh", *, label_mode: str = "preferred") -> str:
     """中间模型 -> OWL/RDF-XML 字符串，可选落盘。
 
     与 export_owl() 语义相同，仅序列化格式不同。
@@ -116,7 +128,7 @@ def export_owl_rdfxml(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
     """
     # 先通过 turtle 构建图，再序列化为 RDF/XML，
     # 确保从同一中间模型生成的图与 TTL 版本 RDF 同构。
-    ttl_str = export_owl(im, base_iri, language=language)
+    ttl_str = export_owl(im, base_iri, language=language, label_mode=label_mode)
     g = Graph()
     g.parse(data=ttl_str, format="turtle")
     xml = g.serialize(format="pretty-xml")

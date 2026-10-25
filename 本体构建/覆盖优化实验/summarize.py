@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from pathlib import Path
 import statistics
 
@@ -47,6 +48,15 @@ def main():
     metas = {p.parent.name: read(p) for p in (OUT / 'transport/requests').glob('*/meta.json')
              if (p.parent / 'request.json').exists()}
     usage = request_usage(metas, list(metas))
+    embedding_metas = {p.name: read(p).get('meta', {})
+                       for p in (OUT / 'evaluation/new-embedding-requests').glob('*.json')}
+    embedding_usage = request_usage(embedding_metas, list(embedding_metas))
+    groups = defaultdict(set)
+    for row in rows:
+        if row['representation'] == 'original':
+            groups[(row['model'], row['variant'])].update(row.get('request_ids', []))
+    logical_usage = [{'model': model, 'variant': variant, **request_usage(metas, ids)}
+                     for (model, variant), ids in sorted(groups.items())]
     variants = ('requirements', 'requirements_targeted', 'requirements_generic')
     pairs = []
     expansion = []
@@ -70,13 +80,16 @@ def main():
                               'meets_development_expansion_gate': full_first
                               and gain >= protocol['expansion_min_class_f1_gain']
                               and prop >= -protocol['expansion_max_property_f1_loss']})
-    result = {'generation_usage': usage, 'paired_comparisons': pairs,
+    result = {'generation_usage': usage, 'embedding_usage': embedding_usage,
+              'per_variant_logical_usage': logical_usage,
+              'usage_note': 'Physical generation requests are counted once. Logical variant costs include shared dependencies and must not be summed across variants. Cached embeddings have earlier costs, not zero end-to-end cost.',
+              'paired_comparisons': pairs,
               'development_gate': expansion, 'automatic_promotion': False,
               'boundary': 'Development data, term alignment only; no significance or full semantic accuracy claim.'}
     (OUT / 'evaluation/report.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
     text = ['# E08：需求识别与保守补全结果', '',
             '这是已查看领域上的开发对照；术语 F1 不等于完整事实准确率。失败保留计零，未自动切换正式默认流程。', '',
-            f"生成请求 {usage['requests']} 次，已报告 tokens {usage['reported_tokens']}，用量未知 {usage['missing_usage']} 次。嵌入调用另计；没有单价，不推算费用。", '']
+            f"生成请求 {usage['requests']} 次，已报告 tokens {usage['reported_tokens']}，用量未知 {usage['missing_usage']} 次。新增嵌入请求 {embedding_usage['requests']} 次、已报告 tokens {embedding_usage['reported_tokens']}；复用向量的历史成本不记作零端到端成本。没有单价，不推算费用。", '']
     for view in ('original', 'canonical'):
         text += [('原样主结果' if view == 'original' else '统一标签诊断：不替代主结果'), '',
                  '| 模型 | 方法 | 类精确率 | 类召回率 | 类F1 | 属性F1 | 成功/总数 |',
