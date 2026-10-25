@@ -1,0 +1,52 @@
+[
+  {
+    "repo": "dersuchendee/Ontogenia",
+    "commit": "1038183df98d98b58ef93eb8021a306c77ab236a",
+    "path": "code-basic-cqs.py",
+    "local_path": "upstream/author-snapshot/Ontogenia-2024/code-basic-cqs.py",
+    "git_blob_sha": "83188110f068333816526819078224e8524b0b0d",
+    "download_url": "https://github.com/dersuchendee/Ontogenia/blob/1038183df98d98b58ef93eb8021a306c77ab236a/code-basic-cqs.py",
+    "normalized_local_sha256": "772742ba733a5f877e4c919b9ec0f5d496eab38a168b9c6bd08538534106f228",
+    "download_method": "GitHub connector fetch_file pinned commit; LF normalized for local snapshot"
+  },
+  {
+    "repo": "dersuchendee/Ontogenia",
+    "commit": "1038183df98d98b58ef93eb8021a306c77ab236a",
+    "path": "data/patterns.csv",
+    "local_path": "upstream/author-snapshot/Ontogenia-2024/data/patterns.csv",
+    "git_blob_sha": "75d292f56d1381b32e6df074ec43d0d10036bdd1",
+    "download_url": "https://github.com/dersuchendee/Ontogenia/blob/1038183df98d98b58ef93eb8021a306c77ab236a/data/patterns.csv",
+    "normalized_local_sha256": "fe63735cc658c79b243c226ce2d6f849a0b47700f6a4f95fb673626fb8c41f7a",
+    "download_method": "GitHub connector fetch_file pinned commit; LF normalized for local snapshot"
+  },
+  {
+    "repo": "dersuchendee/Ontogenia",
+    "commit": "1038183df98d98b58ef93eb8021a306c77ab236a",
+    "path": "data/procedure.txt",
+    "local_path": "upstream/author-snapshot/Ontogenia-2024/data/procedure.txt",
+    "git_blob_sha": "fca6ea5d6885c4d0037e9cbc5541add98ccb7788",
+    "download_url": "https://github.com/dersuchendee/Ontogenia/blob/1038183df98d98b58ef93eb8021a306c77ab236a/data/procedure.txt",
+    "normalized_local_sha256": "af4628acaf07e8ddf83dabef283268f57eae60bc71965f96fd5481b01580dd53",
+    "download_method": "GitHub connector fetch_file pinned commit; LF normalized for local snapshot"
+  },
+  {
+    "repo": "dersuchendee/Onto-Generation",
+    "commit": "13d2e17a448b8697811438f2ed88c213e9b47b63",
+    "path": "PromptingTechniques/README.md",
+    "local_path": "upstream/author-snapshot/Onto-Generation/PromptingTechniques/README.md",
+    "git_blob_sha": "80c5e0249c3fd01584582e587bb7f0e589c361c8",
+    "download_url": "https://github.com/dersuchendee/Onto-Generation/blob/13d2e17a448b8697811438f2ed88c213e9b47b63/PromptingTechniques/README.md",
+    "normalized_local_sha256": "7ef02c6b3f4311516231c14a95a95817944173bfcb715e8c61cb98095def0c55",
+    "download_method": "GitHub connector fetch_file pinned commit; LF normalized for local snapshot"
+  },
+  {
+    "repo": "dersuchendee/Onto-Generation",
+    "commit": "13d2e17a448b8697811438f2ed88c213e9b47b63",
+    "path": "README.md",
+    "local_path": "upstream/author-snapshot/Onto-Generation/README.md",
+    "git_blob_sha": "68877a6e172e3b8d76413cd80eea0765565f0ca2",
+    "download_url": "https://github.com/dersuchendee/Onto-Generation/blob/13d2e17a448b8697811438f2ed88c213e9b47b63/README.md",
+    "normalized_local_sha256": "815407eb048a65aa0f0d30d0874d60dffdb790113c5cb7c2b5ab210b6a18ee14",
+    "download_method": "GitHub connector fetch_file pinned commit; LF normalized for local snapshot"
+  }
+]
