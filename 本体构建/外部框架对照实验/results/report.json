@@ -1,0 +1,176 @@
+{
+  "usage": {
+    "generation_attempts": 95,
+    "generation_reported_tokens": 904123,
+    "generation_unknown_usage": 0,
+    "http_200": 95,
+    "embedding_requests": 30,
+    "embedding_reported_tokens": 4536,
+    "embedding_unknown_usage": 0
+  },
+  "cost_by_run": [
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "A_original",
+      "requests": 2,
+      "reported_tokens": 3731,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "memoryless_author",
+      "requests": 7,
+      "reported_tokens": 19622,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "ontogenia_no_patterns",
+      "requests": 7,
+      "reported_tokens": 44185,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "ontogenia_patterns",
+      "requests": 7,
+      "reported_tokens": 182072,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "requirements_generic",
+      "requests": 3,
+      "reported_tokens": 14183,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-wine",
+      "variant": "A_original",
+      "requests": 2,
+      "reported_tokens": 6348,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-wine",
+      "variant": "memoryless_author",
+      "requests": 5,
+      "reported_tokens": 14312,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-wine",
+      "variant": "ontogenia_no_patterns",
+      "requests": 5,
+      "reported_tokens": 28314,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-wine",
+      "variant": "ontogenia_patterns",
+      "requests": 5,
+      "reported_tokens": 147957,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "deepseek-e09r1-wine",
+      "variant": "requirements_generic",
+      "requests": 3,
+      "reported_tokens": 15550,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "A_original",
+      "requests": 2,
+      "reported_tokens": 5097,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "memoryless_author",
+      "requests": 2,
+      "reported_tokens": 6245,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "ontogenia_no_patterns",
+      "requests": 7,
+      "reported_tokens": 20930,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "ontogenia_patterns",
+      "requests": 8,
+      "reported_tokens": 164452,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "requirements_generic",
+      "requests": 3,
+      "reported_tokens": 14370,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "A_original",
+      "requests": 2,
+      "reported_tokens": 5911,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "memoryless_author",
+      "requests": 2,
+      "reported_tokens": 7603,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "ontogenia_no_patterns",
+      "requests": 5,
+      "reported_tokens": 26453,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "ontogenia_patterns",
+      "requests": 5,
+      "reported_tokens": 133084,
+      "unknown_usage": 0
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "requirements_generic",
+      "requests": 3,
+      "reported_tokens": 14346,
+      "unknown_usage": 0
+    }
+  ],
+  "states": 20,
+  "success": 17,
+  "generation_dependencies_unchanged": 51,
+  "main_source_unchanged": 46,
+  "adaptation": "2025 Onto-Generation README prompt templates; 2024 Ontogenia procedure.txt and patterns.csv as separately pinned supporting resources. Incremental Ontogenia passes previous full output and uses final full graph; Memoryless prompts one CQ independently and unions parsed RDF graphs. Modern gateway API, model IDs, temperature and token cap adapted.",
+  "patterns_policy": "All eight author-provided ODPs, without gold-dependent selection. This arm has extra external knowledge, including wildlife-related patterns; no-pattern arm is separately reported. Not a pure equal-input architecture contrast.",
+  "failures": [
+    {
+      "cell_id": "deepseek-e09r1-awo",
+      "variant": "ontogenia_no_patterns",
+      "error": "RuntimeError: Incomplete model response: length"
+    },
+    {
+      "cell_id": "qwen-e09r1-awo",
+      "variant": "memoryless_author",
+      "error": "ValueError: Serialization retry exhausted: No complete parseable ontology: ['BadSyntax: at line 1 of <>:\\nBad syntax (expected directive or statement) at ^ in:\\n\"b\\'\\'^b\\'is this competency question answerable by the previous versi\\'...\"', 'SAXParseException: <unknown>:1:0: syntax error']"
+    },
+    {
+      "cell_id": "qwen-e09r1-wine",
+      "variant": "memoryless_author",
+      "error": "ValueError: Serialization retry exhausted: No complete parseable ontology: ['BadSyntax: at line 1 of <>:\\nBad syntax (expected directive or statement) at ^ in:\\n\"b\\'\\'^b\\'is this competency question answerable by the previous versi\\'...\"', 'SAXParseException: <unknown>:1:0: syntax error']"
+    }
+  ]
+}
