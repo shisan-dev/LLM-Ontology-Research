@@ -3,3 +3,9 @@
 2026-10-26：读取设计、AGENTS、E10、当前研究源码；核对main和旧研究分支，创建managed独立worktree与codex/coverage-v2-full。主目录与旧研究目录未修改。采用已获授权的设计，writing-plans/TDD/subagent-driven分阶段执行。
 
 错误：读取credentials.py/profile_store.py不存在，实际凭据入口为config.get_api_key及历史Node内存runner。未打印或写入凭据。
+
+Task1完成03e97f62：17项新层级检查、165项完整软件检查通过，1已有warning。新字段默认空、OWL多父类保留，LinkML多父类显式UnsupportedTaxonomyError。端点/self/cycle阻止自动断言，继承候选只标未决不声称逻辑推理。独立只读审查spec PASS/quality PASS。Task2已在085b06f0之后实施。
+
+E10旧标签23图非标签同构已核对；DeepSeek当前四份原样均0且主标签为zh。目录GET /models HTTP200指定两Flash及固定嵌入可见，未启动收费生成。预算草案补充确认：只有原版A规划4096，其余阶段12288，符合旧E10实际。
+
+Task2 implemented dc9a9ff0: 42 focused checks passed; 207 application checks passed with the existing Starlette/httpx warning. Fresh task review in progress; no paid generation calls. Common execution status will be separated from V2 native requirement-coverage status.

@@ -60,7 +60,7 @@
   "scoring": "Same E08/E10 author five matchers, top3 class .6/property .7, genuine fixed Qwen embeddings. Prediction-only English ID labels in both method groups; raw preferred labels retained. Gold labels/thresholds unchanged. New views are not independent repeats.",
   "taxonomy_reference": "Evaluation-only named direct rdfs:subClassOf edges with two URI endpoints both declared classes in original frozen reference; exact unambiguous IRI-local/English-label mapping, no fuzzy equivalence, no inferred closure. Report unsupported anonymous expressions separately; no model self-check as semantic truth.",
   "recovery_reference": "Against paired fresh E10 output report independently matched reference names recovered and reference-unmatched new names; latter not automatically semantic errors. Only manually justified cases may be called semantic improvement/error, with explicit limited scope.",
-  "ordinary_review_policy": "Start with the frozen E10 plan/draft/additive review chain. Extra budget allows ordinary general reviews, without V2 explicit conflict taxonomy, candidate reopening or targeted gap selection. Stop when no justified change; preserve actual savings. Unify output/export/evaluation contract; list unavoidable schema and original-A differences, not single-variable ablation.",
+  "ordinary_review_policy": "Start with the frozen E10 plan/draft/additive review chain. Extra budget allows ordinary general reviews, without V2 explicit conflict taxonomy, candidate reopening or targeted gap selection. Stop when no justified change; preserve actual savings. Unify output/export/evaluation contract; list unavoidable schema and original-A differences, not single-variable ablation. After its three initial E10 stages, allow up to seven further independent generic additive passes (at most ten successful stages total), stopping on no graph change or any budget/transport limit. A pass asks broad review and additions in one response, never explicit V2 gap statuses/candidate reopen/targeted patch selection. This is an equal-maximum-entitlement control, not a claim of equal realized compute.",
   "anomaly_stop": "Stop on credential rejection or unadvertised/served-model mismatch; stop on three consecutive transport anomalies across the phase. Save affected fixed states with available snapshots; no score-selected reruns or expansion.",
   "smoke": {
     "separate": true,
@@ -85,5 +85,6 @@
     "smoke_max_attempts": 20,
     "smoke_total_token_budget": 20000,
     "basis": "E10 genuine new embeddings used 5 requests/761 reported tokens; new words only, fixed genuine caches may be reused. These larger ceilings cover new vocabulary and retries, not predicted consumption. Evaluation budget is separate and included in reported total cost."
-  }
+  },
+  "ordinary_extra_review_passes": 7
 }
