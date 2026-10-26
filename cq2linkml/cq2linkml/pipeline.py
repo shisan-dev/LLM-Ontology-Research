@@ -16,6 +16,7 @@ from .merge import assemble
 from .sources import split_segments, verify_segment
 from .stages import generate_cqs, generate_fragments
 from .coverage import generate_coverage_fragments
+from .coverage_v2 import CoverageV2Config, run_coverage_v2
 from .extraction import extract_instances_direct_llm
 from .validate import (CQ_COVERAGE_METHOD, CQ_COVERAGE_NOTE, check_cq_coverage, format_cq_coverage,
                        validate_consistency, validate_evidence,
@@ -163,9 +164,27 @@ def run(args, progress=print) -> Path:
         elif strategy in {'coverage', 'coverage-no-repair'}:
             fragments = generate_coverage_fragments(client, cqs, source_doc,
                 out_dir / "stage_tbox", retries=args.retries, repair=strategy == 'coverage')
+        elif strategy == 'coverage-v2-full':
+            defaults = CoverageV2Config()
+            config = CoverageV2Config(**{
+                field: getattr(args, 'coverage_v2_' + field, getattr(defaults, field))
+                for field in ('relation_requirements', 'decision_audit', 'candidate_reopen',
+                              'taxonomy', 'targeted_repair', 'repair_rounds', 'max_attempts')},
+                total_token_budget=getattr(args, 'coverage_v2_token_budget', defaults.total_token_budget))
+            source = '\n\n'.join(f'[{s.segment_id}]\n{s.content}' for s in source_doc.segments)
+            result = run_coverage_v2(client, cqs, source, out_dir / 'stage_tbox', config)
+            fragments = result.fragments
+            status['stage_tbox'] = result.state
+            notes['stage_tbox'] = f'Coverage V2: {result.stop_reason}; semantic accuracy not established.'
+            if result.errors:
+                errors['stage_tbox'] = result.errors
+            save_status()
+            if not fragments:
+                raise LLMError(f'Coverage V2 stopped without a draft: {result.stop_reason}')
         else:
             raise ValueError(f'Unknown TBox strategy: {strategy}')
-        status["stage_tbox"] = "success"
+        if strategy != 'coverage-v2-full':
+            status["stage_tbox"] = "success"
     except Exception as e:
         stage_failed("stage_tbox", e)
         raise

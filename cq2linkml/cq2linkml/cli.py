@@ -25,8 +25,15 @@ def main(argv=None):
     p.add_argument("--output", help="输出目录（默认 api-results/<时间戳>-cq2linkml）")
     p.add_argument("--n-cqs", type=int, default=6, help="生成 CQ 数量（默认 6）")
     p.add_argument("--retries", type=int, default=3, help="校验失败回喂重试次数")
-    p.add_argument("--tbox-strategy", choices=['per-cq', 'coverage', 'coverage-no-repair'],
+    p.add_argument("--tbox-strategy", choices=['per-cq', 'coverage', 'coverage-no-repair', 'coverage-v2-full'],
                    default='per-cq', help="TBox 策略（默认逐 CQ；coverage 为实验性需求驱动生成）")
+    for flag in ('relation_requirements', 'decision_audit', 'candidate_reopen', 'taxonomy', 'targeted_repair'):
+        p.add_argument('--coverage-v2-no-' + flag.replace('_', '-'),
+                       dest='coverage_v2_' + flag, action='store_false', default=True,
+                       help='关闭 Coverage V2 ' + flag)
+    p.add_argument('--coverage-v2-repair-rounds', type=int, choices=range(3), default=2)
+    p.add_argument('--coverage-v2-max-attempts', type=int, choices=range(1, 13), default=12)
+    p.add_argument('--coverage-v2-token-budget', type=int, default=140000)
     p.add_argument("--provider", choices=list(PROVIDERS), help="覆盖平台")
     p.add_argument("--model", help="覆盖模型名")
     p.add_argument("--no-cache", action="store_true", help="禁用磁盘缓存（会重复计费）")
