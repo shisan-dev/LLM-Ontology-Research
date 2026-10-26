@@ -118,8 +118,8 @@
   },
   "implementation_version": {
     "branch": "codex/coverage-v2-full",
-    "code_commit": "3478f07391bf1883a7a61d2806e22ff645b580f5",
-    "code_tree": "e23dfd76efa0a5811b4e294c5280cee704c19ecc",
+    "code_commit": "bc3c2e023e5613e853445f2f1f885b86b7156e9c",
+    "code_tree": "09dd0e10b223f0a9b6ca17db8d8b47b6e45f8294",
     "legacy_commit": "3d02bc3eb6b31c2d049ef2a58d03e2ef0f6f37d7",
     "note": "Source milestone before live smoke; exact runtime file hashes and separately frozen phase config are authoritative. Later report-only commits do not change generation code."
   }

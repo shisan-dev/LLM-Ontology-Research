@@ -13,3 +13,5 @@ Task2 implemented dc9a9ff0: 42 focused checks passed; 207 application checks pas
 Task2审查已PASS，逻辑调用计数与物理重试限流的文档边界已修正。Task3因用量中断后恢复，已保留代码与测试进展，继续本地HTTP/预算/未知请求防重验证。尚未启动E11收费生成或新嵌入调用。
 
 Task3软件2a34aba5已交付审查：223相关Python检查、最新17项harness、8项Node本地HTTP、npm test通过。离线32失败fixture仅验证分母和归零，不作为模型结果。19:33再次GET /models为200，指定模型与嵌入标识仍可见；未发E11生成/嵌入请求。
+
+smoke-v1仅完成冻结准备，Node REPL启动因process全局缺失失败；0物理请求、0排队请求、driver未启动。记录在outputs/smoke-v1/startup-failure.json，旧lock与产物保留。bc3c2e02已用UUID锁owner修复，专项先RED后GREEN；复查后新smoke-v2，累计冒烟预算仍未消耗。
