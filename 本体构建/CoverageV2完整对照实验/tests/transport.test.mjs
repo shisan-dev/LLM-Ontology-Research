@@ -679,3 +679,106 @@ for (const completed of [true, false])
       await fs.rm(f.out, { recursive: true });
     }
   });
+
+test("restricted runtime without global process supports generation and embedding locks", async () => {
+  const f = await reviewFixture();
+  const directory = path.join(f.out, "evaluation");
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(
+    path.join(directory, "embedding-cache.json"),
+    JSON.stringify({ model: "embed", vectors: {} }),
+  );
+  await fs.writeFile(
+    path.join(directory, "embedding-texts.json"),
+    JSON.stringify({ model: "embed", texts: ["actor"] }),
+  );
+  const savedProcess = globalThis.process;
+  let runner, release, embedding;
+  let calls = 0;
+  try {
+    delete globalThis.process;
+    runner = await start({
+      key: "synthetic-local-only",
+      out: f.out,
+      intervalMs: 5,
+      fetchImpl: async () => {
+        throw Error("no generation requests expected");
+      },
+    });
+    const owner = JSON.parse(
+      await fs.readFile(path.join(f.out, "transport/pump.lock"), "utf8"),
+    );
+    assert.match(owner.owner_id, /^[a-f0-9-]{36}$/);
+    assert.ok(Number.isFinite(Date.parse(owner.created_at)));
+    await assert.rejects(
+      start({
+        key: "synthetic-local-only",
+        out: f.out,
+        fetchImpl: async () => {
+          throw Error("must not dispatch");
+        },
+      }),
+      { code: "EEXIST" },
+    );
+    await runner.stop();
+    assert.equal(
+      await fs.stat(path.join(f.out, "transport/pump.lock")).then(
+        () => true,
+        () => false,
+      ),
+      false,
+    );
+    const held = new Promise((r) => (release = r));
+    embedding = embedMissing({
+      key: "synthetic-local-only",
+      out: f.out,
+      fetchImpl: async () => {
+        calls++;
+        await held;
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              model: "embed",
+              usage: { total_tokens: 5 },
+              data: [{ index: 0, embedding: Array(1024).fill(0.2) }],
+            }),
+        };
+      },
+    });
+    await waitFor(() => calls === 1);
+    const embedOwner = JSON.parse(
+      await fs.readFile(path.join(directory, "embedding.lock"), "utf8"),
+    );
+    assert.match(embedOwner.owner_id, /^[a-f0-9-]{36}$/);
+    assert.ok(Number.isFinite(Date.parse(embedOwner.created_at)));
+    assert.notEqual(embedOwner.owner_id, owner.owner_id);
+    await assert.rejects(
+      embedMissing({
+        key: "synthetic-local-only",
+        out: f.out,
+        fetchImpl: async () => {
+          throw Error("must not dispatch");
+        },
+      }),
+      { code: "EEXIST" },
+    );
+    release();
+    await embedding;
+    assert.equal(
+      await fs.stat(path.join(directory, "embedding.lock")).then(
+        () => true,
+        () => false,
+      ),
+      false,
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.process = savedProcess;
+    release?.();
+    if (embedding) await embedding;
+    if (runner) await runner.stop();
+    await fs.rm(f.out, { recursive: true });
+  }
+});

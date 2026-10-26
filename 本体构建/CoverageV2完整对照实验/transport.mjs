@@ -227,7 +227,12 @@ export async function start({
   refreshPhase();
   // Exclusive live pump lock; stale lock is never silently removed.
   const lock = await fs.open(path.join(out, "transport", "pump.lock"), "wx");
-  await lock.writeFile(String(process.pid));
+  await lock.writeFile(
+    JSON.stringify({
+      owner_id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+    }),
+  );
   await persistPhase();
   async function one(dir, request) {
     const id = path.basename(dir);
@@ -650,6 +655,12 @@ export async function embedMissing(options) {
   const lockPath = path.join(directory, "embedding.lock");
   const lock = await fs.open(lockPath, "wx");
   try {
+    await lock.writeFile(
+      JSON.stringify({
+        owner_id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+      }),
+    );
     return await embedMissingUnlocked(options);
   } finally {
     await lock.close();

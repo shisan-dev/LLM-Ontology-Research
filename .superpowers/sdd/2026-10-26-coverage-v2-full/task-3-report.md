@@ -173,3 +173,29 @@ PY
 Hashing does not attest inspection. Root subsequently writes `smoke-review-v1.json` outside the smoke output directory, using both printed hashes and `reviewed: true` only after manual inspection. The snapshot covers phase/run/verification/score files, graphs, ledger, prompts and sanitized provider responses; `.tmp`/`.lock` files are excluded. Existing transport locks or fatal halts independently reject admission. Preserve the bound phase unchanged; corrections require a distinct revision and new review. The earlier JSON review example now contains the required `artifact_snapshot_sha256` field.
 
 No actual smoke review, formal manifest or model result was produced by this fix. Synthetic fixtures establish software recovery/admission behavior only.
+
+## Fix round 2 — restricted persistent Node runtime
+
+Root's first live transport startup stopped before dispatch because the persistent Node runtime has no global `process`; the pump lock attempted `process.pid`. Root records `smoke-v1/startup-failure.json`, with zero queued requests/ledger and no generation driver started. The earlier phase and its empty lock remain preserved; this fix does not clean them or alter protocol/provider metadata.
+
+The only production dependency on `process` was that pump-lock owner write. Both generation and embedding exclusive `wx` locks now record a random `owner_id` (`crypto.randomUUID()`) and `created_at` timestamp. There is no `node:process` import, global shim, PID assumption, stale-lock removal or change to budget/recovery/model policies. Root will prepare the distinct `smoke-v2` phase; no paid requests were made by this fix.
+
+Focused regression deliberately removes `globalThis.process` for the test's duration. It verifies generation start/stop, UUID/timestamp metadata, exclusion of a second generation pump, embedding owner metadata/exclusion while a synthetic embedding response is held, and removal of only each successfully acquired own lock. The synthetic fetch is an in-memory fixture, not a provider call.
+
+Exact RED/GREEN command:
+
+```sh
+node --test --test-name-pattern='restricted runtime without global process' 本体构建/CoverageV2完整对照实验/tests/transport.test.mjs
+```
+
+- RED: **1 failed**, `ReferenceError: process is not defined` at the pump owner write.
+- GREEN: **1 passed, 0 failed**, 20.316708 ms test / 64.516166 ms total.
+- No unrelated Node/Python/full/browser suites were repeated for this runtime-only fix.
+
+The root's persistent Node session may retain the previously imported ESM module. Import the repaired module with a fresh file-URL query before creating the `smoke-v2` runner, without resetting the session or moving its credential from memory:
+
+```js
+e11Transport = await import('file:///Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/transport.mjs?runtime-fix2=uuid-owner');
+```
+
+Use `outputs/smoke-v2` for the subsequent reviewed preparation/start/run/score/snapshot sequence; preserve `smoke-v1` as failed-startup evidence. This report does not attest that the repaired module has run against the actual provider; root's scoped review and live retry remain next.
