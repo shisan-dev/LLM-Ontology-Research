@@ -1,0 +1,45 @@
+{
+  "study": "E10-three-way-development-replication",
+  "date": "2026-10-26",
+  "dataset_commit": "ded082853bf4e8d0a84070063c67c9f156654594",
+  "domains": [
+    "wine",
+    "awo"
+  ],
+  "repeats": [
+    1,
+    2
+  ],
+  "cq_count_per_repeat": 12,
+  "models": {
+    "deepseek": "deepseek-v4.1-flash-1017",
+    "qwen": "qwen3.8-flash"
+  },
+  "variants": [
+    "A_original",
+    "cq_direct",
+    "requirements_generic"
+  ],
+  "planned_final_states": 24,
+  "max_tokens": 12288,
+  "author_plan_max_tokens": 4096,
+  "temperature": 0.1,
+  "thinking": false,
+  "format_retries": 1,
+  "network_retries": 1,
+  "concurrency": 4,
+  "generation_dispatch_cap": 180,
+  "reported_token_dispatch_cap": 600000,
+  "views": [
+    "original",
+    "prediction_identifier_only"
+  ],
+  "embedding_model": "qwen3.7-text-embedding-flash",
+  "embedding_dimensions": 1024,
+  "score": "Same E08/E09 author five-matcher top3 alignment, class threshold .6/property .7 and genuine cached Qwen embeddings. Reference labels never changed; no threshold selection.",
+  "generation": "Frozen existing A and requirements_generic E09 implementations; frozen E08 cq_direct prompt/generator/emitter. No external ODPs or gold access in generation. New E10 request IDs and fresh outputs for all arms and repeats.",
+  "failure_policy": "All 24 planned states retained; incomplete and failed states score zero. Stop dispatch on auth rejection or fixed budget, record affected states; do not score-select reruns or automatically expand. Finish both declared repeats independent of observed scores.",
+  "analysis": "Report per-domain per-repeat results, repeat macro means, paired within-repeat/domain method deltas, raw and identifier views, actual usage. Two repeats cannot establish stable significance or generalization. E08/E09 comparisons historical, not pooled independent repeats.",
+  "scope": "Seen wine/awo development domains only, TBox name alignment not semantic or CQ answerability acceptance. Not a full A+B/SPIRES end-to-end experiment.",
+  "next_gate": "No automatic expansion or production default switch. Inspect repeated precision/recall and missing-class traces before any candidate-generator optimization or held-out validation."
+}

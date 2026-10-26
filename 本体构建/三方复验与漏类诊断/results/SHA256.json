@@ -1,0 +1,12 @@
+{
+  "summary.json": "17d09a5e53c9d0bccbdfe105195bb329a40583e4da38f62c6d2729bcaf2b028e",
+  "independent-verification.json": "b9e4100ee340b7ac6e3386ac3f915869440b99621e6e192b3cf4f3a996a261c4",
+  "frozen-inputs.json": "c9d49b2fc450ea53109413bb89f7f2b1ae583ac2bfe1516138b2dd8df2e32286",
+  "missing-class-audit.json": "9f0de4bd4bbe59acc89f116aba643db8a771d2503108a3c8ba5219c741fa93a7",
+  "paired-deltas.json": "48d3b2934d05b68a40390e45628cbe4c34b5a7acaf497bea572b2c6f464ae2e9",
+  "historical-scope-comparison.json": "b5dde5a2c9d4087a3f69c3198c41f03f6270d15ad1464612fd717a3f22bcc3a2",
+  "protocol.json": "5fd5375760a9e06dc4d7ddac837fe4bf2addaae06070f6e053220028bc93b11d",
+  "verification.json": "62d806f406e51c305ab5dc5e6ec64b4f9ffcb1135f65887d0d9bf701e34fd3db",
+  "scored.json": "f5dd9315ba42e9a72849754f4014682d6bd941632a6fd53ed444e238e73fbcfd",
+  "results.csv": "cc794a22066738d564b6d2c8b1cf5ecb72497a644b9d52e6019a56610c81a00f"
+}
