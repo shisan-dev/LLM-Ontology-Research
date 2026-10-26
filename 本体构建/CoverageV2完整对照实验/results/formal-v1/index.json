@@ -95,7 +95,7 @@
     },
     "结果报告.md": {
       "role": "人工整理的中文结果报告",
-      "sha256": "cd0ea55cb90a589cd4c7e0f6ce1c73f3068df7bfbc760c8b0fd668a367b94189",
+      "sha256": "aef519a18ba727c39b0e7f31f69f7c8da6a6f7058d20b1393adc08577e1af179",
       "frozen": false
     },
     "index.json": {
@@ -376,5 +376,15 @@
     "semantic_accuracy_established": false,
     "failure_as_zero_policy": true,
     "success_only_subset_is_diagnostic": true
+  },
+  "privacy_check": {
+    "credentials_found": false,
+    "raw_outputs_committed": false,
+    "local_absolute_paths_in_frozen_files": [
+      "freeze-receipt.json",
+      "phase.json",
+      "draft-final-recoveries.json"
+    ],
+    "note": "冻结文件保留原始绝对路径以便审计；未包含 API 密钥、凭据或原始提示词。105MB outputs 未提交。"
   }
 }
