@@ -37,7 +37,8 @@ def test_fragment_parse_and_merge_preserve_edges_evidence_and_distinct_ids():
     assert len(getattr(im, "subclasses", [])) == 1
     edge = im.subclasses[0]
     assert (edge.child, edge.parent) == ("Child", "Parent")
-    assert edge.source_cq_ids == ["CQ-001", "CQ-002", "CQ-explicit"]
+    assert edge.source_cq_ids == ["CQ-explicit"]
+    assert edge.source_fragment_indexes == [1, 2]
     assert [e.quote for e in edge.evidence_items] == ["quote 1", "quote 2"]
     assert {c.id for c in im.classes} == {"Child", "Parent", "Parents"}
     assert IntermediateModel.model_validate_json(im.model_dump_json()) == im

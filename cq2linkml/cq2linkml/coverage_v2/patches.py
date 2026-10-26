@@ -39,7 +39,7 @@ def apply_patch(fragments, patch, plan, *, taxonomy=True):
             raise ValueError('Patch needs only an operations list.')
         old_im = fragments_to_intermediate(originals)[0]
         old_exports = export_property_ids(old_im)
-        old_classes = {c.id: c.model_dump(exclude={'source_cq_ids'}) for c in old_im.classes}
+        old_classes = {c.id: c.model_dump(exclude={'source_cq_ids', 'source_fragment_indexes'}) for c in old_im.classes}
         old_props = {(kind, p.domain, p.id): p.model_dump() for kind, group in (
             ('object', old_im.object_properties), ('data', old_im.data_properties)) for p in group}
         existing = {c.id for c in old_im.classes}
@@ -97,6 +97,8 @@ def apply_patch(fragments, patch, plan, *, taxonomy=True):
                 raw = item.get('subclass')
                 reject_unknown(raw, SubclassDef)
                 edge = SubclassDef.model_validate(raw)
+                # 片段序号由 merge 统一生成，不接受模型/补丁输入。
+                edge.source_fragment_indexes = []
                 if r.kind != 'subclass' or (edge.child, edge.parent) != (
                         resolve_role(plan, r.cq_id, r.child), resolve_role(plan, r.cq_id, r.parent)):
                     raise ValueError('Subclass addition must match an adopted taxonomy requirement.')
@@ -132,7 +134,7 @@ def apply_patch(fragments, patch, plan, *, taxonomy=True):
         new_exports = export_property_ids(im)
         if any(new_exports.get(k) != v for k, v in old_exports.items()):
             raise ValueError('export_identity_migration: adding this local name changes an existing URI.')
-        new_classes = {c.id: c.model_dump(exclude={'source_cq_ids'}) for c in im.classes}
+        new_classes = {c.id: c.model_dump(exclude={'source_cq_ids', 'source_fragment_indexes'}) for c in im.classes}
         new_props = {(kind, p.domain, p.id): p.model_dump() for kind, group in (
             ('object', im.object_properties), ('data', im.data_properties)) for p in group}
         if any(new_classes.get(k) != val for k, val in old_classes.items()) or any(

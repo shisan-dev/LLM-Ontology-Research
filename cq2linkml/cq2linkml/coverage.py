@@ -192,7 +192,7 @@ def parse_patch(raw: str) -> tuple[TBoxFragment | None, list[str]]:
 
 def _preservation_state(fragments):
     im, _, _ = fragments_to_intermediate(fragments)
-    classes = {c.id: c.model_dump(exclude={'source_cq_ids', 'evidence_ids'}) for c in im.classes}
+    classes = {c.id: c.model_dump(exclude={'source_cq_ids', 'source_fragment_indexes', 'evidence_ids'}) for c in im.classes}
     props = {(kind, p.domain, p.id): p.model_dump()
              for kind, group in [('object', im.object_properties), ('data', im.data_properties)]
              for p in group}

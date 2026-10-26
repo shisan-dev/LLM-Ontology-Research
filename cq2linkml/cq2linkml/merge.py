@@ -51,11 +51,13 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
     subclass_map: dict[tuple[str, str], SubclassDef] = {}
 
     for frag_idx, frag in enumerate(fragments):
-        cq_id = f"CQ-{frag_idx + 1:03d}"
+        frag_index = frag_idx + 1
+        cq_ids = [frag.source_cq_id] if frag.source_cq_id else []
         for edge in frag.subclasses:
             key = (edge.child, edge.parent)
             merged = subclass_map.setdefault(key, SubclassDef(child=edge.child, parent=edge.parent))
-            merged.source_cq_ids = sorted(set(merged.source_cq_ids + edge.source_cq_ids + [cq_id]))
+            merged.source_cq_ids = sorted(set(merged.source_cq_ids + edge.source_cq_ids + cq_ids))
+            merged.source_fragment_indexes = sorted(set(merged.source_fragment_indexes + [frag_index]))
             for evidence in edge.evidence_items:
                 if evidence not in merged.evidence_items:
                     merged.evidence_items.append(evidence.model_copy(deep=True))
@@ -66,6 +68,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                     "definition": cls.description,
                     "aliases": [],
                     "source_cq_ids": [],
+                    "source_fragment_indexes": [],
                     "evidence_ids": list(frag.evidence_id or []),
                     "is_query_only": cls.is_query_only,
                     "attrs": {},
@@ -73,7 +76,9 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
             cm = classes_map[cls.name]
             if cls.label_zh and cm['label'] == cls.name:
                 cm['label'] = cls.label_zh
-            cm["source_cq_ids"].append(cq_id)
+            cm["source_cq_ids"].extend(cq_ids)
+            if frag_index not in cm["source_fragment_indexes"]:
+                cm["source_fragment_indexes"].append(frag_index)
             if not cm["definition"] and cls.description:
                 cm["definition"] = cls.description
             # 收集证据
@@ -89,7 +94,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                     "multivalued": attr.multivalued,
                     "evidence_quote": attr.evidence_quote,
                     "decision_type": attr.decision_type,
-                    "source_cq_ids": [cq_id],
+                    "source_cq_ids": list(cq_ids),
+                    "source_fragment_indexes": [frag_index],
                     "cq_evidence": list(frag.evidence_id or []),
                     "evidence_items": [e.model_dump() for e in (attr.evidence_items or [])],
                 }
@@ -106,13 +112,16 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                             "element": key,
                             "reason": f"range 冲突：'{existing['range']}' vs '{attr.range}'",
                             "candidates": [existing["range"], attr.range],
-                            "sources": [existing["source_cq_ids"], [cq_id]],
+                            "sources": [existing["source_cq_ids"], list(cq_ids)],
+                            "fragment_indexes": sorted(set(existing["source_fragment_indexes"] + [frag_index])),
                             "conflict_type": conflict_type,
                         })
                     # 合并决策类型
                     if attr.decision_type == "unconfirmed":
                         existing["decision_type"] = "unconfirmed"
-                    existing["source_cq_ids"].append(cq_id)
+                    existing["source_cq_ids"].extend(cq_ids)
+                    if frag_index not in existing["source_fragment_indexes"]:
+                        existing["source_fragment_indexes"].append(frag_index)
                     # 合并 evidence_quote（追加而非覆盖）
                     if attr.evidence_quote and attr.evidence_quote not in existing["evidence_quote"]:
                         existing["evidence_quote"] = (existing["evidence_quote"] + " | " + attr.evidence_quote
@@ -126,9 +135,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                     cm["attrs"][key] = attr_info
 
             # 收集逆关系声明（T1）
-    inverse_decls: list[dict] = []  # [{class_name, property_name, inverse_range, evidence_quote, cq_id}]
+    inverse_decls: list[dict] = []  # [{class_name, property_name, inverse_range, evidence_quote, cq_ids, fragment_index}]
     for frag_idx, frag in enumerate(fragments):
-        cq_id = f"CQ-{frag_idx + 1:03d}"
         for cls in frag.classes:
             for inv in cls.inverse_relations or []:
                 if inv.property_name:
@@ -137,7 +145,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                         "property_name": inv.property_name,
                         "inverse_range": inv.inverse_range,
                         "evidence_quote": inv.evidence_quote,
-                        "cq_id": cq_id,
+                        "cq_ids": [frag.source_cq_id] if frag.source_cq_id else [],
+                        "fragment_index": frag_idx + 1,
                         "evidence_ids": list(frag.evidence_id or []),
                     })
 
@@ -162,7 +171,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
             label=cm['label'],
             definition=cm["definition"],
             aliases=cm["aliases"],
-            source_cq_ids=list(set(cm["source_cq_ids"])),
+            source_cq_ids=sorted(set(cm["source_cq_ids"])),
+            source_fragment_indexes=sorted(set(cm["source_fragment_indexes"])),
             evidence_ids=cm["evidence_ids"],
             is_query_only=cm["is_query_only"],
             bilingual={'label_zh': cm['label'] if cm['label'] != name else '',
@@ -179,7 +189,6 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
     # T2: 收集约束 (T2)
     # -----------------------------------------------------------------------
     for frag_idx, frag in enumerate(fragments):
-        cq_id = f"CQ-{frag_idx + 1:03d}"
         for cls in frag.classes:
             for c in cls.constraints or []:
                 if c.element and c.constraint:
@@ -223,7 +232,8 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
             prop_id = attr["name"]
             is_obj = r not in PRIMITIVES
 
-            src_ids = list(set(attr["source_cq_ids"]))
+            src_ids = sorted(set(attr["source_cq_ids"]))
+            frag_indexes = sorted(set(attr["source_fragment_indexes"]))
             ev_ids = list(set(attr["cq_evidence"]))
 
             if is_obj:
@@ -234,6 +244,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                     range=r,
                     inverse_of="",
                     source_cq_ids=src_ids,
+                    source_fragment_indexes=frag_indexes,
                     evidence_ids=ev_ids,
                     decision_type=attr["decision_type"],
                     bilingual={'label_zh': attr.get('label_zh', ''), 'definition_zh': attr.get('description', '')},
@@ -245,6 +256,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
                     domain=cls_name,
                     datatype=r,
                     source_cq_ids=src_ids,
+                    source_fragment_indexes=frag_indexes,
                     evidence_ids=ev_ids,
                     decision_type=attr["decision_type"],
                     bilingual={'label_zh': attr.get('label_zh', ''), 'definition_zh': attr.get('description', '')},

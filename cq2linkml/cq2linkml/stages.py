@@ -65,6 +65,8 @@ def generate_fragments(client: LLMClient, cqs: list[CQItem],
 
         frag, history = _call_with_retries(client, build, validate,
                                            cq_dir, "tbox", retries)
+        # 本路径按 CQ 逐条生成，调用方明确知道片段只属于该 CQ。
+        frag.source_cq_id = cq.cq_id
         _write(cq_dir / "meta.json",
                json.dumps({"question": cq.question, "cq_id": cq.cq_id,
                            "evidence_ids": cq.evidence_ids,

@@ -89,6 +89,8 @@ class SubclassDef(BaseModel):
     parent: str = Field(min_length=1)
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
     source_cq_ids: list[str] = Field(default_factory=list)
+    # merge 时按片段在输入列表中的位置生成（1-based）。它不是 CQ ID，输入值会被忽略。
+    source_fragment_indexes: list[int] = Field(default_factory=list)
 
 
 class UnresolvedItem(BaseModel):
@@ -106,9 +108,17 @@ class TBoxFragment(BaseModel):
     """
     competency_question: str
     evidence_id: list[str] = Field(default_factory=list)  # 此片段的证据来源段落 ID
+    # 调用方在明确知道本片段只属于某条输入 CQ 时赋值；全局草稿或跨 CQ 补丁留空。
+    # 模型输出中的同名字段会被清空，不能据此伪造 CQ 来源。
+    source_cq_id: str = ""
     classes: list[ClassDef] = Field(min_length=1)
     unresolved: list[UnresolvedItem] = Field(default_factory=list)
     subclasses: list[SubclassDef] = Field(default_factory=list)
+
+    @field_validator("source_cq_id", mode="before")
+    @classmethod
+    def _discard_untrusted_cq_id(cls, value):
+        return ""
 
 
 # ---------------------------------------------------------------------------
@@ -171,6 +181,7 @@ class IClass(BaseModel):
     definition: str = ""
     aliases: list[str] = Field(default_factory=list)
     source_cq_ids: list[str] = Field(default_factory=list)
+    source_fragment_indexes: list[int] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
     is_query_only: bool = False
@@ -185,6 +196,7 @@ class IObjectProperty(BaseModel):
     range: str = ""
     inverse_of: str = ""  # range 类中的逆属性局部名；身份由 (range, inverse_of) 解析
     source_cq_ids: list[str] = Field(default_factory=list)
+    source_fragment_indexes: list[int] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     decision_type: str = "explicit"
     bilingual: BilingualLabels = Field(default_factory=BilingualLabels)
@@ -197,6 +209,7 @@ class IDataProperty(BaseModel):
     domain: str = ""
     datatype: str = "string"
     source_cq_ids: list[str] = Field(default_factory=list)
+    source_fragment_indexes: list[int] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     decision_type: str = "explicit"
     bilingual: BilingualLabels = Field(default_factory=BilingualLabels)
@@ -219,6 +232,7 @@ class IUnresolved(BaseModel):
     candidates: list[str] = Field(default_factory=list)
     conflict_type: str = ""
     sources: list[list[str]] = Field(default_factory=list)
+    fragment_indexes: list[int] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
 
 

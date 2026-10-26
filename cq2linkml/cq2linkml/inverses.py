@@ -20,7 +20,8 @@ def pair_inverses(properties, declarations, class_names, unresolved):
             'element': label((decl['class_name'], decl['property_name'])),
             'conflict_type': kind, 'reason': reason,
             'candidates': sorted(label(k) for k in candidates),
-            'sources': [[decl['cq_id']]],
+            'sources': [list(decl['cq_ids'])],
+            'fragment_indexes': [decl['fragment_index']],
             'evidence_ids': sorted(set(decl['evidence_ids'])),
         })
 
@@ -74,7 +75,8 @@ def pair_inverses(properties, declarations, class_names, unresolved):
             'property': a[1], 'inverse': b[1], 'domain': a[0], 'range': b[0],
             'property_key': label(a), 'inverse_key': label(b),
             'decision_type': 'explicit_inverse_declaration',
-            'source_cqs': sorted({d['cq_id'] for d in support}),
+            'source_cqs': sorted({cq for d in support for cq in d['cq_ids']}),
+            'fragment_indexes': sorted({d['fragment_index'] for d in support}),
             'evidence_ids': sorted({e for d in support for e in d['evidence_ids']}),
             'evidence_quotes': sorted({d['evidence_quote'] for d in support if d['evidence_quote']}),
         })
