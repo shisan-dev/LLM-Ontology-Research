@@ -2,17 +2,42 @@
   "study": "E11-CoverageV2-full",
   "status": "pre-implementation draft; formal freeze after separate smoke",
   "dataset_commit": "ded082853bf4e8d0a84070063c67c9f156654594",
-  "domains": ["wine", "awo"],
+  "domains": [
+    "wine",
+    "awo"
+  ],
   "cq_count": 12,
-  "repeats": [1, 2],
-  "models": {"deepseek": "deepseek-v4.1-flash-1017", "qwen": "qwen3.8-flash"},
+  "repeats": [
+    1,
+    2
+  ],
+  "models": {
+    "deepseek": "deepseek-v4.1-flash-1017",
+    "qwen": "qwen3.8-flash"
+  },
   "embedding_model": "qwen3.7-text-embedding-flash",
   "embedding_dimensions": 1024,
   "arms": {
-    "A_original": {"max_attempts": 4, "total_token_budget": 50000, "expected_successful_stages": 2},
-    "E10_current": {"max_attempts": 12, "total_token_budget": 90000, "expected_successful_stages": 3},
-    "coverage_v2_full": {"max_attempts": 12, "total_token_budget": 140000, "max_successful_stages": 10},
-    "ordinary_review": {"max_attempts": 12, "total_token_budget": 140000, "max_successful_stages": 10}
+    "A_original": {
+      "max_attempts": 4,
+      "total_token_budget": 50000,
+      "expected_successful_stages": 2
+    },
+    "E10_current": {
+      "max_attempts": 12,
+      "total_token_budget": 90000,
+      "expected_successful_stages": 3
+    },
+    "coverage_v2_full": {
+      "max_attempts": 12,
+      "total_token_budget": 140000,
+      "max_successful_stages": 10
+    },
+    "ordinary_review": {
+      "max_attempts": 12,
+      "total_token_budget": 140000,
+      "max_successful_stages": 10
+    }
   },
   "planned_states": 32,
   "formal_attempt_cap": 320,
@@ -28,12 +53,37 @@
   "concurrent_cells": 4,
   "budget_policy": "Limits cover every planning/check/reopen/patch/review/format/network attempt. Before dispatch reserve UTF8 input bytes plus output max_tokens, an intentionally conservative bound. Known actual usage debited, missing usage conservatively charged at reservation and separately counted. Parallel pending reservations count against global ceiling. Same V2/ordinary maximum entitlement, not a claim of identical actual compute; do not force no-op calls.",
   "partial_policy": "For every arm uniformly retain and score the last parseable declared-class ontology available when later stages fail; mark state=partial and retain original stage failure. No valid graph=failed and zero. Also report a strict full-success-only table with all non-success states zero. Never replace history or drop denominator. An explicit unsupported export is a partial-format status, not a proven semantic failure.",
-  "score_views": ["original", "prediction_identifier_only"],
+  "score_views": [
+    "original",
+    "prediction_identifier_only"
+  ],
   "scoring": "Same E08/E10 author five matchers, top3 class .6/property .7, genuine fixed Qwen embeddings. Prediction-only English ID labels in both method groups; raw preferred labels retained. Gold labels/thresholds unchanged. New views are not independent repeats.",
   "taxonomy_reference": "Evaluation-only named direct rdfs:subClassOf edges with two URI endpoints both declared classes in original frozen reference; exact unambiguous IRI-local/English-label mapping, no fuzzy equivalence, no inferred closure. Report unsupported anonymous expressions separately; no model self-check as semantic truth.",
   "recovery_reference": "Against paired fresh E10 output report independently matched reference names recovered and reference-unmatched new names; latter not automatically semantic errors. Only manually justified cases may be called semantic improvement/error, with explicit limited scope.",
   "ordinary_review_policy": "Start with the frozen E10 plan/draft/additive review chain. Extra budget allows ordinary general reviews, without V2 explicit conflict taxonomy, candidate reopening or targeted gap selection. Stop when no justified change; preserve actual savings. Unify output/export/evaluation contract; list unavoidable schema and original-A differences, not single-variable ablation.",
   "anomaly_stop": "Stop on credential rejection or unadvertised/served-model mismatch; stop on three consecutive transport anomalies across the phase. Save affected fixed states with available snapshots; no score-selected reruns or expansion.",
-  "smoke": {"separate": true, "domains": ["wine"], "models": ["deepseek-v4.1-flash-1017"], "repeats": [0], "states": 4, "attempt_cap": 40, "generation_token_cap": 420000, "policy": "All four arms, independent smoke directory. Test execution/artifacts/evaluation/usage, not a score gate. Preserve failed smoke and version fixes separately."},
-  "scope": "Two seen development domains; no generalization, no promised superiority, no full B/SPIRES end-to-end or six-domain expansion. Ablation configurations prepared but not automatically run."
+  "smoke": {
+    "separate": true,
+    "domains": [
+      "wine"
+    ],
+    "models": [
+      "deepseek-v4.1-flash-1017"
+    ],
+    "repeats": [
+      0
+    ],
+    "states": 4,
+    "attempt_cap": 40,
+    "generation_token_cap": 420000,
+    "policy": "All four arms, independent smoke directory. Test execution/artifacts/evaluation/usage, not a score gate. Preserve failed smoke and version fixes separately."
+  },
+  "scope": "Two seen development domains; no generalization, no promised superiority, no full B/SPIRES end-to-end or six-domain expansion. Ablation configurations prepared but not automatically run.",
+  "embedding_budget": {
+    "formal_max_attempts": 100,
+    "formal_total_token_budget": 100000,
+    "smoke_max_attempts": 20,
+    "smoke_total_token_budget": 20000,
+    "basis": "E10 genuine new embeddings used 5 requests/761 reported tokens; new words only, fixed genuine caches may be reused. These larger ceilings cover new vocabulary and retries, not predicted consumption. Evaluation budget is separate and included in reported total cost."
+  }
 }
