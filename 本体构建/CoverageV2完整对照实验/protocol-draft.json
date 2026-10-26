@@ -108,5 +108,12 @@
     ],
     "optional_format_status": "LinkML is separate; unsupported is explicit and does not alone fail common RDF execution, because original A has no common LinkML requirement. Preserve all native format states.",
     "native_controller_state": "Retain separately. Native V2 partial solely for uncovered typed requirements is not a unique cross-arm execution failure. No valid declared-class RDF graph is failed/zero. Strict table uses this common execution predicate, not V2 self-coverage."
+  },
+  "analysis_contract": {
+    "primary": "Per-model class F1 in prediction_identifier_only view, macro mean of the four predeclared domain/repeat states. Main contrasts V2 minus fresh E10 and V2 minus ordinary review; A remains external baseline.",
+    "property_guard": "Report property P/R/F1 and delta with every class result; a class gain with property decline is a tradeoff, not an unqualified improvement.",
+    "aggregation": "Compute each state P/R/F1 first, then arithmetic macro means with fixed denominator. Do not recompute aggregate F1 from mean P/R. Overall averages give each model/domain/repeat equal weight.",
+    "uncertainty": "Two repeats are descriptive only; repeat macro variation is not domain variance or statistical significance. No automatic expansion regardless of scores.",
+    "quality_boundary": "Author term alignment is not semantic fact accuracy or CQ answerability. Exact reference-supported recovery and reference-unmatched additions are name evidence, not a full semantic error oracle."
   }
 }

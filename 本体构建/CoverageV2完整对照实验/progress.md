@@ -9,3 +9,5 @@ Task1完成03e97f62：17项新层级检查、165项完整软件检查通过，1�
 E10旧标签23图非标签同构已核对；DeepSeek当前四份原样均0且主标签为zh。目录GET /models HTTP200指定两Flash及固定嵌入可见，未启动收费生成。预算草案补充确认：只有原版A规划4096，其余阶段12288，符合旧E10实际。
 
 Task2 implemented dc9a9ff0: 42 focused checks passed; 207 application checks passed with the existing Starlette/httpx warning. Fresh task review in progress; no paid generation calls. Common execution status will be separated from V2 native requirement-coverage status.
+
+Task2审查已PASS，逻辑调用计数与物理重试限流的文档边界已修正。Task3因用量中断后恢复，已保留代码与测试进展，继续本地HTTP/预算/未知请求防重验证。尚未启动E11收费生成或新嵌入调用。
