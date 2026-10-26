@@ -1,0 +1,29 @@
+{
+  "source": "E10 historical usage only; not E11 actual usage or prediction",
+  "by_variant": {
+    "A_original": {
+      "states": 8,
+      "requests_min": 2,
+      "requests_max": 2,
+      "tokens_mean": 4801,
+      "tokens_max": 5964,
+      "unknown": 0
+    },
+    "cq_direct": {
+      "states": 8,
+      "requests_min": 5,
+      "requests_max": 7,
+      "tokens_mean": 5315.5,
+      "tokens_max": 7316,
+      "unknown": 0
+    },
+    "requirements_generic": {
+      "states": 8,
+      "requests_min": 3,
+      "requests_max": 4,
+      "tokens_mean": 16238.88,
+      "tokens_max": 20715,
+      "unknown": 0
+    }
+  }
+}
