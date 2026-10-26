@@ -1,0 +1,478 @@
+{
+  "legacy_checkout": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research",
+  "legacy_commit": "3d02bc3eb6b31c2d049ef2a58d03e2ef0f6f37d7",
+  "dataset_commit": "ded082853bf4e8d0a84070063c67c9f156654594",
+  "cq_counts": {
+    "wine": 5,
+    "awo": 7
+  },
+  "dataset_files_verified": 30,
+  "legacy_generation_and_main_hashes_verified": [
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/cq2linkml/cq2linkml/coverage.py",
+      "sha256": "b37c966b7716baee4becbaad6a9c56a9afc94a7fd50bb51314931bd68896c0a0",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/三方复验与漏类诊断/protocol.json",
+      "sha256": "3333071c6f29b89c3aca9ca604d26b6d2c813f2a8f2b4b71977da73223501435",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/三方复验与漏类诊断/replicate.py",
+      "sha256": "92003d25c3943422e5b3325c9afa7b30d9a05304a00f0488a321c9d8ae1b33a7",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/三方复验与漏类诊断/transport.mjs",
+      "sha256": "d2dfced879f952617820e5db9730aead541067ba36d2614283f66a3d615f510c",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/全局规划消融实验/run_study.py",
+      "sha256": "9f7e2a221654e87e66d80c05e4c2e657149e2da8fb77e12bab1f05059ea8e595",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/全局规划消融实验/study_core.py",
+      "sha256": "ca3ed2838001a42992968e31c346849a9ae032af6537028cef2eaddf4b0ce7fe",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/全局规划消融实验/transport.mjs",
+      "sha256": "c53857f7a2f1f6bcf59596f07c2f2ce531239c706cafaf3b18c3d5e3cf93136d",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/外部框架对照实验/evaluate.py",
+      "sha256": "41c1fabc3b5f46e7e9b978531a0797982c6be88af8d7133230fa618227c2f22c",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/外部框架对照实验/external.py",
+      "sha256": "dd76ca36f8ea28c45a7ec4ea73af8ea72c39e1817cf78944269ca69f0b4e8e14",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/覆盖优化实验/experiment.py",
+      "sha256": "6c3ea52e0555ccf185c081e24886c65b03fc6e825fc3a6ca4bd566657fdbec1e",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/覆盖优化实验/protocol.json",
+      "sha256": "d751dff3a306b440b1267fbef2ca2b48aa9424f4591089446871ffef1cb315d3",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/覆盖优化实验/transport.mjs",
+      "sha256": "73346130603eaa3adca198d816850c4483fac868269d8c5aeb1eb381ea477f70",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/pilot.py",
+      "sha256": "5722eab16ceaa24bc2dbf34529e99a147e510e213607f4f8841c404fe2c47156",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/__init__.py",
+      "sha256": "1b7cef3be2ada033027105f6456047278ea57dd463eefdfcbff2746e4836fbe6",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/__main__.py",
+      "sha256": "2368a9ae87535baaed0968739f6ddc78769a13bbeef55b1acc473f6ce7bebdbd",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/cli.py",
+      "sha256": "a09f0427382e540374481b3785e77d24187cf33e07463f6dc15c70aa2c14712c",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/config.py",
+      "sha256": "af6a7081ee09cca30428833cd9879e3e0a57acdf1c86309fb931525949f468d8",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/export.py",
+      "sha256": "02d48feed8126fba5ecdca2dca78e0a1f056e71794b1cca713ace382989934ff",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/extraction.py",
+      "sha256": "282e4a038be9d3ce81b640d69b6c467f82737fbb3faafcc2db0ef62e92d58606",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/generation.py",
+      "sha256": "7bbbdb757a95a31047b9c52f2869692a1e7642b8b7a8c9d4c3c83ab7f9883eef",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/inverses.py",
+      "sha256": "38f971cae7dac443a0d7a56b6513c37dc07ddfc98548f2d9b9b4aba80ddb6c72",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/llm.py",
+      "sha256": "943cc917ff3f32a0dc514ee4853065b8676d3f9c76f70e522ec6c4758130531e",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/localization.py",
+      "sha256": "814c2b1083a7187b0182e1ee673ab3a63fab97be7d3587efc87d970ba589eaa2",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/merge.py",
+      "sha256": "3732347499d210b9391431560199b9846004888d01a604c790caa6110958035d",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/offline.py",
+      "sha256": "f7e01ff3c7200e667d400071060fe9f5cefb0181ffcb73c44b3eabe00e5b7c9b",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/pipeline.py",
+      "sha256": "f1dd7117edf9d1ab0b48f216a2dd51390c14f3b23a6c4054276ff5e1eab3b52b",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/prompts.py",
+      "sha256": "b491be951dd0ca100c0dc56fd84787e69762ea8ca555e3cbb334704b7a2b1433",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/property_identity.py",
+      "sha256": "15fc40556ca5ee2c8ad5cd13bf9c625b7aeea5bcdbb9afc043a303a869843f84",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/repair_validation.py",
+      "sha256": "4a7f8fb5f35d09a21a6d557ae97d624b57c95fd5c4f11fdc9926c35f677b9ec4",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/schema.py",
+      "sha256": "e59dedb94be1aa5193eea3e6d65d35b47919256a556725b419a673a3251f99c6",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/sources.py",
+      "sha256": "d3e0693cf58dcbf55e8bde946e664970244bdb5110cf24d67b04b3fb9a9bd7a7",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/stages.py",
+      "sha256": "c3c33087baf9225ca9224b8e56fda2a80ef890d95f2cca2f5bdbd315fea47348",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/studio_service.py",
+      "sha256": "e5d167a58a1c9dc3f58bfd5eda664a225cc7591cc182ff3bfad2ac1061e05202",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/validate.py",
+      "sha256": "e1a05581d7ed4e064dc18bb8199b4d52602b7ae77323e3aad42cec127c9be9fb",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/runtime-source/cq2linkml/cq2linkml/webapp.py",
+      "sha256": "522707cfce95ee5729c48daaf467c90163adac15adb90fc6ee483c2f49bfbd97",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json",
+      "sha256": "93beca4a263aed32fdab66be8e5dd4ac0969d460d11bb5a2f3aaed8e5649932d",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json",
+      "sha256": "8a4e84a4ed0869da765fc784686ed0d7eeab3846936e995c4c1af70a8d1cad3a",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/cq4oe_a_baseline.py",
+      "sha256": "bc2a494576d73e28423a7a6126f9ad7b184ef0d6fe7ecdcfc5c52ae45a06ae32",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/embed_cq4oe_a.mjs",
+      "sha256": "9b193b739ab7dfaaadbe14f43a9508416c018f570a5f6048d32e2b5df2928694",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/reproduction.py",
+      "sha256": "88b9a9d6e12841ac78b83c7f93bd3fe75631f74efaf889653c66de2d6f187aa6",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/transport-continuous.mjs",
+      "sha256": "838bf558ebbe75692e32805512fb28f4c02c97ec6e25bacded7133f76b5d2ae4",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/Code/mixtral/Concepts_relations_generate.py",
+      "sha256": "26503adc72cd9168ee871f02f511476f3551b20d5f5e6c52125894f3e1328c0d",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/Code/mixtral/Ontology_creation.py",
+      "sha256": "8bf2e34f9871a1d3d15f606f20557aaed56f280857d2971ff54c2f8b14f24939",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/Code/mixtral/helper_functions.py",
+      "sha256": "8bb11ca3e3054953f275f40c6eb868b5c1af11c5ebfc894e6b1d3d5d1b6bced6",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/Ontology/Mixtral_8_22b/Prompt/Concepts_relationships_dataproperties_extraction.txt",
+      "sha256": "6b78c6f9841ab7566e7b4acb13e3bd5a851b20e8ad1ad7e7e0f55cbbf639cb9d",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/Ontology/Mixtral_8_22b/Prompt/Ontology_creation_with_data_props.txt",
+      "sha256": "378cf951d02047c9babb95e99909b74c1e1f5161502a738d56178d060acc44f3",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/upstream/SOTAOntologies/prov-o.owl",
+      "sha256": "02a4d7409ee3e1f697a04e4980d8d208a847cc7fa5180ca0d187540abb66919f",
+      "group": "files"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/property_identity.py",
+      "sha256": "15fc40556ca5ee2c8ad5cd13bf9c625b7aeea5bcdbb9afc043a303a869843f84",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/merge.py",
+      "sha256": "3732347499d210b9391431560199b9846004888d01a604c790caa6110958035d",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/config.py",
+      "sha256": "af6a7081ee09cca30428833cd9879e3e0a57acdf1c86309fb931525949f468d8",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/generation.py",
+      "sha256": "7bbbdb757a95a31047b9c52f2869692a1e7642b8b7a8c9d4c3c83ab7f9883eef",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/inverses.py",
+      "sha256": "38f971cae7dac443a0d7a56b6513c37dc07ddfc98548f2d9b9b4aba80ddb6c72",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/webapp.py",
+      "sha256": "522707cfce95ee5729c48daaf467c90163adac15adb90fc6ee483c2f49bfbd97",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/__init__.py",
+      "sha256": "1b7cef3be2ada033027105f6456047278ea57dd463eefdfcbff2746e4836fbe6",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/llm.py",
+      "sha256": "943cc917ff3f32a0dc514ee4853065b8676d3f9c76f70e522ec6c4758130531e",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/offline.py",
+      "sha256": "f7e01ff3c7200e667d400071060fe9f5cefb0181ffcb73c44b3eabe00e5b7c9b",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/studio_service.py",
+      "sha256": "e5d167a58a1c9dc3f58bfd5eda664a225cc7591cc182ff3bfad2ac1061e05202",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/export.py",
+      "sha256": "02d48feed8126fba5ecdca2dca78e0a1f056e71794b1cca713ace382989934ff",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/prompts.py",
+      "sha256": "ccbad09509d85cf4757ed37d492edd0b28efba17c8f9848383090d8a0b11c205",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/localization.py",
+      "sha256": "814c2b1083a7187b0182e1ee673ab3a63fab97be7d3587efc87d970ba589eaa2",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/stages.py",
+      "sha256": "c3c33087baf9225ca9224b8e56fda2a80ef890d95f2cca2f5bdbd315fea47348",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/validate.py",
+      "sha256": "e1a05581d7ed4e064dc18bb8199b4d52602b7ae77323e3aad42cec127c9be9fb",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/sources.py",
+      "sha256": "d3e0693cf58dcbf55e8bde946e664970244bdb5110cf24d67b04b3fb9a9bd7a7",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/cli.py",
+      "sha256": "a09f0427382e540374481b3785e77d24187cf33e07463f6dc15c70aa2c14712c",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/repair_validation.py",
+      "sha256": "4a7f8fb5f35d09a21a6d557ae97d624b57c95fd5c4f11fdc9926c35f677b9ec4",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/extraction.py",
+      "sha256": "5a73282e9772ba85b1fd69d06a993eb42362fd334f1ecb44aec73daa0497be25",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/pipeline.py",
+      "sha256": "f1dd7117edf9d1ab0b48f216a2dd51390c14f3b23a6c4054276ff5e1eab3b52b",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/__main__.py",
+      "sha256": "2368a9ae87535baaed0968739f6ddc78769a13bbeef55b1acc473f6ce7bebdbd",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/schema.py",
+      "sha256": "e59dedb94be1aa5193eea3e6d65d35b47919256a556725b419a673a3251f99c6",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/graph.js",
+      "sha256": "b3711636386a25f834e310752091a0c877cc30e6e644e3e5c3c6ded10a9c6633",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/icons.js",
+      "sha256": "bb278ad95b9c412420e76e2653ca9c3624dc758f93127e84ee14e8428d672d99",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/index.html",
+      "sha256": "a78defa1147decacd49b13848d1171e80fab2c4be4404ff0b3e286257ae598e2",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/preferences.js",
+      "sha256": "67f301c3ce2b4aab56158623c1578f9b5fa1147b798e2ea7659bc8268c296db5",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/style.css",
+      "sha256": "93107d364060c584fbd9ab220bc9d1e719e18dcd687b0f6d9f6bc67c9af0a2c2",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/graph.css",
+      "sha256": "7883df86e42c147a4420aa6511c624c3ccb6ae056b99269c64d4c17165afe4ff",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/api.js",
+      "sha256": "f251fee2a0e34096f83928821d083bdc1f5b79f39bceafb6fea4fa842052c9df",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/app.js",
+      "sha256": "5b157710240fd8f35c03cead3a1000521359663cd827a39c4be61046f16647ae",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/settings.js",
+      "sha256": "46b3bfcf85ab668cd4b1167c4424f3be15308c05840f21be7816342f1dd0df36",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/language.js",
+      "sha256": "7033a9cecef1404f20c8139791b5cf73aa2f97a6cbe611c6a0c41f6a71119c24",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/vendor/dagre.min.js",
+      "sha256": "3152d214941a5df3a3d4c079dfa338c3cd7a6c0d4c1b4c3a2fdb6bba6f6facf9",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/vendor/README.md",
+      "sha256": "e3f4f7a5bd229d124fab3b8128fb8131ff05ec2a64aca05b61430387575282c6",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/vendor/dagre-LICENSE",
+      "sha256": "6a349742a6cb219d5a2fc8d0844f6d89a6efc62e20c664450d884fc7ff2d6015",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/static/studio/vendor/dagre.min.js.LEGAL.txt",
+      "sha256": "9148bffb1e84382a8b6668eeb2b53c6a554341d714fba129856ea5eb350d35f3",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/evaluation_cqs.md",
+      "sha256": "079f61c118b30823f26fbeacd1fa7952235b63192e2d88395921b55e182037f4",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/input.txt",
+      "sha256": "1b83591c8fbe9297c5669dac9f0e8ea22e26189027006742e5ee17aff6180afa",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_001.json",
+      "sha256": "c0d6c0244b0d664937119711c9c36620b364e82cbaa843f0b61b5c5d0382c1a9",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_gen.txt",
+      "sha256": "ad974f1208f6644ab636d643de0c15cc9a8093432fe3d5314000af0a75ee2ef3",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_006.json",
+      "sha256": "e5f0216d122578f9208a4e5f0ff3b28f881ad9bf41813f07db31be13ec14ec2c",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_007.json",
+      "sha256": "2f67d8183ca4ad223f0ef60df5c6e0ddaf1ad13268c836f050f50808d3d9319f",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_004.json",
+      "sha256": "7d96638ba96ca9083033502bb44b3101a518a59fd92f1c32ea379f42eb2b68ef",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_005.json",
+      "sha256": "a5a67e7754a765d51e14aa1957b046c0cd2e7bb647d803259eb13d963b2d3fe1",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_002.json",
+      "sha256": "f79c4ef29ef011884af0a5fe448c51ecbc79d66286a8843e43dcb680b3e54f86",
+      "group": "protected_main_source"
+    },
+    {
+      "path": "/Users/a1/LLM-Ontology-Research/cq2linkml/cq2linkml/fixtures/library/fake-responses/cq_003.json",
+      "sha256": "b02cac1105d2986834251651cc4b5beb81c294849dac37189da8a23d7e21eaee",
+      "group": "protected_main_source"
+    }
+  ],
+  "no_legacy_changes": true
+}

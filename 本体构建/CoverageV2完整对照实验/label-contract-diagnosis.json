@@ -1,0 +1,218 @@
+{
+  "policy": "Historical diagnosis only. Original exporter falls back from missing bilingual.label_en to primary label tagged zh. Current experiment keeps preferred raw graph and prediction-only identifier graph in all arms; gold labels and thresholds never changed. No class identity/endpoints rewritten.",
+  "historical_e10_successful_graphs_checked": 23,
+  "checks": [
+    {
+      "cell_id": "deepseek-e10r1-awo",
+      "variant": "A_original",
+      "raw_class_f1": 0.8571428571428571,
+      "label_language_counts": {
+        "en": 12
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-awo",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0,
+      "label_language_counts": {
+        "zh": 13
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "A_original",
+      "raw_class_f1": 0.7142857142857143,
+      "label_language_counts": {
+        "en": 27
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.21428571428571427,
+      "label_language_counts": {
+        "zh": 33
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0,
+      "label_language_counts": {
+        "zh": 30
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-awo",
+      "variant": "A_original",
+      "raw_class_f1": 0.8571428571428571,
+      "label_language_counts": {
+        "none": 14,
+        "en": 6
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-awo",
+      "variant": "cq_direct",
+      "raw_class_f1": 0,
+      "label_language_counts": {
+        "zh": 32
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-awo",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0,
+      "label_language_counts": {
+        "zh": 10
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-wine",
+      "variant": "A_original",
+      "raw_class_f1": 0.7142857142857143,
+      "label_language_counts": {
+        "en": 28
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-wine",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.5517241379310345,
+      "label_language_counts": {
+        "zh": 35
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "deepseek-e10r2-wine",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0,
+      "label_language_counts": {
+        "zh": 25
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-awo",
+      "variant": "A_original",
+      "raw_class_f1": 0.9333333333333333,
+      "label_language_counts": {
+        "en": 7,
+        "none": 7
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-awo",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.5454545454545454,
+      "label_language_counts": {
+        "zh": 9
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-awo",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0.8571428571428571,
+      "label_language_counts": {
+        "zh": 11
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "A_original",
+      "raw_class_f1": 0.5714285714285714,
+      "label_language_counts": {
+        "en": 11,
+        "none": 17
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.38095238095238093,
+      "label_language_counts": {
+        "zh": 20
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0.6399999999999999,
+      "label_language_counts": {
+        "zh": 17
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-awo",
+      "variant": "A_original",
+      "raw_class_f1": 0.7999999999999999,
+      "label_language_counts": {
+        "en": 7,
+        "none": 7
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-awo",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.4615384615384615,
+      "label_language_counts": {
+        "zh": 17
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-awo",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0.9333333333333333,
+      "label_language_counts": {
+        "zh": 11
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-wine",
+      "variant": "A_original",
+      "raw_class_f1": 0.3478260869565218,
+      "label_language_counts": {
+        "none": 12,
+        "en": 6
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-wine",
+      "variant": "cq_direct",
+      "raw_class_f1": 0.48,
+      "label_language_counts": {
+        "zh": 29
+      },
+      "nonlabel_graph_isomorphic": true
+    },
+    {
+      "cell_id": "qwen-e10r2-wine",
+      "variant": "requirements_generic",
+      "raw_class_f1": 0.5217391304347826,
+      "label_language_counts": {
+        "zh": 20
+      },
+      "nonlabel_graph_isomorphic": true
+    }
+  ]
+}

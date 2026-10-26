@@ -1,0 +1,17 @@
+{
+  "checked_at": "2026-10-26T08:00:19.412Z",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "http_status": 200,
+  "models": [
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "advertised": true
+    },
+    {
+      "id": "qwen3.8-flash",
+      "advertised": true
+    }
+  ],
+  "credential_source": "previous user-authorized session credential; memory only",
+  "completion_access_not_yet_tested": true
+}
