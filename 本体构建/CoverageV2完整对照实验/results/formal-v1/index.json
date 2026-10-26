@@ -1,0 +1,380 @@
+{
+  "study": "E11-CoverageV2-full",
+  "phase": "formal-v1",
+  "date": "2026-10-26",
+  "raw_output": {
+    "path": "outputs/formal-v1",
+    "committed": false,
+    "note": "原始输出约105MB，被 .gitignore 排除，保留在本地环境"
+  },
+  "archive": {
+    "path": "results/formal-v1",
+    "frozen_manifest": "SHA256.json",
+    "frozen_file_count": 16
+  },
+  "files": {
+    "结果解读.md": {
+      "role": "软件生成的逐状态解释",
+      "sha256": "dcc84bd4aea51b6d76d0291d97f32d288db7db2bee21b128803e7cb38bc9c624",
+      "frozen": true
+    },
+    "freeze-receipt.json": {
+      "role": "冻结输入回执",
+      "sha256": "4a13ba3e9512329fc09913e2910f557179d13a1590e6f430bcb176b0dbdc1482",
+      "frozen": true
+    },
+    "scoring-contract.json": {
+      "role": "评分契约与匹配器参数",
+      "sha256": "8880baa8431522c817ac8f21d50082590b243c7f8a8ccc4f30a9808a823b5dba",
+      "frozen": true
+    },
+    "results-graph_available.csv": {
+      "role": "有图状态的逐单元结果（原样与ID视图）",
+      "sha256": "12e8744480edaea5a6848514ea8afbfacbf619c6a03a15842f36f2dcd18e4c80",
+      "frozen": true
+    },
+    "results-strict_execution.csv": {
+      "role": "共同执行成功状态的逐单元结果",
+      "sha256": "72e907e5ca616bf7bf032c5b2b2b3d2349301ec82df66715d1023d1d06712b8f",
+      "frozen": true
+    },
+    "strict-scored.json": {
+      "role": "严格执行评分明细（归档精简版）",
+      "sha256": "4a74c48bd334cffa829035fca47c5abac92a9bae94208904df2703aa6e728c4e",
+      "frozen": true
+    },
+    "scored.json": {
+      "role": "全部状态评分明细（归档精简版）",
+      "sha256": "e781964aa7106eb63f41b9a00e2336c92ec754009f9a56613857071b4da31dac",
+      "frozen": true
+    },
+    "summary-strict_execution.json": {
+      "role": "严格执行宏平均与领域均值",
+      "sha256": "a2c223a8f84c63f9e584a50ab79e7c999863aaefe8d9506de7b5798a2a11e083",
+      "frozen": true
+    },
+    "summary-graph_available.json": {
+      "role": "有图状态宏平均与领域均值",
+      "sha256": "a2c223a8f84c63f9e584a50ab79e7c999863aaefe8d9506de7b5798a2a11e083",
+      "frozen": true
+    },
+    "paired-metric-deltas.json": {
+      "role": "与E10的逐单元配对差值",
+      "sha256": "80163c7e959f341ffd60d6c2b35e9420b99705dc541c322495e2c448d1be8761",
+      "frozen": true
+    },
+    "paired-name-recoveries.json": {
+      "role": "参考名称恢复候选",
+      "sha256": "ac2953614b7038dcdf0f16f65d43ec4a7979e62db814face1a079636a34ee752",
+      "frozen": true
+    },
+    "draft-final-recoveries.json": {
+      "role": "草稿到最终图的名称恢复候选",
+      "sha256": "2b732f487264d4945d6786cc33d1813586195ac2db417c5d4f04803d0d9caaf6",
+      "frozen": true
+    },
+    "exact-name-metrics.json": {
+      "role": "精确名称匹配诊断（类/属性）",
+      "sha256": "c8db6cc162be82e88a0a10b1373c6d9953cbad9f70e75a3e5d313ba983a3346d",
+      "frozen": true
+    },
+    "taxonomy-reference-metrics.json": {
+      "role": "参考直接命名父子边诊断",
+      "sha256": "76deb4e69f24bce0ebd9cf343b5902ed6b56cb58650e9f2221d827563fbc9192",
+      "frozen": true
+    },
+    "verification.json": {
+      "role": "固定分母预算、状态与用量核对",
+      "sha256": "d0dd0afd8845b49b6278bd5850c67b238106cd54ebeacd80e5d251a40b179f56",
+      "frozen": true
+    },
+    "phase.json": {
+      "role": "正式阶段冻结配置",
+      "sha256": "4aae038071deed19df27cf75f3d5549f9d2eced2277679714df170834622e0e4",
+      "frozen": true
+    },
+    "结果报告.md": {
+      "role": "人工整理的中文结果报告",
+      "sha256": "cd0ea55cb90a589cd4c7e0f6ce1c73f3068df7bfbc760c8b0fd668a367b94189",
+      "frozen": false
+    },
+    "index.json": {
+      "role": "CSV/JSON 产物索引",
+      "sha256": null,
+      "frozen": false
+    }
+  },
+  "csv_index": [
+    {
+      "file": "results-strict_execution.csv",
+      "description": "共同执行成功状态逐单元结果",
+      "has_both_views": true
+    },
+    {
+      "file": "results-graph_available.csv",
+      "description": "有图状态逐单元结果",
+      "has_both_views": true
+    }
+  ],
+  "json_index": [
+    {
+      "file": "summary-strict_execution.json",
+      "description": "严格执行宏平均与领域均值"
+    },
+    {
+      "file": "summary-graph_available.json",
+      "description": "有图状态宏平均与领域均值"
+    },
+    {
+      "file": "verification.json",
+      "description": "预算、状态、用量与失败核对"
+    },
+    {
+      "file": "scored.json",
+      "description": "全部状态评分明细（精简）"
+    },
+    {
+      "file": "strict-scored.json",
+      "description": "共同执行成功状态评分明细（精简）"
+    },
+    {
+      "file": "paired-metric-deltas.json",
+      "description": "与E10的逐单元配对差值"
+    },
+    {
+      "file": "exact-name-metrics.json",
+      "description": "精确名称匹配诊断"
+    },
+    {
+      "file": "taxonomy-reference-metrics.json",
+      "description": "参考直接命名父子边诊断"
+    }
+  ],
+  "metrics": {
+    "identifier_view": [
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "A_original",
+        "class_f1": 0.7857,
+        "property_f1": 0.2802,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "E10_current",
+        "class_f1": 0.8274,
+        "property_f1": 0.3641,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "coverage_v2_full",
+        "class_f1": 0.6205,
+        "property_f1": 0.1177,
+        "total": 4,
+        "success": 3,
+        "partial": 0,
+        "failed": 1
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "ordinary_review",
+        "class_f1": 0.819,
+        "property_f1": 0.3252,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "A_original",
+        "class_f1": 0.713,
+        "property_f1": 0.2762,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "E10_current",
+        "class_f1": 0.7605,
+        "property_f1": 0.2681,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "coverage_v2_full",
+        "class_f1": 0.5738,
+        "property_f1": 0.1144,
+        "total": 4,
+        "success": 3,
+        "partial": 0,
+        "failed": 1
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "ordinary_review",
+        "class_f1": 0.6821,
+        "property_f1": 0.2017,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      }
+    ],
+    "original_view": [
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "A_original",
+        "class_f1": 0.7857,
+        "property_f1": 0.2802,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "E10_current",
+        "class_f1": 0,
+        "property_f1": 0.0,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "coverage_v2_full",
+        "class_f1": 0.6205,
+        "property_f1": 0.2516,
+        "total": 4,
+        "success": 3,
+        "partial": 0,
+        "failed": 1
+      },
+      {
+        "model": "deepseek-v4.1-flash-1017",
+        "variant": "ordinary_review",
+        "class_f1": 0,
+        "property_f1": 0.0,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "A_original",
+        "class_f1": 0.713,
+        "property_f1": 0.2762,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "E10_current",
+        "class_f1": 0.7605,
+        "property_f1": 0.2788,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "coverage_v2_full",
+        "class_f1": 0.5738,
+        "property_f1": 0.2396,
+        "total": 4,
+        "success": 3,
+        "partial": 0,
+        "failed": 1
+      },
+      {
+        "model": "qwen3.8-flash",
+        "variant": "ordinary_review",
+        "class_f1": 0.6821,
+        "property_f1": 0.2749,
+        "total": 4,
+        "success": 4,
+        "partial": 0,
+        "failed": 0
+      }
+    ]
+  },
+  "cost": {
+    "generation_requests": 111,
+    "generation_tokens": 736953,
+    "embedding_requests": 8,
+    "embedding_tokens": 1111,
+    "total_tokens": 738064,
+    "by_arm": {
+      "A_original": {
+        "requests": 16,
+        "tokens": 40268,
+        "states": 8
+      },
+      "E10_current": {
+        "requests": 25,
+        "tokens": 131959,
+        "states": 8
+      },
+      "coverage_v2_full": {
+        "requests": 35,
+        "tokens": 354668,
+        "states": 8
+      },
+      "ordinary_review": {
+        "requests": 35,
+        "tokens": 210058,
+        "states": 8
+      }
+    },
+    "failed_states_tokens": 52697
+  },
+  "failures": [
+    {
+      "job_id": "deepseek-r1-wine-coverage_v2_full",
+      "attempts": 3,
+      "tokens": 25414,
+      "error": "ValueError: draft failed: ValueError: Conflicting duplicate class definitions in initial draft.",
+      "last_valid_graph": false
+    },
+    {
+      "job_id": "qwen-r2-wine-coverage_v2_full",
+      "attempts": 3,
+      "tokens": 27283,
+      "error": "ValueError: draft failed: ValueError: Unknown fields at unresolved[0].: ['description', 'type']",
+      "last_valid_graph": false
+    }
+  ],
+  "provenance_fix": {
+    "branch": "codex/coverage-v2-provenance-fix",
+    "code_commit": "9ab48f29",
+    "change": "source_cq_ids only real CQ IDs; fragment positions in source_fragment_indexes",
+    "offline_check": "6 successful V2 cells: class/property IDs, subclass edges, export IDs and Turtle/RDFXML graphs unchanged; 2 failed cells had no graph",
+    "python_tests": "211 passed, 1 existing Starlette/httpx deprecation warning",
+    "paid_model_calls": 0
+  },
+  "claims": {
+    "software_verified": true,
+    "live_calls_verified": true,
+    "semantic_accuracy_established": false,
+    "failure_as_zero_policy": true,
+    "success_only_subset_is_diagnostic": true
+  }
+}

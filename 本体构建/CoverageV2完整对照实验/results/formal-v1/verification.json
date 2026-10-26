@@ -1,0 +1,271 @@
+{
+  "passed": true,
+  "states": 32,
+  "errors": [],
+  "warnings": [],
+  "cost_by_run": [
+    {
+      "job_id": "deepseek-r1-wine-A_original",
+      "requests": 2,
+      "tokens_charged": 5796,
+      "reported_tokens": 5796,
+      "unknown_usage": 0,
+      "elapsed_ms": 24255
+    },
+    {
+      "job_id": "deepseek-r1-wine-E10_current",
+      "requests": 3,
+      "tokens_charged": 16416,
+      "reported_tokens": 16416,
+      "unknown_usage": 0,
+      "elapsed_ms": 46223
+    },
+    {
+      "job_id": "deepseek-r1-wine-coverage_v2_full",
+      "requests": 3,
+      "tokens_charged": 25414,
+      "reported_tokens": 25414,
+      "unknown_usage": 0,
+      "elapsed_ms": 55224
+    },
+    {
+      "job_id": "deepseek-r1-wine-ordinary_review",
+      "requests": 4,
+      "tokens_charged": 21790,
+      "reported_tokens": 21790,
+      "unknown_usage": 0,
+      "elapsed_ms": 51136
+    },
+    {
+      "job_id": "qwen-r1-wine-A_original",
+      "requests": 2,
+      "tokens_charged": 5705,
+      "reported_tokens": 5705,
+      "unknown_usage": 0,
+      "elapsed_ms": 47726
+    },
+    {
+      "job_id": "qwen-r1-wine-E10_current",
+      "requests": 3,
+      "tokens_charged": 14868,
+      "reported_tokens": 14868,
+      "unknown_usage": 0,
+      "elapsed_ms": 63485
+    },
+    {
+      "job_id": "qwen-r1-wine-coverage_v2_full",
+      "requests": 4,
+      "tokens_charged": 38502,
+      "reported_tokens": 38502,
+      "unknown_usage": 0,
+      "elapsed_ms": 104954
+    },
+    {
+      "job_id": "qwen-r1-wine-ordinary_review",
+      "requests": 4,
+      "tokens_charged": 20741,
+      "reported_tokens": 20741,
+      "unknown_usage": 0,
+      "elapsed_ms": 56439
+    },
+    {
+      "job_id": "deepseek-r1-awo-A_original",
+      "requests": 2,
+      "tokens_charged": 3587,
+      "reported_tokens": 3587,
+      "unknown_usage": 0,
+      "elapsed_ms": 14667
+    },
+    {
+      "job_id": "deepseek-r1-awo-E10_current",
+      "requests": 3,
+      "tokens_charged": 14297,
+      "reported_tokens": 14297,
+      "unknown_usage": 0,
+      "elapsed_ms": 34553
+    },
+    {
+      "job_id": "deepseek-r1-awo-coverage_v2_full",
+      "requests": 3,
+      "tokens_charged": 27553,
+      "reported_tokens": 27553,
+      "unknown_usage": 0,
+      "elapsed_ms": 48964
+    },
+    {
+      "job_id": "deepseek-r1-awo-ordinary_review",
+      "requests": 5,
+      "tokens_charged": 34239,
+      "reported_tokens": 34239,
+      "unknown_usage": 0,
+      "elapsed_ms": 63503
+    },
+    {
+      "job_id": "qwen-r1-awo-A_original",
+      "requests": 2,
+      "tokens_charged": 5037,
+      "reported_tokens": 5037,
+      "unknown_usage": 0,
+      "elapsed_ms": 32413
+    },
+    {
+      "job_id": "qwen-r1-awo-E10_current",
+      "requests": 3,
+      "tokens_charged": 15681,
+      "reported_tokens": 15681,
+      "unknown_usage": 0,
+      "elapsed_ms": 59579
+    },
+    {
+      "job_id": "qwen-r1-awo-coverage_v2_full",
+      "requests": 5,
+      "tokens_charged": 54428,
+      "reported_tokens": 54428,
+      "unknown_usage": 0,
+      "elapsed_ms": 104100
+    },
+    {
+      "job_id": "qwen-r1-awo-ordinary_review",
+      "requests": 5,
+      "tokens_charged": 31611,
+      "reported_tokens": 31611,
+      "unknown_usage": 0,
+      "elapsed_ms": 112003
+    },
+    {
+      "job_id": "deepseek-r2-wine-A_original",
+      "requests": 2,
+      "tokens_charged": 5900,
+      "reported_tokens": 5900,
+      "unknown_usage": 0,
+      "elapsed_ms": 30134
+    },
+    {
+      "job_id": "deepseek-r2-wine-E10_current",
+      "requests": 3,
+      "tokens_charged": 17330,
+      "reported_tokens": 17330,
+      "unknown_usage": 0,
+      "elapsed_ms": 44383
+    },
+    {
+      "job_id": "deepseek-r2-wine-coverage_v2_full",
+      "requests": 6,
+      "tokens_charged": 60981,
+      "reported_tokens": 60981,
+      "unknown_usage": 0,
+      "elapsed_ms": 68230
+    },
+    {
+      "job_id": "deepseek-r2-wine-ordinary_review",
+      "requests": 3,
+      "tokens_charged": 16801,
+      "reported_tokens": 16801,
+      "unknown_usage": 0,
+      "elapsed_ms": 53200
+    },
+    {
+      "job_id": "qwen-r2-wine-A_original",
+      "requests": 2,
+      "tokens_charged": 5608,
+      "reported_tokens": 5608,
+      "unknown_usage": 0,
+      "elapsed_ms": 41109
+    },
+    {
+      "job_id": "qwen-r2-wine-E10_current",
+      "requests": 4,
+      "tokens_charged": 22708,
+      "reported_tokens": 22708,
+      "unknown_usage": 0,
+      "elapsed_ms": 86276
+    },
+    {
+      "job_id": "qwen-r2-wine-coverage_v2_full",
+      "requests": 3,
+      "tokens_charged": 27283,
+      "reported_tokens": 27283,
+      "unknown_usage": 0,
+      "elapsed_ms": 102840
+    },
+    {
+      "job_id": "qwen-r2-wine-ordinary_review",
+      "requests": 7,
+      "tokens_charged": 48202,
+      "reported_tokens": 48202,
+      "unknown_usage": 0,
+      "elapsed_ms": 115627
+    },
+    {
+      "job_id": "deepseek-r2-awo-A_original",
+      "requests": 2,
+      "tokens_charged": 3722,
+      "reported_tokens": 3722,
+      "unknown_usage": 0,
+      "elapsed_ms": 12854
+    },
+    {
+      "job_id": "deepseek-r2-awo-E10_current",
+      "requests": 3,
+      "tokens_charged": 15407,
+      "reported_tokens": 15407,
+      "unknown_usage": 0,
+      "elapsed_ms": 40314
+    },
+    {
+      "job_id": "deepseek-r2-awo-coverage_v2_full",
+      "requests": 5,
+      "tokens_charged": 52819,
+      "reported_tokens": 52819,
+      "unknown_usage": 0,
+      "elapsed_ms": 53302
+    },
+    {
+      "job_id": "deepseek-r2-awo-ordinary_review",
+      "requests": 3,
+      "tokens_charged": 14572,
+      "reported_tokens": 14572,
+      "unknown_usage": 0,
+      "elapsed_ms": 38953
+    },
+    {
+      "job_id": "qwen-r2-awo-A_original",
+      "requests": 2,
+      "tokens_charged": 4913,
+      "reported_tokens": 4913,
+      "unknown_usage": 0,
+      "elapsed_ms": 32450
+    },
+    {
+      "job_id": "qwen-r2-awo-E10_current",
+      "requests": 3,
+      "tokens_charged": 15252,
+      "reported_tokens": 15252,
+      "unknown_usage": 0,
+      "elapsed_ms": 54778
+    },
+    {
+      "job_id": "qwen-r2-awo-coverage_v2_full",
+      "requests": 6,
+      "tokens_charged": 67688,
+      "reported_tokens": 67688,
+      "unknown_usage": 0,
+      "elapsed_ms": 145831
+    },
+    {
+      "job_id": "qwen-r2-awo-ordinary_review",
+      "requests": 4,
+      "tokens_charged": 22102,
+      "reported_tokens": 22102,
+      "unknown_usage": 0,
+      "elapsed_ms": 65739
+    }
+  ],
+  "generation_requests": 111,
+  "generation_tokens_charged": 736953,
+  "generation_unknown_usage": 0,
+  "embedding_requests": 8,
+  "embedding_tokens_charged": 1111,
+  "total_tokens_charged": 738064,
+  "semantic_accuracy": "not_established_by_software_verification"
+}

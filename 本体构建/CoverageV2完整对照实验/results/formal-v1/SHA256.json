@@ -1,0 +1,18 @@
+{
+  "结果解读.md": "dcc84bd4aea51b6d76d0291d97f32d288db7db2bee21b128803e7cb38bc9c624",
+  "freeze-receipt.json": "4a13ba3e9512329fc09913e2910f557179d13a1590e6f430bcb176b0dbdc1482",
+  "scoring-contract.json": "8880baa8431522c817ac8f21d50082590b243c7f8a8ccc4f30a9808a823b5dba",
+  "results-graph_available.csv": "12e8744480edaea5a6848514ea8afbfacbf619c6a03a15842f36f2dcd18e4c80",
+  "strict-scored.json": "4a74c48bd334cffa829035fca47c5abac92a9bae94208904df2703aa6e728c4e",
+  "paired-name-recoveries.json": "ac2953614b7038dcdf0f16f65d43ec4a7979e62db814face1a079636a34ee752",
+  "results-strict_execution.csv": "72e907e5ca616bf7bf032c5b2b2b3d2349301ec82df66715d1023d1d06712b8f",
+  "paired-metric-deltas.json": "80163c7e959f341ffd60d6c2b35e9420b99705dc541c322495e2c448d1be8761",
+  "draft-final-recoveries.json": "2b732f487264d4945d6786cc33d1813586195ac2db417c5d4f04803d0d9caaf6",
+  "summary-graph_available.json": "a2c223a8f84c63f9e584a50ab79e7c999863aaefe8d9506de7b5798a2a11e083",
+  "summary-strict_execution.json": "a2c223a8f84c63f9e584a50ab79e7c999863aaefe8d9506de7b5798a2a11e083",
+  "verification.json": "d0dd0afd8845b49b6278bd5850c67b238106cd54ebeacd80e5d251a40b179f56",
+  "taxonomy-reference-metrics.json": "76deb4e69f24bce0ebd9cf343b5902ed6b56cb58650e9f2221d827563fbc9192",
+  "scored.json": "e781964aa7106eb63f41b9a00e2336c92ec754009f9a56613857071b4da31dac",
+  "phase.json": "4aae038071deed19df27cf75f3d5549f9d2eced2277679714df170834622e0e4",
+  "exact-name-metrics.json": "c8db6cc162be82e88a0a10b1373c6d9953cbad9f70e75a3e5d313ba983a3346d"
+}

@@ -1,0 +1,4572 @@
+[
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 4,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Eats",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n89e609bf9ba242cb89ff2a4c49f91995b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n89e609bf9ba242cb89ff2a4c49f91995b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n89e609bf9ba242cb89ff2a4c49f91995b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Carnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Herbivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Lion",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Omnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 6,
+    "reference_edges": 6,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n0c2914701f8b46f9a0a097612964dae4b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n0c2914701f8b46f9a0a097612964dae4b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n0c2914701f8b46f9a0a097612964dae4b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Carnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Herbivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Omnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Plant",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Animal",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#PlantPart",
+          "https://w3id.org/dlprovenance#Plant"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "na6da61b88d7348e582acc454aff76c84b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "na6da61b88d7348e582acc454aff76c84b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "na6da61b88d7348e582acc454aff76c84b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine",
+      "http://example.org/library/WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "http://example.org/library/Zinfandel": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/NapaValley",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/BordeauxWine",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n533599a6e2db45bf92356c34f3b5194ab1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n533599a6e2db45bf92356c34f3b5194ab8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n533599a6e2db45bf92356c34f3b5194ab19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n533599a6e2db45bf92356c34f3b5194ab47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n533599a6e2db45bf92356c34f3b5194ab51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n533599a6e2db45bf92356c34f3b5194ab55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n533599a6e2db45bf92356c34f3b5194ab56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n533599a6e2db45bf92356c34f3b5194ab68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 13,
+    "reference_edges": 5,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "https://w3id.org/dlprovenance#Bordeaux": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bordeaux",
+      "https://w3id.org/dlprovenance#Zinfandel": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+      "https://w3id.org/dlprovenance#WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "https://w3id.org/dlprovenance#Region": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Region",
+      "https://w3id.org/dlprovenance#VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "https://w3id.org/dlprovenance#RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Characteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Type",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Grape",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Napa",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n52c22bf0c6f1418690bde1c7e1081673b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n52c22bf0c6f1418690bde1c7e1081673b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n52c22bf0c6f1418690bde1c7e1081673b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n52c22bf0c6f1418690bde1c7e1081673b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n52c22bf0c6f1418690bde1c7e1081673b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n52c22bf0c6f1418690bde1c7e1081673b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n52c22bf0c6f1418690bde1c7e1081673b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n52c22bf0c6f1418690bde1c7e1081673b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Body",
+          "https://w3id.org/dlprovenance#Characteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Bouquet",
+          "https://w3id.org/dlprovenance#Characteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Napa",
+          "https://w3id.org/dlprovenance#Region"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Zinfandel",
+          "https://w3id.org/dlprovenance#Grape"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Type",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#VintageYear",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Grape",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Characteristic",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Wine",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Region",
+          "http://www.w3.org/ns/prov#Location"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine",
+      "http://example.org/library/WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/BordeauxWine",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/VintageQualityRating",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/NapaZinfandel",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "nb343ceb369354673bbfd4113dd6db2d4b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "nb343ceb369354673bbfd4113dd6db2d4b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "nb343ceb369354673bbfd4113dd6db2d4b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb343ceb369354673bbfd4113dd6db2d4b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb343ceb369354673bbfd4113dd6db2d4b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb343ceb369354673bbfd4113dd6db2d4b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb343ceb369354673bbfd4113dd6db2d4b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb343ceb369354673bbfd4113dd6db2d4b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-wine-coverage_v2_full",
+    "state": "failed",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {},
+    "exclusions": [
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "nd6117d1c168c41baac5e880daf090d70b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "nd6117d1c168c41baac5e880daf090d70b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "nd6117d1c168c41baac5e880daf090d70b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nd6117d1c168c41baac5e880daf090d70b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nd6117d1c168c41baac5e880daf090d70b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nd6117d1c168c41baac5e880daf090d70b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nd6117d1c168c41baac5e880daf090d70b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nd6117d1c168c41baac5e880daf090d70b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine",
+      "http://example.org/library/WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/BordeauxWine",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Grape",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "nf2ddef7296d1486288ff0316fe32268bb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "nf2ddef7296d1486288ff0316fe32268bb8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "nf2ddef7296d1486288ff0316fe32268bb19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nf2ddef7296d1486288ff0316fe32268bb47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nf2ddef7296d1486288ff0316fe32268bb51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nf2ddef7296d1486288ff0316fe32268bb55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nf2ddef7296d1486288ff0316fe32268bb56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nf2ddef7296d1486288ff0316fe32268bb68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 7,
+    "reference_edges": 6,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Diet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n890914a0d72a44249b77161218ad7b29b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n890914a0d72a44249b77161218ad7b29b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n890914a0d72a44249b77161218ad7b29b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Carnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Herbivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Omnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Diet",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#PlantPart",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Plant",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Animal",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 7,
+    "reference_edges": 6,
+    "mapping": {},
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Organism",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PreyAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Eats",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "nc535a4d1618546aca570a0d351cc2c7eb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "nc535a4d1618546aca570a0d351cc2c7eb14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "nc535a4d1618546aca570a0d351cc2c7eb15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Herbivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/PreyAnimal",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Carnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Lion",
+          "http://example.org/library/Carnivore"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/PlantPart",
+          "http://example.org/library/Organism"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Plant",
+          "http://example.org/library/Organism"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Animal",
+          "http://example.org/library/Organism"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineRegion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "na7ca5b9ba7b143479e2d34fe7b84e4c0b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+      "http://example.org/library/CarnivorousPlant": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "nd924c3970b66482bba70fcdffdde49c2b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "nd924c3970b66482bba70fcdffdde49c2b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "nd924c3970b66482bba70fcdffdde49c2b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {},
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/OmnivorousOrHerbivorousAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n74ccb01f14044a61ba4b177562a9884eb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n74ccb01f14044a61ba4b177562a9884eb14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n74ccb01f14044a61ba4b177562a9884eb15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {},
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/OmnivorousOrHerbivorousAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n5fc1a3a618db4b0993f71ee9cca21792b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n5fc1a3a618db4b0993f71ee9cca21792b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n5fc1a3a618db4b0993f71ee9cca21792b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 11,
+    "reference_edges": 5,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "https://w3id.org/dlprovenance#Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "https://w3id.org/dlprovenance#Bordeaux": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bordeaux",
+      "https://w3id.org/dlprovenance#WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "https://w3id.org/dlprovenance#VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "https://w3id.org/dlprovenance#RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#NapaZinfandel",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Grape",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n47aea28f6c204b3f9822e3e54b9faab5b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n47aea28f6c204b3f9822e3e54b9faab5b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n47aea28f6c204b3f9822e3e54b9faab5b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n47aea28f6c204b3f9822e3e54b9faab5b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n47aea28f6c204b3f9822e3e54b9faab5b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n47aea28f6c204b3f9822e3e54b9faab5b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n47aea28f6c204b3f9822e3e54b9faab5b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n47aea28f6c204b3f9822e3e54b9faab5b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#NapaZinfandel",
+          "https://w3id.org/dlprovenance#RedWine"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Body",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Bouquet",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Vintage",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#VintageYear",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Grape",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#WineCharacteristic",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Wine",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 2,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Bordeaux": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bordeaux",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine",
+      "http://example.org/library/WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/NapaZinfandel",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n87be5746e26e4133b9038232ce8abc39b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n87be5746e26e4133b9038232ce8abc39b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n87be5746e26e4133b9038232ce8abc39b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n87be5746e26e4133b9038232ce8abc39b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n87be5746e26e4133b9038232ce8abc39b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n87be5746e26e4133b9038232ce8abc39b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n87be5746e26e4133b9038232ce8abc39b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n87be5746e26e4133b9038232ce8abc39b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineRegion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/VintageQualityRating",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n04ec5dfb4f174ab88eb090e64ff4774ab68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 4,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "nd93989804a9a450981574f5cd4b6d12bb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "nd93989804a9a450981574f5cd4b6d12bb14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "nd93989804a9a450981574f5cd4b6d12bb15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Herbivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Omnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Carnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Lion",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {},
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/HerbivorousAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/OmnivorousAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Organism",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n20b1cece24b84ff8b76c04f31e64969fb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n20b1cece24b84ff8b76c04f31e64969fb14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n20b1cece24b84ff8b76c04f31e64969fb15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineRegion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/VintageQuality",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "nb850da32f1cb4a75afafb94fc53a977fb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "nb850da32f1cb4a75afafb94fc53a977fb8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "nb850da32f1cb4a75afafb94fc53a977fb19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb850da32f1cb4a75afafb94fc53a977fb47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb850da32f1cb4a75afafb94fc53a977fb51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb850da32f1cb4a75afafb94fc53a977fb55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nb850da32f1cb4a75afafb94fc53a977fb56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nb850da32f1cb4a75afafb94fc53a977fb68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 6,
+    "reference_edges": 6,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n5365b58447244a01b67ce8cf9e50cee7b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n5365b58447244a01b67ce8cf9e50cee7b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n5365b58447244a01b67ce8cf9e50cee7b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Carnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Herbivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Omnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#PlantPart",
+          "https://w3id.org/dlprovenance#Plant"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Plant",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Animal",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 11,
+    "reference_edges": 5,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "https://w3id.org/dlprovenance#Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "https://w3id.org/dlprovenance#Bordeaux": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Bordeaux",
+      "https://w3id.org/dlprovenance#WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "https://w3id.org/dlprovenance#VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "https://w3id.org/dlprovenance#RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#NapaZinfandel",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Grape",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n70e72a04333447a0a46c029c788fb10bb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n70e72a04333447a0a46c029c788fb10bb8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n70e72a04333447a0a46c029c788fb10bb19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n70e72a04333447a0a46c029c788fb10bb47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n70e72a04333447a0a46c029c788fb10bb51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n70e72a04333447a0a46c029c788fb10bb55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n70e72a04333447a0a46c029c788fb10bb56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n70e72a04333447a0a46c029c788fb10bb68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#NapaZinfandel",
+          "https://w3id.org/dlprovenance#Wine"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Body",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Bouquet",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#VintageYear",
+          "https://w3id.org/dlprovenance#WineCharacteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Grape",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Vintage",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#WineCharacteristic",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Wine",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-coverage_v2_full",
+    "state": "failed",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {},
+    "exclusions": [
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n1b25ed66d4aa4045882d663fc77b5e30b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n1b25ed66d4aa4045882d663fc77b5e30b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n1b25ed66d4aa4045882d663fc77b5e30b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n1b25ed66d4aa4045882d663fc77b5e30b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n1b25ed66d4aa4045882d663fc77b5e30b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n1b25ed66d4aa4045882d663fc77b5e30b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n1b25ed66d4aa4045882d663fc77b5e30b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n1b25ed66d4aa4045882d663fc77b5e30b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Vintage": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine",
+      "http://example.org/library/WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "http://example.org/library/Zinfandel": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/BordeauxWine",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/NapaZinfandel",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GoodVintage",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n0703ab78f7654efebe04d29f030785b3b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n0703ab78f7654efebe04d29f030785b3b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n0703ab78f7654efebe04d29f030785b3b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0703ab78f7654efebe04d29f030785b3b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0703ab78f7654efebe04d29f030785b3b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0703ab78f7654efebe04d29f030785b3b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0703ab78f7654efebe04d29f030785b3b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0703ab78f7654efebe04d29f030785b3b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 7,
+    "reference_edges": 6,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n2724a1ef1b0147c58c1b257e24844609b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n2724a1ef1b0147c58c1b257e24844609b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n2724a1ef1b0147c58c1b257e24844609b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Lion",
+          "https://w3id.org/dlprovenance#Carnivore"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Herbivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Omnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Carnivore",
+          "https://w3id.org/dlprovenance#Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Plant",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#PlantPart",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Animal",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "nce6c57ac80e54bd296235c436eb24bddb1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "nce6c57ac80e54bd296235c436eb24bddb14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "nce6c57ac80e54bd296235c436eb24bddb15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 4,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "nbb0365f4da014df4a4c0b27633675526b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "nbb0365f4da014df4a4c0b27633675526b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "nbb0365f4da014df4a4c0b27633675526b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Carnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Herbivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Lion",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "http://example.org/library/Omnivore",
+          "http://example.org/library/Animal"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "state": "success",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 10,
+    "reference_edges": 5,
+    "mapping": {
+      "https://w3id.org/dlprovenance#Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "https://w3id.org/dlprovenance#WhiteWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteWine",
+      "https://w3id.org/dlprovenance#Region": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Region",
+      "https://w3id.org/dlprovenance#VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "https://w3id.org/dlprovenance#RedWine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedWine"
+    },
+    "exclusions": [
+      {
+        "prediction": "https://w3id.org/dlprovenance#Characteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Type",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "https://w3id.org/dlprovenance#GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "nfd2c3ab33617456387350cc497a3d508b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "nfd2c3ab33617456387350cc497a3d508b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "nfd2c3ab33617456387350cc497a3d508b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nfd2c3ab33617456387350cc497a3d508b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nfd2c3ab33617456387350cc497a3d508b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nfd2c3ab33617456387350cc497a3d508b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "nfd2c3ab33617456387350cc497a3d508b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "nfd2c3ab33617456387350cc497a3d508b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Body",
+          "https://w3id.org/dlprovenance#Characteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Bouquet",
+          "https://w3id.org/dlprovenance#Characteristic"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Type",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#GrapeVariety",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#VintageYear",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Characteristic",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Wine",
+          "http://www.w3.org/ns/prov#Entity"
+        ],
+        "reason": "unmapped_endpoint"
+      },
+      {
+        "prediction_edge": [
+          "https://w3id.org/dlprovenance#Region",
+          "http://www.w3.org/ns/prov#Location"
+        ],
+        "reason": "unmapped_endpoint"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/VintageYear": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#VintageYear",
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+      "http://example.org/library/WineColor": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Bouquet",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineRegion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/VintageQualityRating",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineCharacteristic",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Body",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n0157b08c231542229a2a4e4fe5771e80b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n0157b08c231542229a2a4e4fe5771e80b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n0157b08c231542229a2a4e4fe5771e80b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0157b08c231542229a2a4e4fe5771e80b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0157b08c231542229a2a4e4fe5771e80b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0157b08c231542229a2a4e4fe5771e80b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n0157b08c231542229a2a4e4fe5771e80b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n0157b08c231542229a2a4e4fe5771e80b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {
+      "http://example.org/library/Omnivore": "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/ConsumableEntity",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n3a7f618ab21944fe8dc2b4c605c15fd8b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n3a7f618ab21944fe8dc2b4c605c15fd8b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n3a7f618ab21944fe8dc2b4c605c15fd8b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 6,
+    "mapping": {},
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/Plant",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Carnivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/OmnivorousOrHerbivorousAnimal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/PlantPart",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Animal",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Lion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/Herbivore",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+          "n3f0d7b3d07cc44509fe40757c8ab13f9b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+          "n3f0d7b3d07cc44509fe40757c8ab13f9b14"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+          "n3f0d7b3d07cc44509fe40757c8ab13f9b15"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#CarnivorousPlant",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#plant"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#Omnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#PlantParts",
+        "http://www.w3.org/2002/07/owl#Thing"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#carnivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#herbivore",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ],
+      [
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#lion",
+        "http://www.meteck.org/teaching/ontologies/AfricanWildlifeOntology1.owl#animal"
+      ]
+    ],
+    "matched_named_edges": []
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "state": "success",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched": 0,
+    "prediction_edges": 0,
+    "reference_edges": 5,
+    "mapping": {
+      "http://example.org/library/Wine": "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine"
+    },
+    "exclusions": [
+      {
+        "prediction": "http://example.org/library/GrapeVariety",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/WineRegion",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "prediction": "http://example.org/library/VintageQualityAssessment",
+        "reason": "unmapped_or_ambiguous",
+        "candidates": []
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#RedBordeaux",
+          "n8354b134f4cc4238afd700b7b879cff7b1"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WhiteBordeaux",
+          "n8354b134f4cc4238afd700b7b879cff7b8"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Vintage",
+          "n8354b134f4cc4238afd700b7b879cff7b19"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n8354b134f4cc4238afd700b7b879cff7b47"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n8354b134f4cc4238afd700b7b879cff7b51"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n8354b134f4cc4238afd700b7b879cff7b55"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Zinfandel",
+          "n8354b134f4cc4238afd700b7b879cff7b56"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b63"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b64"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b65"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b66"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b67"
+        ],
+        "reason": "not_two_named_declared_classes"
+      },
+      {
+        "reference_edge": [
+          "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#Wine",
+          "n8354b134f4cc4238afd700b7b879cff7b68"
+        ],
+        "reason": "not_two_named_declared_classes"
+      }
+    ],
+    "reference_named_edges": [
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineBody",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineColor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineFlavor",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineSugar",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste"
+      ],
+      [
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineTaste",
+        "http://www.w3.org/TR/2003/PR-owl-guide-20031209/wine#WineDescriptor"
+      ]
+    ],
+    "matched_named_edges": []
+  }
+]

@@ -1,0 +1,801 @@
+[
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.125,
+    "recall": 0.1111111111111111,
+    "f1": 0.11764705882352941,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 8,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 4,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "kind": "class",
+    "precision": 0.16666666666666666,
+    "recall": 0.1111111111111111,
+    "f1": 0.13333333333333333,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 6,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "kind": "property",
+    "precision": 0.14285714285714285,
+    "recall": 0.2,
+    "f1": 0.16666666666666666,
+    "matched_names": [
+      "eats"
+    ],
+    "prediction_count": 7,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "kind": "class",
+    "precision": 0.14285714285714285,
+    "recall": 0.1111111111111111,
+    "f1": 0.125,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "kind": "class",
+    "precision": 0.5384615384615384,
+    "recall": 0.4117647058823529,
+    "f1": 0.4666666666666667,
+    "matched_names": [
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "WineColor",
+      "Zinfandel"
+    ],
+    "prediction_count": 13,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "kind": "property",
+    "precision": 0.18181818181818182,
+    "recall": 0.2222222222222222,
+    "f1": 0.19999999999999998,
+    "matched_names": [
+      "hasBody",
+      "yearValue"
+    ],
+    "prediction_count": 11,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "kind": "class",
+    "precision": 0.5384615384615384,
+    "recall": 0.4117647058823529,
+    "f1": 0.4666666666666667,
+    "matched_names": [
+      "Bordeaux",
+      "RedWine",
+      "Region",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "Zinfandel"
+    ],
+    "prediction_count": 13,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "kind": "property",
+    "precision": 0.06666666666666667,
+    "recall": 0.1111111111111111,
+    "f1": 0.08333333333333334,
+    "matched_names": [
+      "madeFromGrape"
+    ],
+    "prediction_count": 15,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "kind": "class",
+    "precision": 0.4166666666666667,
+    "recall": 0.29411764705882354,
+    "f1": 0.3448275862068966,
+    "matched_names": [
+      "RedWine",
+      "Vintage",
+      "WhiteWine",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 12,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 13,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-wine-coverage_v2_full",
+    "kind": "class",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 0,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r2-wine-coverage_v2_full",
+    "kind": "property",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 0,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "kind": "class",
+    "precision": 0.45454545454545453,
+    "recall": 0.29411764705882354,
+    "f1": 0.35714285714285715,
+    "matched_names": [
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine"
+    ],
+    "prediction_count": 11,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "kind": "property",
+    "precision": 0.2222222222222222,
+    "recall": 0.2222222222222222,
+    "f1": 0.2222222222222222,
+    "matched_names": [
+      "hasBody",
+      "yearValue"
+    ],
+    "prediction_count": 9,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "kind": "class",
+    "precision": 0.14285714285714285,
+    "recall": 0.1111111111111111,
+    "f1": 0.125,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "kind": "property",
+    "precision": 0.07142857142857142,
+    "recall": 0.2,
+    "f1": 0.10526315789473682,
+    "matched_names": [
+      "eats"
+    ],
+    "prediction_count": 14,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 9,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 2,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "kind": "class",
+    "precision": 0.375,
+    "recall": 0.17647058823529413,
+    "f1": 0.24,
+    "matched_names": [
+      "VintageYear",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 8,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "kind": "property",
+    "precision": 0.23076923076923078,
+    "recall": 0.3333333333333333,
+    "f1": 0.27272727272727276,
+    "matched_names": [
+      "hasVintageYear",
+      "madeFromGrape",
+      "yearValue"
+    ],
+    "prediction_count": 13,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "kind": "class",
+    "precision": 0.2857142857142857,
+    "recall": 0.2222222222222222,
+    "f1": 0.25,
+    "matched_names": [
+      "CarnivorousPlant",
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 4,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "kind": "class",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 6,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "kind": "class",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 6,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "kind": "class",
+    "precision": 0.5454545454545454,
+    "recall": 0.35294117647058826,
+    "f1": 0.42857142857142855,
+    "matched_names": [
+      "Bordeaux",
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine"
+    ],
+    "prediction_count": 11,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "kind": "property",
+    "precision": 0.0625,
+    "recall": 0.1111111111111111,
+    "f1": 0.08,
+    "matched_names": [
+      "hasBody"
+    ],
+    "prediction_count": 16,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.5454545454545454,
+    "recall": 0.35294117647058826,
+    "f1": 0.42857142857142855,
+    "matched_names": [
+      "Bordeaux",
+      "RedWine",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 11,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.125,
+    "recall": 0.1111111111111111,
+    "f1": 0.11764705882352941,
+    "matched_names": [
+      "hasBody"
+    ],
+    "prediction_count": 8,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "kind": "class",
+    "precision": 0.3333333333333333,
+    "recall": 0.17647058823529413,
+    "f1": 0.23076923076923078,
+    "matched_names": [
+      "VintageYear",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 9,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "kind": "property",
+    "precision": 0.22727272727272727,
+    "recall": 0.5555555555555556,
+    "f1": 0.3225806451612903,
+    "matched_names": [
+      "hasBody",
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape",
+      "yearValue"
+    ],
+    "prediction_count": 22,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.14285714285714285,
+    "recall": 0.1111111111111111,
+    "f1": 0.125,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "kind": "class",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 9,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "kind": "property",
+    "precision": 0.2,
+    "recall": 0.2,
+    "f1": 0.20000000000000004,
+    "matched_names": [
+      "eats"
+    ],
+    "prediction_count": 5,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.3333333333333333,
+    "recall": 0.17647058823529413,
+    "f1": 0.23076923076923078,
+    "matched_names": [
+      "VintageYear",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 9,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.5,
+    "recall": 0.4444444444444444,
+    "f1": 0.47058823529411764,
+    "matched_names": [
+      "hasBody",
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape"
+    ],
+    "prediction_count": 8,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "kind": "class",
+    "precision": 0.16666666666666666,
+    "recall": 0.1111111111111111,
+    "f1": 0.13333333333333333,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 6,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "kind": "property",
+    "precision": 0.125,
+    "recall": 0.2,
+    "f1": 0.15384615384615385,
+    "matched_names": [
+      "eats"
+    ],
+    "prediction_count": 8,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "kind": "class",
+    "precision": 0.5454545454545454,
+    "recall": 0.35294117647058826,
+    "f1": 0.42857142857142855,
+    "matched_names": [
+      "Bordeaux",
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine"
+    ],
+    "prediction_count": 11,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "kind": "property",
+    "precision": 0.0625,
+    "recall": 0.1111111111111111,
+    "f1": 0.08,
+    "matched_names": [
+      "hasBody"
+    ],
+    "prediction_count": 16,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r1-wine-coverage_v2_full",
+    "kind": "class",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 0,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r1-wine-coverage_v2_full",
+    "kind": "property",
+    "precision": 0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 0,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "kind": "class",
+    "precision": 0.5,
+    "recall": 0.4117647058823529,
+    "f1": 0.45161290322580644,
+    "matched_names": [
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "WineColor",
+      "Zinfandel"
+    ],
+    "prediction_count": 14,
+    "reference_count": 17
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "kind": "property",
+    "precision": 0.2,
+    "recall": 0.2222222222222222,
+    "f1": 0.2105263157894737,
+    "matched_names": [
+      "hasBody",
+      "yearValue"
+    ],
+    "prediction_count": 10,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "kind": "class",
+    "precision": 0.14285714285714285,
+    "recall": 0.1111111111111111,
+    "f1": 0.125,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "kind": "property",
+    "precision": 0.06666666666666667,
+    "recall": 0.2,
+    "f1": 0.1,
+    "matched_names": [
+      "eats"
+    ],
+    "prediction_count": 15,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "kind": "class",
+    "precision": 0.16666666666666666,
+    "recall": 0.1111111111111111,
+    "f1": 0.13333333333333333,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 6,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "kind": "class",
+    "precision": 0.14285714285714285,
+    "recall": 0.1111111111111111,
+    "f1": 0.125,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 3,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "kind": "class",
+    "precision": 0.5,
+    "recall": 0.29411764705882354,
+    "f1": 0.37037037037037035,
+    "matched_names": [
+      "RedWine",
+      "Region",
+      "VintageYear",
+      "WhiteWine",
+      "Wine"
+    ],
+    "prediction_count": 10,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "kind": "property",
+    "precision": 0.1111111111111111,
+    "recall": 0.2222222222222222,
+    "f1": 0.14814814814814814,
+    "matched_names": [
+      "hasBody",
+      "madeFromGrape"
+    ],
+    "prediction_count": 18,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "kind": "class",
+    "precision": 0.3333333333333333,
+    "recall": 0.17647058823529413,
+    "f1": 0.23076923076923078,
+    "matched_names": [
+      "VintageYear",
+      "Wine",
+      "WineColor"
+    ],
+    "prediction_count": 9,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "kind": "property",
+    "precision": 0.25,
+    "recall": 0.4444444444444444,
+    "f1": 0.32,
+    "matched_names": [
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape",
+      "yearValue"
+    ],
+    "prediction_count": 16,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "kind": "class",
+    "precision": 0.125,
+    "recall": 0.1111111111111111,
+    "f1": 0.11764705882352941,
+    "matched_names": [
+      "Omnivore"
+    ],
+    "prediction_count": 8,
+    "reference_count": 9
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 4,
+    "reference_count": 5
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "kind": "class",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 7,
+    "reference_count": 9
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "kind": "property",
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0,
+    "matched_names": [],
+    "prediction_count": 9,
+    "reference_count": 5
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "kind": "class",
+    "precision": 0.25,
+    "recall": 0.058823529411764705,
+    "f1": 0.09523809523809523,
+    "matched_names": [
+      "Wine"
+    ],
+    "prediction_count": 4,
+    "reference_count": 17
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "kind": "property",
+    "precision": 0.3333333333333333,
+    "recall": 0.4444444444444444,
+    "f1": 0.380952380952381,
+    "matched_names": [
+      "hasBody",
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape"
+    ],
+    "prediction_count": 12,
+    "reference_count": 9
+  }
+]

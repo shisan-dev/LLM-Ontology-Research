@@ -1,0 +1,886 @@
+[
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r2-awo-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [
+        "Eats"
+      ],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.3333,
+        "recall": 0.2,
+        "f1": 0.25,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-awo-E10_current/attempt-01/cells/qwen-r1-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.3333,
+        "recall": 0.2,
+        "f1": 0.25,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r1-wine-E10_current/attempt-01/cells/deepseek-r1-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 13,
+        "fn": 17,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-wine-ordinary_review/attempt-01/cells/deepseek-r2-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 12,
+        "fn": 17,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r1-wine-ordinary_review/attempt-01/cells/deepseek-r1-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 11,
+        "fn": 17,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-awo-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [
+        "Eats"
+      ],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 6,
+        "fp": 2,
+        "fn": 2,
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 1.0,
+        "recall": 0.2,
+        "f1": 0.3333,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-wine-E10_current/attempt-01/cells/qwen-r1-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 10,
+        "precision": 0.875,
+        "recall": 0.4117647058823529,
+        "f1": 0.56
+      },
+      "property_score": {
+        "coverage": 0.4444,
+        "precision": 0.4,
+        "recall": 0.4444,
+        "f1": 0.4211,
+        "gold_covered": 4,
+        "pred_supported": 4
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r2-awo-E10_current/attempt-01/cells/qwen-r2-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [
+        "CarnivorousPlant"
+      ],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [
+        "CarnivorousPlant"
+      ],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.3333,
+        "recall": 0.2,
+        "f1": 0.25,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-awo-ordinary_review/attempt-01/cells/deepseek-r2-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 7,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r1-awo-E10_current/attempt-01/cells/deepseek-r1-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 7,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-wine-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 10,
+        "fp": 1,
+        "fn": 7,
+        "precision": 0.9090909090909091,
+        "recall": 0.5882352941176471,
+        "f1": 0.7142857142857143
+      },
+      "property_score": {
+        "coverage": 0.3333,
+        "precision": 0.4286,
+        "recall": 0.3333,
+        "f1": 0.375,
+        "gold_covered": 3,
+        "pred_supported": 3
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r2-wine-ordinary_review/attempt-01/cells/qwen-r2-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [
+        "Body",
+        "Bouquet",
+        "VintageQualityRating"
+      ],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [
+        "Vintage",
+        "WineBody"
+      ],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [
+        "ObjectProperty::hasBody"
+      ],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 11,
+        "precision": 1.0,
+        "recall": 0.35294117647058826,
+        "f1": 0.5217391304347826
+      },
+      "property_score": {
+        "coverage": 0.4444,
+        "precision": 0.3636,
+        "recall": 0.4444,
+        "f1": 0.4,
+        "gold_covered": 4,
+        "pred_supported": 4
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r1-awo-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.3333,
+        "recall": 0.2,
+        "f1": 0.25,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r1-awo-ordinary_review/attempt-01/cells/deepseek-r1-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 9,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-wine-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 8,
+        "fp": 1,
+        "fn": 9,
+        "precision": 0.8888888888888888,
+        "recall": 0.47058823529411764,
+        "f1": 0.6153846153846153
+      },
+      "property_score": {
+        "coverage": 0.4444,
+        "precision": 0.5,
+        "recall": 0.4444,
+        "f1": 0.4706,
+        "gold_covered": 4,
+        "pred_supported": 4
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-wine-E10_current/attempt-01/cells/deepseek-r2-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 14,
+        "fn": 17,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-awo-ordinary_review/attempt-01/cells/qwen-r1-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.3333,
+        "recall": 0.2,
+        "f1": 0.25,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-awo-coverage_v2_full/attempt-01/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 0.5,
+        "recall": 0.2,
+        "f1": 0.2857,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r2-wine-E10_current/attempt-01/cells/qwen-r2-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [
+        "Body",
+        "Bouquet",
+        "VintageQualityRating"
+      ],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [
+        "Vintage",
+        "WineBody"
+      ],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 11,
+        "precision": 1.0,
+        "recall": 0.35294117647058826,
+        "f1": 0.5217391304347826
+      },
+      "property_score": {
+        "coverage": 0.4444,
+        "precision": 0.3636,
+        "recall": 0.4444,
+        "f1": 0.4,
+        "gold_covered": 4,
+        "pred_supported": 4
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r2-awo-ordinary_review/attempt-01/cells/qwen-r2-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [
+        "ObjectProperty::is-part-of"
+      ],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.875,
+        "recall": 0.875,
+        "f1": 0.875
+      },
+      "property_score": {
+        "coverage": 0.2,
+        "precision": 1.0,
+        "recall": 0.2,
+        "f1": 0.3333,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/deepseek-r2-awo-E10_current/attempt-01/cells/deepseek-r2-awo/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 0,
+        "fp": 7,
+        "fn": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0
+      },
+      "property_score": {
+        "coverage": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "gold_covered": 0,
+        "pred_supported": 0
+      }
+    },
+    "final_state": "success"
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "draft_source": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/formal-v1/cells/qwen-r1-wine-ordinary_review/attempt-01/cells/qwen-r1-wine/requirements_generic/draft/ontology.ttl",
+    "exact_classes": {
+      "recovered_reference_names": [],
+      "lost_reference_names": [],
+      "reference_unmatched_additions": [],
+      "removed_names": []
+    },
+    "matched_classes": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "matched_properties": {
+      "matched_reference_names_recovered": [],
+      "matched_reference_names_lost": [],
+      "meaning": "Independent author term matches, not established semantic truth"
+    },
+    "draft_score": {
+      "class_score": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 13,
+        "precision": 1.0,
+        "recall": 0.23529411764705882,
+        "f1": 0.38095238095238093
+      },
+      "property_score": {
+        "coverage": 0.1111,
+        "precision": 0.0909,
+        "recall": 0.1111,
+        "f1": 0.1,
+        "gold_covered": 1,
+        "pred_supported": 1
+      }
+    },
+    "final_state": "success"
+  }
+]

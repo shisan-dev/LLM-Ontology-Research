@@ -1,0 +1,16 @@
+{
+  "methods": [
+    "hard_match",
+    "sequence_match",
+    "levenshtein",
+    "jaro_winkler",
+    "semantic"
+  ],
+  "top_n": 3,
+  "class_threshold": 0.6,
+  "property_threshold": 0.7,
+  "model": "qwen3.7-text-embedding-flash",
+  "dimensions": 1024,
+  "gold_labels": "unchanged",
+  "scope": "Term alignment and named direct taxonomy only; not semantic truth, logical acceptance, or independent repeats"
+}

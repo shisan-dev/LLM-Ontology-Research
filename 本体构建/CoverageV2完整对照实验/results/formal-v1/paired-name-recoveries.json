@@ -1,0 +1,2525 @@
+[
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "CarnivorousPlant"
+    ],
+    "reference_unmatched_additions": [
+      "Eats",
+      "Lion"
+    ],
+    "removed_names": [
+      "CarnivorousPlant"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "lion"
+    ],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "lion"
+    ],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Omnivore"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "Lion",
+      "OmnivorousOrHerbivorousAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "eats"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "eatsAnimal",
+      "isCarnivore",
+      "isEatenBy",
+      "isHerbivore",
+      "isOmnivore"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatenByAnimal",
+      "object.Plant.eatsAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Omnivore",
+      "PlantParts",
+      "animal",
+      "carnivore",
+      "herbivore",
+      "plant"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::eats"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "lion"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-A_original",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-E10_current",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-E10_current",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Bordeaux",
+      "RedWine",
+      "Region",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "lost_reference_names": [
+      "WineColor"
+    ],
+    "reference_unmatched_additions": [
+      "Characteristic",
+      "Grape",
+      "Napa",
+      "Type"
+    ],
+    "removed_names": [
+      "GrapeVariety",
+      "VintageQualityRating",
+      "WineCharacteristic",
+      "WineColor",
+      "WineRegion"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "hasColor",
+      "hasVintageYear",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "affectsBouquetBody",
+      "containsWine",
+      "grapeVariety",
+      "hasVintage",
+      "isCharacteristicOf",
+      "isTypeOf",
+      "isTypeOfWine",
+      "producesWine",
+      "vintageYear",
+      "wineType"
+    ],
+    "removed_names": [
+      "characteristicName",
+      "colorLabel",
+      "hasColor",
+      "hasVintageYear",
+      "qualityRating",
+      "ratedForRegion",
+      "ratedForVariety",
+      "ratedForYear",
+      "scoreValue",
+      "varietyName",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "matched_reference_names_lost": [
+      "Vintage",
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "matched_reference_names_lost": [
+      "Vintage",
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-A_original",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "VintageYear",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [
+      "VintageQualityRating"
+    ],
+    "removed_names": [
+      "GoodVintage",
+      "VintageYear",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "hasBody",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "bodyDescription",
+      "bouquetDescription",
+      "characteristicName",
+      "colorName",
+      "grapeVarietyName",
+      "hasVintageQualityRating",
+      "ratingLabel",
+      "ratingValue",
+      "vintageYear"
+    ],
+    "removed_names": [
+      "hasBody",
+      "hasBouquet",
+      "hasQualityRating",
+      "object.Vintage.hasVintageYear",
+      "object.Wine.hasVintageYear",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-ordinary_review",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasBody"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "VintageYear",
+      "Wine",
+      "WineColor"
+    ],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "Body",
+      "Bouquet",
+      "GrapeVariety",
+      "VintageQualityRating",
+      "VintageYear",
+      "Wine",
+      "WineCharacteristic",
+      "WineColor",
+      "WineRegion"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "changesWithVintage",
+      "characteristicName",
+      "colorLabel",
+      "hasCharacteristic",
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape",
+      "producedInRegion",
+      "qualityRating",
+      "ratedForRegion",
+      "ratedForVariety",
+      "ratedForYear",
+      "regionName",
+      "scoreValue",
+      "varietyName",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "WineColor",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [
+      "Grape"
+    ],
+    "removed_names": [
+      "NapaValley",
+      "WineColor",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "madeFromGrapeVariety",
+      "varietyName"
+    ],
+    "removed_names": [
+      "grownInRegion",
+      "hasWineColor",
+      "object.BordeauxWine.madeFromGrapeVariety",
+      "object.Wine.madeFromGrapeVariety"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "WineColor",
+      "Zinfandel"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-ordinary_review",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::madeFromGrape"
+    ],
+    "matched_reference_names_lost": [
+      "ObjectProperty::hasColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "CarnivorousPlant"
+    ],
+    "reference_unmatched_additions": [
+      "Diet"
+    ],
+    "removed_names": [
+      "CarnivorousPlant"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "eats"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "animalName",
+      "belongsToAnimal",
+      "dietType",
+      "hasDiet",
+      "hasPlantPart",
+      "isCarnivore",
+      "isCarnivoreOf",
+      "isEatenBy",
+      "isHerbivore",
+      "isHerbivoreOf",
+      "isOmnivore",
+      "isOmnivoreOf",
+      "plantName"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "eatsPlantPart",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatsAnimal"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::has-part"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-A_original",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::has-part"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "Omnivore"
+    ],
+    "reference_unmatched_additions": [
+      "Eats",
+      "Organism",
+      "PreyAnimal"
+    ],
+    "removed_names": [
+      "Omnivore"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "object.Animal.eats",
+      "object.Plant.eats"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "eatsPlantPart",
+      "isCarnivore",
+      "isHerbivore",
+      "isOmnivore",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatsAnimal"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "Omnivore"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "Omnivore"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-coverage_v2_full",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "ObjectProperty::eats"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-E10_current",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-E10_current",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "isOmnivore",
+      "object.Plant.eatenByAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-ordinary_review",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-E10_current",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Bordeaux"
+    ],
+    "lost_reference_names": [
+      "WineColor",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [
+      "Grape"
+    ],
+    "removed_names": [
+      "BordeauxWine",
+      "GoodVintage",
+      "GrapeVariety",
+      "WineColor",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "changesWithVintageYear",
+      "grapeName",
+      "hasCharacteristic",
+      "hasGoodVintage",
+      "isBodyOf",
+      "isBordeauxRedOrWhite",
+      "isBouquetOf",
+      "isCharacteristicOf",
+      "isGoodVintageOf",
+      "isGrapeOf",
+      "isMadeFromGrape",
+      "isVintageYearOf",
+      "vintageYear",
+      "wineCharacteristic"
+    ],
+    "removed_names": [
+      "hasQualityRating",
+      "hasVintage",
+      "hasWineCharacteristic",
+      "hasWineColor",
+      "madeFromGrapeVariety",
+      "object.Vintage.hasVintageYear",
+      "object.Wine.hasVintageYear",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "WineBody",
+      "WineGrape",
+      "WineTaste",
+      "Zinfandel",
+      "wine"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody",
+      "ObjectProperty::hasVintageYear",
+      "ObjectProperty::madeFromGrape"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "WineColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-A_original",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasWineDescriptor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "NapaZinfandel"
+    ],
+    "removed_names": [
+      "WineRegion"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "hasBody"
+    ],
+    "lost_reference_names": [
+      "hasVintageYear",
+      "madeFromGrape",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "hasBouquet",
+      "isTypeOf",
+      "madeFrom",
+      "object.NapaZinfandel.hasVintage",
+      "object.Wine.hasVintage",
+      "qualityAssessment"
+    ],
+    "removed_names": [
+      "assessedForGrape",
+      "assessedForRegion",
+      "characteristicName",
+      "colorLabel",
+      "hasColorType",
+      "hasVintageYear",
+      "madeFromGrape",
+      "producedInRegion",
+      "qualityRating",
+      "regionName",
+      "varietyName",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "matched_reference_names_lost": [
+      "Region"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "matched_reference_names_lost": [
+      "Region"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-coverage_v2_full",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "hasBody"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "alcoholContent",
+      "aromaIntensity",
+      "aromaProfile",
+      "associatedRegion",
+      "bodyLevel",
+      "hasBouquet",
+      "hasGrapeVariety",
+      "hasQualityRating",
+      "originRegion",
+      "ratingLabel",
+      "ratingScore"
+    ],
+    "removed_names": [
+      "changesWithVintage",
+      "producedInRegion",
+      "ratedForRegion",
+      "ratedForVariety",
+      "ratedForYear",
+      "scoreValue"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-ordinary_review",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Omnivore"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "OmnivorousOrHerbivorousAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "object.Animal.eatsPlantPart",
+      "object.Carnivore.eatsPlant",
+      "object.Carnivore.eatsPlantPart",
+      "object.Lion.eatsPlant",
+      "object.Lion.eatsPlantPart"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "eatsPlantPart",
+      "object.Plant.eatenByAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Omnivore",
+      "PlantParts",
+      "animal",
+      "carnivore",
+      "herbivore",
+      "lion",
+      "plant"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eats"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "ObjectProperty::eats"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "HerbivorousAnimal",
+      "OmnivorousAnimal",
+      "Organism"
+    ],
+    "removed_names": [
+      "OmnivorousOrHerbivorousAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "eats"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "eatsAnimal",
+      "eatsOrganism"
+    ],
+    "removed_names": [
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatenByAnimal",
+      "object.Plant.eatsAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "CarnivorousPlant"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-awo-ordinary_review",
+    "paired_job_id": "deepseek-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "RedWine",
+      "Vintage",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [
+      "VintageQuality",
+      "WineRegion"
+    ],
+    "removed_names": [
+      "BordeauxWine",
+      "GoodVintage",
+      "NapaZinfandel",
+      "RedWine",
+      "Vintage",
+      "WhiteWine",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "hasColor",
+      "hasVintageYear",
+      "madeFromGrape"
+    ],
+    "lost_reference_names": [
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "fromRegion",
+      "hasCharacteristic",
+      "hasVintageQuality"
+    ],
+    "removed_names": [
+      "hasQualityRating",
+      "hasVintage",
+      "hasWineCharacteristic",
+      "hasWineColor",
+      "madeFromGrapeVariety",
+      "object.Vintage.hasVintageYear",
+      "object.Wine.hasVintageYear",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Region",
+      "Vintage",
+      "VintageYear",
+      "WineBody",
+      "WineColor",
+      "WineGrape",
+      "WineTaste",
+      "wine"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear",
+      "ObjectProperty::madeFromGrape"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Region"
+    ],
+    "matched_reference_names_lost": [
+      "Bordeaux",
+      "RedWine",
+      "WhiteWine",
+      "Zinfandel"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasWineDescriptor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Omnivore"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "Lion",
+      "OmnivorousOrHerbivorousAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "eats"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "eatsAnimal",
+      "isEatenBy"
+    ],
+    "removed_names": [
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatenByAnimal",
+      "object.Plant.eatsAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Omnivore",
+      "PlantParts",
+      "animal",
+      "carnivore",
+      "herbivore",
+      "plant"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::eats"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "lion"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-A_original",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Bordeaux"
+    ],
+    "lost_reference_names": [
+      "WineColor",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [
+      "Grape",
+      "NapaZinfandel"
+    ],
+    "removed_names": [
+      "BordeauxWine",
+      "GrapeVariety",
+      "NapaValley",
+      "WineColor",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "changesWithVintageYear",
+      "hasCharacteristic",
+      "hasVintage",
+      "isBodyOf",
+      "isBouquetOf",
+      "isCharacteristicOf",
+      "isGoodVintageFor",
+      "isGrapeOf",
+      "isMadeFromGrape",
+      "isRedWine",
+      "isVintageOf",
+      "isWhiteWine",
+      "vintageYear",
+      "wineCharacteristic"
+    ],
+    "removed_names": [
+      "grownInRegion",
+      "hasWineCharacteristic",
+      "hasWineColor",
+      "isGoodVintage",
+      "object.BordeauxWine.madeFromGrapeVariety",
+      "object.Vintage.hasVintageYear",
+      "object.Wine.hasVintageYear",
+      "object.Wine.madeFromGrapeVariety",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Bordeaux",
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "WineBody",
+      "WineGrape",
+      "WineTaste",
+      "Zinfandel",
+      "wine"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody",
+      "ObjectProperty::hasVintageYear",
+      "ObjectProperty::madeFromGrape"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "WineColor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-A_original",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::madeFromGrape"
+    ],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasWineDescriptor"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r1-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "WineColor",
+      "Zinfandel"
+    ],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "Body",
+      "BordeauxWine",
+      "Bouquet",
+      "GrapeVariety",
+      "NapaValley",
+      "RedWine",
+      "Vintage",
+      "VintageYear",
+      "WhiteWine",
+      "Wine",
+      "WineCharacteristic",
+      "WineColor",
+      "Zinfandel"
+    ]
+  },
+  {
+    "job_id": "deepseek-r1-wine-coverage_v2_full",
+    "paired_job_id": "deepseek-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "hasBody",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "grownInRegion",
+      "hasBody",
+      "hasBouquet",
+      "hasWineCharacteristic",
+      "hasWineColor",
+      "isGoodVintage",
+      "object.BordeauxWine.madeFromGrapeVariety",
+      "object.Vintage.hasVintageYear",
+      "object.Wine.hasVintageYear",
+      "object.Wine.madeFromGrapeVariety",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-wine-E10_current",
+    "paired_job_id": "deepseek-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "eats"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "animalName",
+      "carnivoreFor",
+      "dietType",
+      "eatenBy",
+      "eatsAnimal",
+      "hasPlantPart",
+      "herbivoreFor",
+      "isCarnivoreOf",
+      "isHerbivoreOf",
+      "isOmnivoreOf",
+      "omnivoreFor",
+      "partOf",
+      "plantPartName"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "isCarnivore",
+      "isHerbivore",
+      "isOmnivore",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatsAnimal"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::has-part",
+      "ObjectProperty::is-part-of"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-A_original",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eaten-by",
+      "ObjectProperty::has-part",
+      "ObjectProperty::is-part-of"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "Lion"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "lion"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "lion"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-awo-ordinary_review",
+    "paired_job_id": "qwen-r1-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "Omnivore"
+    ],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": [
+      "OmnivorousOrHerbivorousAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "object.Animal.eats",
+      "object.Plant.eats"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "isCarnivore",
+      "isHerbivore",
+      "isOmnivore",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatenByAnimal",
+      "object.Plant.eatsAnimal",
+      "object.PlantPart.eatenByAnimal"
+    ]
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Omnivore",
+      "PlantParts",
+      "animal",
+      "carnivore",
+      "herbivore",
+      "lion",
+      "plant"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::eats"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-coverage_v2_full",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "ObjectProperty::eats"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [
+      "RedWine",
+      "Region",
+      "WhiteWine"
+    ],
+    "lost_reference_names": [
+      "WineColor"
+    ],
+    "reference_unmatched_additions": [
+      "Characteristic",
+      "Type"
+    ],
+    "removed_names": [
+      "WineCharacteristic",
+      "WineColor",
+      "WineRegion"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "hasBody"
+    ],
+    "lost_reference_names": [
+      "hasVintageYear",
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "affectsVintage",
+      "changesWithVintage",
+      "containsWine",
+      "fromRegion",
+      "grapeName",
+      "hasBouquet",
+      "isBodyOf",
+      "isBouquetOf",
+      "isCharacteristicOf",
+      "isTypeFor",
+      "isTypeOf",
+      "usedInWine",
+      "vintageYearValue",
+      "wineType"
+    ],
+    "removed_names": [
+      "assessedForGrape",
+      "assessedForRegion",
+      "characteristicName",
+      "colorLabel",
+      "hasColorType",
+      "hasVintageYear",
+      "producedInRegion",
+      "qualityRating",
+      "varietyName",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "RedWine",
+      "WhiteWine"
+    ],
+    "matched_reference_names_lost": [
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "RedWine",
+      "WhiteWine"
+    ],
+    "matched_reference_names_lost": [
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-A_original",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::hasBody"
+    ],
+    "matched_reference_names_lost": [
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-wine-E10_current",
+    "paired_job_id": "qwen-r2-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "CarnivorousPlant"
+    ],
+    "reference_unmatched_additions": [
+      "ConsumableEntity",
+      "Lion"
+    ],
+    "removed_names": [
+      "CarnivorousPlant"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [
+      "hasDietaryClassification",
+      "object.Animal.eats",
+      "object.Plant.eats",
+      "partOf"
+    ],
+    "removed_names": [
+      "eatsPlant",
+      "eatsPlantPart",
+      "object.Animal.eatsAnimal",
+      "object.Plant.eatsAnimal"
+    ]
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "lion"
+    ],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::is-part-of"
+    ],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "lion"
+    ],
+    "matched_reference_names_lost": [
+      "CarnivorousPlant"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r2-awo-ordinary_review",
+    "paired_job_id": "qwen-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [
+      "ObjectProperty::is-part-of"
+    ],
+    "matched_reference_names_lost": [
+      "ObjectProperty::eats"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [],
+    "lost_reference_names": [],
+    "reference_unmatched_additions": [],
+    "removed_names": []
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "deepseek-r2-awo-E10_current",
+    "paired_job_id": "deepseek-r2-awo-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "class",
+    "recovered_reference_names": [],
+    "lost_reference_names": [
+      "VintageYear",
+      "WineColor"
+    ],
+    "reference_unmatched_additions": [
+      "VintageQualityAssessment"
+    ],
+    "removed_names": [
+      "Body",
+      "Bouquet",
+      "VintageYear",
+      "WineCharacteristic",
+      "WineColor"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "kind": "property",
+    "recovered_reference_names": [
+      "hasBody",
+      "hasColor"
+    ],
+    "lost_reference_names": [
+      "yearValue"
+    ],
+    "reference_unmatched_additions": [
+      "appliesToRegion",
+      "appliesToStyle",
+      "assessedVintageYear",
+      "hasBouquet"
+    ],
+    "removed_names": [
+      "assessedForGrape",
+      "assessedForRegion",
+      "characteristicName",
+      "colorLabel",
+      "hasCharacteristic",
+      "hasColorType",
+      "yearValue"
+    ]
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Vintage"
+    ],
+    "matched_reference_names_lost": [
+      "VintageYear",
+      "WineBody",
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "original",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_class",
+    "matched_reference_names_recovered": [
+      "Vintage"
+    ],
+    "matched_reference_names_lost": [
+      "VintageYear",
+      "WineBody",
+      "WineColor",
+      "WineTaste"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  },
+  {
+    "job_id": "qwen-r1-wine-ordinary_review",
+    "paired_job_id": "qwen-r1-wine-E10_current",
+    "representation": "prediction_identifier_only",
+    "kind": "matched_property",
+    "matched_reference_names_recovered": [],
+    "matched_reference_names_lost": [
+      "DatatypeProperty::yearValue",
+      "ObjectProperty::hasColor",
+      "ObjectProperty::hasVintageYear"
+    ],
+    "meaning": "Independent author term matches, not established semantic truth"
+  }
+]

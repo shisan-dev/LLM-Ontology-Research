@@ -17,3 +17,5 @@ Task3软件2a34aba5已交付审查：223相关Python检查、最新17项harness�
 smoke-v1仅完成冻结准备，Node REPL启动因process全局缺失失败；0物理请求、0排队请求、driver未启动。记录在outputs/smoke-v1/startup-failure.json，旧lock与产物保留。bc3c2e02已用UUID锁owner修复，专项先RED后GREEN；复查后新smoke-v2，累计冒烟预算仍未消耗。
 
 真实smoke-v2完成四组：14生成请求/96,276tokens，2嵌入请求/99tokens，未知用量0。四组共享TTL/XML/ID导出、8主评分+8严格评分、预算及冻结检查通过，人工检查已绑定229文件快照。正式formal-v1已冻结32状态，尚未因分数改变配置；smoke不并入主表。
+
+2026-10-26 正式formal-v1完成32状态：30成功、2失败；111生成/736,953tokens，8嵌入/1,111tokens，合计738,064，未知用量0。统一英文ID、失败计零下V2低于E10，为负结果；失败为格式/解析/一致性，不是网络超时。成功子集类F1接近持平，总差距主要来自失败计零，但个别成功单元退化。精简归档与中文报告在results/formal-v1；原始outputs未提交。provenance修复在独立分支codex/coverage-v2-provenance-fix（9ab48f29），原始结果未改，离线导出同构，211项Python测试通过。不扩大实验、不合并main。
