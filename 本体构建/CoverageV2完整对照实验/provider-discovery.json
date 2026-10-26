@@ -1,17 +1,15 @@
 {
-  "checked_at": "2026-10-26T08:00:19.412Z",
-  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "checked_at": "2026-10-26T11:33:44.865Z",
   "http_status": 200,
-  "models": [
-    {
-      "id": "deepseek-v4.1-flash-1017",
-      "advertised": true
-    },
-    {
-      "id": "qwen3.8-flash",
-      "advertised": true
-    }
+  "requested_models": [
+    "deepseek-v4.1-flash-1017",
+    "qwen3.8-flash"
   ],
-  "credential_source": "previous user-authorized session credential; memory only",
-  "completion_access_not_yet_tested": true
+  "advertised_requested_models": [
+    "deepseek-v4.1-flash-1017",
+    "qwen3.8-flash"
+  ],
+  "embedding_model": "qwen3.7-text-embedding-flash",
+  "embedding_advertised": true,
+  "note": "Directory availability only; not evidence of successful generation/embedding."
 }
