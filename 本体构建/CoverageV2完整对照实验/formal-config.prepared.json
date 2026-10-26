@@ -1,0 +1,584 @@
+{
+  "phase": "formal",
+  "protocol": {
+    "study": "E11-CoverageV2-full",
+    "status": "pre-implementation draft; formal freeze after separate smoke",
+    "dataset_commit": "ded082853bf4e8d0a84070063c67c9f156654594",
+    "domains": [
+      "wine",
+      "awo"
+    ],
+    "cq_count": 12,
+    "repeats": [
+      1,
+      2
+    ],
+    "models": {
+      "deepseek": "deepseek-v4.1-flash-1017",
+      "qwen": "qwen3.8-flash"
+    },
+    "embedding_model": "qwen3.7-text-embedding-flash",
+    "embedding_dimensions": 1024,
+    "arms": {
+      "A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000,
+        "expected_successful_stages": 2
+      },
+      "E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000,
+        "expected_successful_stages": 3
+      },
+      "coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000,
+        "max_successful_stages": 10
+      },
+      "ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000,
+        "max_successful_stages": 10
+      }
+    },
+    "planned_states": 32,
+    "formal_attempt_cap": 320,
+    "formal_generation_token_cap": 3360000,
+    "max_output_tokens": 12288,
+    "author_plan_output_tokens": 4096,
+    "other_stages_output_tokens": 12288,
+    "temperature": 0.1,
+    "thinking": false,
+    "network_retries": 1,
+    "format_retries": 1,
+    "repair_rounds": 2,
+    "concurrent_cells": 4,
+    "budget_policy": "Limits cover every planning/check/reopen/patch/review/format/network attempt. Before dispatch reserve UTF8 input bytes plus output max_tokens, an intentionally conservative bound. Known actual usage debited, missing usage conservatively charged at reservation and separately counted. Parallel pending reservations count against global ceiling. Same V2/ordinary maximum entitlement, not a claim of identical actual compute; do not force no-op calls.",
+    "partial_policy": "For every arm uniformly retain and score the last parseable declared-class ontology available when later stages fail; mark state=partial and retain original stage failure. No valid graph=failed and zero. Also report a strict full-success-only table with all non-success states zero. Never replace history or drop denominator. An explicit unsupported export is a partial-format status, not a proven semantic failure.",
+    "score_views": [
+      "original",
+      "prediction_identifier_only"
+    ],
+    "scoring": "Same E08/E10 author five matchers, top3 class .6/property .7, genuine fixed Qwen embeddings. Prediction-only English ID labels in both method groups; raw preferred labels retained. Gold labels/thresholds unchanged. New views are not independent repeats.",
+    "taxonomy_reference": "Evaluation-only named direct rdfs:subClassOf edges with two URI endpoints both declared classes in original frozen reference; exact unambiguous IRI-local/English-label mapping, no fuzzy equivalence, no inferred closure. Report unsupported anonymous expressions separately; no model self-check as semantic truth.",
+    "recovery_reference": "Against paired fresh E10 output report independently matched reference names recovered and reference-unmatched new names; latter not automatically semantic errors. Only manually justified cases may be called semantic improvement/error, with explicit limited scope.",
+    "ordinary_review_policy": "Start with the frozen E10 plan/draft/additive review chain. Extra budget allows ordinary general reviews, without V2 explicit conflict taxonomy, candidate reopening or targeted gap selection. Stop when no justified change; preserve actual savings. Unify output/export/evaluation contract; list unavoidable schema and original-A differences, not single-variable ablation. After its three initial E10 stages, allow up to seven further independent generic additive passes (at most ten successful stages total), stopping on no graph change or any budget/transport limit. A pass asks broad review and additions in one response, never explicit V2 gap statuses/candidate reopen/targeted patch selection. This is an equal-maximum-entitlement control, not a claim of equal realized compute.",
+    "anomaly_stop": "Stop on credential rejection or unadvertised/served-model mismatch; stop on three consecutive transport anomalies across the phase. Save affected fixed states with available snapshots; no score-selected reruns or expansion.",
+    "smoke": {
+      "separate": true,
+      "domains": [
+        "wine"
+      ],
+      "models": [
+        "deepseek-v4.1-flash-1017"
+      ],
+      "repeats": [
+        0
+      ],
+      "states": 4,
+      "attempt_cap": 40,
+      "generation_token_cap": 420000,
+      "policy": "All four arms, independent smoke directory. Test execution/artifacts/evaluation/usage, not a score gate. Preserve failed smoke and version fixes separately."
+    },
+    "scope": "Two seen development domains; no generalization, no promised superiority, no full B/SPIRES end-to-end or six-domain expansion. Ablation configurations prepared but not automatically run.",
+    "embedding_budget": {
+      "formal_max_attempts": 100,
+      "formal_total_token_budget": 100000,
+      "smoke_max_attempts": 20,
+      "smoke_total_token_budget": 20000,
+      "basis": "E10 genuine new embeddings used 5 requests/761 reported tokens; new words only, fixed genuine caches may be reused. These larger ceilings cover new vocabulary and retries, not predicted consumption. Evaluation budget is separate and included in reported total cost."
+    },
+    "ordinary_extra_review_passes": 7,
+    "common_execution_contract": {
+      "completed_stop_reasons": [
+        "covered",
+        "no_actionable_gaps",
+        "no_op",
+        "repeated_gaps",
+        "round_limit",
+        "repair_disabled"
+      ],
+      "partial_stop_reasons": [
+        "stage_failed",
+        "patch_rejected",
+        "attempt_budget",
+        "token_budget"
+      ],
+      "required_shared_exports": [
+        "ontology.ttl",
+        "ontology.owl"
+      ],
+      "optional_format_status": "LinkML is separate; unsupported is explicit and does not alone fail common RDF execution, because original A has no common LinkML requirement. Preserve all native format states.",
+      "native_controller_state": "Retain separately. Native V2 partial solely for uncovered typed requirements is not a unique cross-arm execution failure. No valid declared-class RDF graph is failed/zero. Strict table uses this common execution predicate, not V2 self-coverage."
+    },
+    "analysis_contract": {
+      "primary": "Per-model class F1 in prediction_identifier_only view, macro mean of the four predeclared domain/repeat states. Main contrasts V2 minus fresh E10 and V2 minus ordinary review; A remains external baseline.",
+      "property_guard": "Report property P/R/F1 and delta with every class result; a class gain with property decline is a tradeoff, not an unqualified improvement.",
+      "aggregation": "Compute each state P/R/F1 first, then arithmetic macro means with fixed denominator. Do not recompute aggregate F1 from mean P/R. Overall averages give each model/domain/repeat equal weight.",
+      "uncertainty": "Two repeats are descriptive only; repeat macro variation is not domain variance or statistical significance. No automatic expansion regardless of scores.",
+      "quality_boundary": "Author term alignment is not semantic fact accuracy or CQ answerability. Exact reference-supported recovery and reference-unmatched additions are name evidence, not a full semantic error oracle."
+    }
+  },
+  "jobs": [
+    {
+      "job_id": "deepseek-r1-wine-A_original",
+      "cell_id": "deepseek-r1-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-wine-E10_current",
+      "cell_id": "deepseek-r1-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-wine-coverage_v2_full",
+      "cell_id": "deepseek-r1-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-wine-ordinary_review",
+      "cell_id": "deepseek-r1-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-wine-A_original",
+      "cell_id": "qwen-r1-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-wine-E10_current",
+      "cell_id": "qwen-r1-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-wine-coverage_v2_full",
+      "cell_id": "qwen-r1-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-wine-ordinary_review",
+      "cell_id": "qwen-r1-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 1,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-awo-A_original",
+      "cell_id": "deepseek-r1-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-awo-E10_current",
+      "cell_id": "deepseek-r1-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-awo-coverage_v2_full",
+      "cell_id": "deepseek-r1-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r1-awo-ordinary_review",
+      "cell_id": "deepseek-r1-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-awo-A_original",
+      "cell_id": "qwen-r1-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-awo-E10_current",
+      "cell_id": "qwen-r1-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-awo-coverage_v2_full",
+      "cell_id": "qwen-r1-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r1-awo-ordinary_review",
+      "cell_id": "qwen-r1-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 1,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-wine-A_original",
+      "cell_id": "deepseek-r2-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-wine-E10_current",
+      "cell_id": "deepseek-r2-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-wine-coverage_v2_full",
+      "cell_id": "deepseek-r2-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-wine-ordinary_review",
+      "cell_id": "deepseek-r2-wine",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-wine-A_original",
+      "cell_id": "qwen-r2-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-wine-E10_current",
+      "cell_id": "qwen-r2-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-wine-coverage_v2_full",
+      "cell_id": "qwen-r2-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-wine-ordinary_review",
+      "cell_id": "qwen-r2-wine",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "wine",
+      "repeat": 2,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/wine_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-awo-A_original",
+      "cell_id": "deepseek-r2-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-awo-E10_current",
+      "cell_id": "deepseek-r2-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-awo-coverage_v2_full",
+      "cell_id": "deepseek-r2-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "deepseek-r2-awo-ordinary_review",
+      "cell_id": "deepseek-r2-awo",
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-awo-A_original",
+      "cell_id": "qwen-r2-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "A_original",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-awo-E10_current",
+      "cell_id": "qwen-r2-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "E10_current",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-awo-coverage_v2_full",
+      "cell_id": "qwen-r2-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "coverage_v2_full",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    },
+    {
+      "job_id": "qwen-r2-awo-ordinary_review",
+      "cell_id": "qwen-r2-awo",
+      "tag": "qwen",
+      "model": "qwen3.8-flash",
+      "domain": "awo",
+      "repeat": 2,
+      "variant": "ordinary_review",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json"
+    }
+  ],
+  "limits": {
+    "global": {
+      "max_attempts": 320,
+      "total_token_budget": 3360000
+    },
+    "jobs": {
+      "deepseek-r1-wine-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "deepseek-r1-wine-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "deepseek-r1-wine-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r1-wine-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r1-wine-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "qwen-r1-wine-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "qwen-r1-wine-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r1-wine-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r1-awo-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "deepseek-r1-awo-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "deepseek-r1-awo-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r1-awo-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r1-awo-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "qwen-r1-awo-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "qwen-r1-awo-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r1-awo-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r2-wine-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "deepseek-r2-wine-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "deepseek-r2-wine-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r2-wine-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r2-wine-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "qwen-r2-wine-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "qwen-r2-wine-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r2-wine-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r2-awo-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "deepseek-r2-awo-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "deepseek-r2-awo-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "deepseek-r2-awo-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r2-awo-A_original": {
+        "max_attempts": 4,
+        "total_token_budget": 50000
+      },
+      "qwen-r2-awo-E10_current": {
+        "max_attempts": 12,
+        "total_token_budget": 90000
+      },
+      "qwen-r2-awo-coverage_v2_full": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      },
+      "qwen-r2-awo-ordinary_review": {
+        "max_attempts": 12,
+        "total_token_budget": 140000
+      }
+    }
+  },
+  "embedding_limits": {
+    "max_attempts": 100,
+    "total_token_budget": 100000
+  }
+}

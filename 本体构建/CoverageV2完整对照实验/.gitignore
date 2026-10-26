@@ -1,0 +1,3 @@
+outputs/
+*.raw.txt
+__pycache__/

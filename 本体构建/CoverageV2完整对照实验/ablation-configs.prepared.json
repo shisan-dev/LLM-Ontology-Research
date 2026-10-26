@@ -1,0 +1,74 @@
+{
+  "full": {
+    "relation_requirements": true,
+    "decision_audit": true,
+    "candidate_reopen": true,
+    "taxonomy": true,
+    "targeted_repair": true,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  },
+  "without_relation_requirements": {
+    "relation_requirements": false,
+    "decision_audit": true,
+    "candidate_reopen": true,
+    "taxonomy": true,
+    "targeted_repair": true,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  },
+  "without_decision_audit": {
+    "relation_requirements": true,
+    "decision_audit": false,
+    "candidate_reopen": true,
+    "taxonomy": true,
+    "targeted_repair": true,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  },
+  "without_candidate_reopen": {
+    "relation_requirements": true,
+    "decision_audit": true,
+    "candidate_reopen": false,
+    "taxonomy": true,
+    "targeted_repair": true,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  },
+  "without_taxonomy": {
+    "relation_requirements": true,
+    "decision_audit": true,
+    "candidate_reopen": true,
+    "taxonomy": false,
+    "targeted_repair": true,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  },
+  "without_targeted_repair": {
+    "relation_requirements": true,
+    "decision_audit": true,
+    "candidate_reopen": true,
+    "taxonomy": true,
+    "targeted_repair": false,
+    "repair_rounds": 2,
+    "max_attempts": 12,
+    "total_token_budget": 140000,
+    "max_output_tokens": 12288,
+    "stage_retries": 1
+  }
+}
