@@ -118,6 +118,13 @@
       "aggregation": "Compute each state P/R/F1 first, then arithmetic macro means with fixed denominator. Do not recompute aggregate F1 from mean P/R. Overall averages give each model/domain/repeat equal weight.",
       "uncertainty": "Two repeats are descriptive only; repeat macro variation is not domain variance or statistical significance. No automatic expansion regardless of scores.",
       "quality_boundary": "Author term alignment is not semantic fact accuracy or CQ answerability. Exact reference-supported recovery and reference-unmatched additions are name evidence, not a full semantic error oracle."
+    },
+    "implementation_version": {
+      "branch": "codex/coverage-v2-full",
+      "code_commit": "3478f07391bf1883a7a61d2806e22ff645b580f5",
+      "code_tree": "e23dfd76efa0a5811b4e294c5280cee704c19ecc",
+      "legacy_commit": "3d02bc3eb6b31c2d049ef2a58d03e2ef0f6f37d7",
+      "note": "Source milestone before live smoke; exact runtime file hashes and separately frozen phase config are authoritative. Later report-only commits do not change generation code."
     }
   },
   "jobs": [
