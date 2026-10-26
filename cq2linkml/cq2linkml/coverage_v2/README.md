@@ -19,11 +19,22 @@ result = run_coverage_v2(client, cqs, source_text, out_dir, CoverageV2Config())
 `candidate_reopen=True`, `taxonomy=True`, `targeted_repair=True`, `repair_rounds=2`
 (0..2), `max_attempts=12` (1..12), `total_token_budget=140000`,
 `max_output_tokens=12288` (1..12288), `stage_retries=1` (0..2).
-All attempts, including transport/schema retries, share both caps. Before each call,
-reserve UTF-8 input bytes (a conservative token upper bound) plus maximum output;
-charge actual usage when available, otherwise charge that entire reservation.
-Provider-reported actual overruns are recorded and stop the run. Unknown usage is
-reported, never treated as zero. No forced calls are made after covered/no-op inputs.
+The controller counts each `client.complete()` invocation as **one logical attempt**.
+Its transport/schema retries invoke `complete()` again and share the controller's
+attempt/token caps. The client must make at most one physical request per invocation
+unless an external authoritative limiter separately caps every physical dispatch,
+including hidden/internal retries, and the adapter returns aggregated actual usage
+including those retries and failed requests. The current CLI `LLMClient.complete()`
+has one network dispatch and no internal network retry; a cache hit may dispatch none.
+Experiment physical-request totals and physical/global token budgets must come from
+that external limiter, not the controller's logical-attempt counter.
+
+Before each logical call, reserve UTF-8 input bytes (a conservative token upper bound)
+plus maximum output; charge client-reported usage when available, otherwise charge
+that entire reservation. Reported actual overruns are recorded and stop the run.
+Unknown usage is reported, never treated as zero. An exception without returned usage
+receives a conservative reservation charge; that is not authoritative accounting for
+an adapter's hidden physical requests. No forced calls are made after covered/no-op inputs.
 
 Public helpers:
 
@@ -139,7 +150,8 @@ in the patch and mapping reports.
 Same response contract as ambiguous audit. This call is made only when the accepted
 patch leaves missing/uncertain requirements and `decision_audit=True`. Deterministic
 post-patch validation always runs. At most one audit/reopen/patch/review occurs per
-round, at most two rounds, at most ten successful stages and twelve total attempts.
+round, at most two rounds, at most ten successful stages and twelve controller-level
+`complete()` attempts. This does not independently cap an adapter's hidden requests.
 
 ## Returned result and persisted files
 
@@ -169,9 +181,15 @@ Under the supplied `out_dir` (pipeline uses `<run>/stage_tbox/`):
 - `round_N_decision_proposals.json`, `round_N_candidate_proposals.json`,
   `round_N_candidate_admission.json`, `round_N_patch.json`, `round_N_patch_audit.json`,
   `round_N_migration_proposals.json`, `round_N_review_proposals.json` when reached.
-- `result.json` is the machine-readable final run result; `usage.json` records attempts,
-  charges, unknown usage, reservations and overrun status. Never infer success from the
-  existence of a draft alone. Rejected/failed patches do not overwrite the last valid draft.
+- `result.json` is the machine-readable final run result; its `usage` and `usage.json`
+  expose controller accounting. `attempts` counts `complete()` invocations, including
+  controller-level retries; `records[].attempt` uses that same logical index.
+  `tokens_charged` and `records[].charged` use the client-returned usage or conservative
+  reservation, with `unknown_usage_attempts`, reservations and `over_budget` recorded.
+  These fields do not independently measure physical requests or tokens hidden inside
+  an adapter. Use the external limiter's ledger for authoritative experiment physical
+  totals. Never infer success from the existence of a draft alone. Rejected/failed
+  patches do not overwrite the last valid draft.
 
 CLI: `--tbox-strategy coverage-v2-full`; independent opt-outs are
 `--coverage-v2-no-relation-requirements`, `--coverage-v2-no-decision-audit`,

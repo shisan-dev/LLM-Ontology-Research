@@ -191,3 +191,31 @@ candidate adoption and partial-review-failure sequences.
    must use one shared, predeclared execution predicate; it must not give only V2
    an extra self-coverage acceptance gate. This task exposes the native controller
    state and does not choose or change the cross-arm failure/scoring policy.
+
+
+## Fix round 1: P2 logical/physical budget contract
+
+Status: DONE. Documentation-only correction following `task-2-review.md` P2; no runtime
+behavior, transport, tests, root progress/protocol, or live requests changed.
+
+The README now explicitly defines one `complete()` invocation as one **logical**
+controller attempt. Controller-level retries share its caps, but an adapter's hidden
+physical retries are not observable/countable through this protocol. The adapter must
+make at most one physical request per invocation, or use an external authoritative
+limiter covering every physical dispatch/internal retry and aggregate actual usage
+(including failed attempts). Physical experiment totals/global budgets come from that
+limiter. The unchanged CLI client has one network dispatch and no hidden network retry;
+cache hits can dispatch none.
+
+README result-file documentation now labels `usage.attempts` and `records[].attempt`
+as logical-call counts and `tokens_charged`/`records[].charged` as returned-usage or
+conservative-reservation charges. An exception with no returned usage remains an
+unknown conservative charge and cannot establish physical-token totals. This clarification
+supersedes any broader reading of the original report's “twelve total attempts” and
+“every call/retry” wording; those refer to controller-level `complete()` attempts only.
+
+Validation: checked the focused README/report diff and `git diff --check` (exit 0).
+Existing focused tests exercise controller calls, retries and usage/reservations; they
+never establish a physical-network guarantee. Prior evidence remains 42 focused passed,
+207 full passed with one existing warning. This fix changes documentation only, so no
+suite rerun or live/physical transport validation was required or claimed.
