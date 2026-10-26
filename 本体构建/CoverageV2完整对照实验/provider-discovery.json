@@ -11,5 +11,18 @@
   ],
   "embedding_model": "qwen3.7-text-embedding-flash",
   "embedding_advertised": true,
-  "note": "Directory availability only; not evidence of successful generation/embedding."
+  "note": "Directory availability only; not evidence of successful generation/embedding.",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "models": [
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "advertised": true
+    },
+    {
+      "id": "qwen3.8-flash",
+      "advertised": true
+    }
+  ],
+  "credential_source": "previous user-authorized session credential; memory only",
+  "completion_access_not_yet_tested": true
 }
