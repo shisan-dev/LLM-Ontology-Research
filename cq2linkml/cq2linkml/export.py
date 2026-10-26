@@ -11,6 +11,7 @@ from pathlib import Path
 from rdflib import Graph, Namespace, RDF, RDFS, OWL, Literal, XSD
 
 from .schema import IntermediateModel
+from .taxonomy import require_exportable_taxonomy
 from .property_identity import export_property_ids, inverse_export_id
 
 # 基础 IRI（实际使用中可配置）
@@ -37,6 +38,7 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
         raise ValueError(f'Unknown label mode: {label_mode}')
     if label_mode == 'identifier' and language != 'en':
         raise ValueError('Identifier labels require language="en".')
+    require_exportable_taxonomy(im, format="owl")
     g = Graph()
     ns = Namespace(base_iri)
     SKOS = Namespace("http://www.w3.org/2004/02/skos/core#")
@@ -68,6 +70,9 @@ def export_owl(im: IntermediateModel, base_iri: str = DEFAULT_BASE,
         if not is_en:
             for alias in cls.aliases:
                 g.add((uri, SKOS.altLabel, Literal(alias, lang="zh")))
+
+    for edge in im.subclasses:
+        g.add((ns[edge.child], RDFS.subClassOf, ns[edge.parent]))
 
     # ---------- 对象属性 ----------
     for prop in im.object_properties:
@@ -209,6 +214,7 @@ def save_schema_mapping(im: IntermediateModel, out_dir: Path):
                          "evidence_ids": c.evidence_ids,
                          "support_status": c.support_status}
                         for c in im.constraints],
+        "subclasses": [edge.model_dump() for edge in im.subclasses],
         "unresolved": [u.model_dump() for u in im.unresolved],
     }
     (out_dir / "schema_mapping.json").write_text(

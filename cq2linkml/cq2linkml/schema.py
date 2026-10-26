@@ -83,6 +83,14 @@ class EvidenceItem(BaseModel):
     source_cq_id: str = ""
 
 
+class SubclassDef(BaseModel):
+    """Explicit child -> parent axiom; identifiers are never translated."""
+    child: str = Field(min_length=1)
+    parent: str = Field(min_length=1)
+    evidence_items: list[EvidenceItem] = Field(default_factory=list)
+    source_cq_ids: list[str] = Field(default_factory=list)
+
+
 class UnresolvedItem(BaseModel):
     """待确认项"""
     element: str = ""
@@ -100,6 +108,7 @@ class TBoxFragment(BaseModel):
     evidence_id: list[str] = Field(default_factory=list)  # 此片段的证据来源段落 ID
     classes: list[ClassDef] = Field(min_length=1)
     unresolved: list[UnresolvedItem] = Field(default_factory=list)
+    subclasses: list[SubclassDef] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -220,6 +229,7 @@ class IntermediateModel(BaseModel):
     data_properties: list[IDataProperty] = Field(default_factory=list)
     constraints: list[IConstraint] = Field(default_factory=list)
     unresolved: list[IUnresolved] = Field(default_factory=list)
+    subclasses: list[SubclassDef] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

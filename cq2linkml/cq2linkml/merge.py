@@ -19,10 +19,11 @@ from pathlib import Path
 import yaml
 
 from .inverses import pair_inverses
+from .taxonomy import linkml_parent_map, TaxonomyValidationError, validate_taxonomy
 from .property_identity import export_property_ids, inverse_export_id
 
 from .schema import (PRIMITIVES, TBoxFragment, IntermediateModel,
-                     IClass, IObjectProperty, IDataProperty, IConstraint, IUnresolved)
+                     IClass, IObjectProperty, IDataProperty, IConstraint, IUnresolved, SubclassDef)
 
 
 # ontogpt 包内 core.yaml 的位置（NamedEntity 的定义来源）
@@ -47,9 +48,17 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
     """
     classes_map: dict[str, dict] = {}  # name -> 聚合信息
     unresolved_list: list[dict] = []
+    subclass_map: dict[tuple[str, str], SubclassDef] = {}
 
     for frag_idx, frag in enumerate(fragments):
         cq_id = f"CQ-{frag_idx + 1:03d}"
+        for edge in frag.subclasses:
+            key = (edge.child, edge.parent)
+            merged = subclass_map.setdefault(key, SubclassDef(child=edge.child, parent=edge.parent))
+            merged.source_cq_ids = sorted(set(merged.source_cq_ids + edge.source_cq_ids + [cq_id]))
+            for evidence in edge.evidence_items:
+                if evidence not in merged.evidence_items:
+                    merged.evidence_items.append(evidence.model_copy(deep=True))
         for cls in frag.classes:
             if cls.name not in classes_map:
                 classes_map[cls.name] = {
@@ -255,6 +264,7 @@ def fragments_to_intermediate(fragments: list[TBoxFragment]) -> tuple[Intermedia
         data_properties=data_properties,
         constraints=constraints,
         unresolved=unresolved,
+        subclasses=[subclass_map[key] for key in sorted(subclass_map)],
     )
 
     # T3: 术语归一化与引用重写
@@ -340,6 +350,7 @@ def build_linkml(im: IntermediateModel,
     if grounding is None:
         grounding = {}
 
+    parents = linkml_parent_map(im)
     export_ids = export_property_ids(im)
 
     # 按类聚合属性
@@ -397,6 +408,8 @@ def build_linkml(im: IntermediateModel,
         class_def = {
             "attributes": attr_defs,
         }
+        if cls.id in parents:
+            class_def["is_a"] = parents[cls.id]
         if cls.definition:
             class_def["description"] = cls.definition
         classes[cls.id] = class_def
@@ -450,6 +463,8 @@ def assemble(fragments: list[TBoxFragment], out_dir: Path,
         "object_properties": len(im.object_properties),
         "data_properties": len(im.data_properties),
         "constraints": len(im.constraints),
+        "subclasses": len(im.subclasses),
+        "taxonomy_issues": validate_taxonomy(im),
         "inverse_pairs": inverse_pairs_log,
         "unresolved": [u.model_dump() for u in im.unresolved],
     }
@@ -461,7 +476,12 @@ def assemble(fragments: list[TBoxFragment], out_dir: Path,
         json.dumps(term_mapping, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # 生成 LinkML 模板
-    yaml_text = build_linkml(im, template_id, template_name, grounding)
+    try:
+        yaml_text = build_linkml(im, template_id, template_name, grounding)
+    except TaxonomyValidationError as exc:
+        (stage / "linkml_export_report.json").write_text(
+            json.dumps(exc.report, ensure_ascii=False, indent=2), encoding="utf-8")
+        raise
     template_path = out_dir / "template.yaml"
     template_path.write_text(yaml_text, encoding="utf-8")
 
