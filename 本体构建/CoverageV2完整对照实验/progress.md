@@ -15,3 +15,5 @@ Task2审查已PASS，逻辑调用计数与物理重试限流的文档边界已�
 Task3软件2a34aba5已交付审查：223相关Python检查、最新17项harness、8项Node本地HTTP、npm test通过。离线32失败fixture仅验证分母和归零，不作为模型结果。19:33再次GET /models为200，指定模型与嵌入标识仍可见；未发E11生成/嵌入请求。
 
 smoke-v1仅完成冻结准备，Node REPL启动因process全局缺失失败；0物理请求、0排队请求、driver未启动。记录在outputs/smoke-v1/startup-failure.json，旧lock与产物保留。bc3c2e02已用UUID锁owner修复，专项先RED后GREEN；复查后新smoke-v2，累计冒烟预算仍未消耗。
+
+真实smoke-v2完成四组：14生成请求/96,276tokens，2嵌入请求/99tokens，未知用量0。四组共享TTL/XML/ID导出、8主评分+8严格评分、预算及冻结检查通过，人工检查已绑定229文件快照。正式formal-v1已冻结32状态，尚未因分数改变配置；smoke不并入主表。

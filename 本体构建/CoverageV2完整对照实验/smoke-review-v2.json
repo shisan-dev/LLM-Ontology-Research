@@ -1,0 +1,7 @@
+{
+  "reviewed": true,
+  "smoke_output": "/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验/outputs/smoke-v2",
+  "protocol_sha256": "064289aa90c1141a8d06708eaf044c601bcedf5b1333742191bc1ada6a59f8f4",
+  "artifact_snapshot_sha256": "1230cd989373740eb10d62cbebc48f19806ca2e89fd78e09ced9213471898293",
+  "notes": "Root inspected all four independent real gateway arms, 14 consistent requested/served-model responses, valid TTL/RDFXML/non-label identity checks, eight raw/ID and eight strict scores, and exact budget receipts. Generation 96276 tokens, embeddings99, no unknown usage. V2 native partial/no_op preserved independently of completed execution. Scores were not used as a smoke selection gate. Startup-only smoke-v1 had zero dispatch and remains archived."
+}
