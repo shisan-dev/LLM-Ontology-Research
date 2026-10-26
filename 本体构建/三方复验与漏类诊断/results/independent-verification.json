@@ -1,0 +1,156 @@
+{
+  "score_rows": 48,
+  "primary_states": 24,
+  "success": 23,
+  "all_summary_means_and_repeat_sd_recomputed": true,
+  "identifier_nonlabel_graphs_preserved": 23,
+  "pinned_dataset_files_unchanged": 30,
+  "protected_main_files_unchanged": 46,
+  "common_success_supplement": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "view": "original",
+      "baseline": "A_original",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0,
+      "baseline_class_f1": 0.7857142857142857,
+      "candidate_property_f1": 0.0,
+      "baseline_property_f1": 0.281225
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "view": "original",
+      "baseline": "cq_direct",
+      "pairs": 3,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0,
+      "baseline_class_f1": 0.2553366174055829,
+      "candidate_property_f1": 0.0,
+      "baseline_property_f1": 0.16116666666666668
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "view": "prediction_identifier_only",
+      "baseline": "A_original",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.8455091714104996,
+      "baseline_class_f1": 0.7857142857142857,
+      "candidate_property_f1": 0.389675,
+      "baseline_property_f1": 0.281225
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "view": "prediction_identifier_only",
+      "baseline": "cq_direct",
+      "pairs": 3,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.8162344507695551,
+      "baseline_class_f1": 0.5602800103707545,
+      "candidate_property_f1": 0.37143333333333334,
+      "baseline_property_f1": 0.16116666666666668
+    },
+    {
+      "model": "qwen3.8-flash",
+      "view": "original",
+      "baseline": "A_original",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.7380538302277433,
+      "baseline_class_f1": 0.6631469979296066,
+      "candidate_property_f1": 0.294375,
+      "baseline_property_f1": 0.33745
+    },
+    {
+      "model": "qwen3.8-flash",
+      "view": "original",
+      "baseline": "cq_direct",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.7380538302277433,
+      "baseline_class_f1": 0.46698634698634695,
+      "candidate_property_f1": 0.294375,
+      "baseline_property_f1": 0.154325
+    },
+    {
+      "model": "qwen3.8-flash",
+      "view": "prediction_identifier_only",
+      "baseline": "A_original",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.7380538302277433,
+      "baseline_class_f1": 0.6631469979296066,
+      "candidate_property_f1": 0.294375,
+      "baseline_property_f1": 0.33745
+    },
+    {
+      "model": "qwen3.8-flash",
+      "view": "prediction_identifier_only",
+      "baseline": "cq_direct",
+      "pairs": 4,
+      "planned_pairs": 4,
+      "candidate_class_f1": 0.7380538302277433,
+      "baseline_class_f1": 0.46698634698634695,
+      "candidate_property_f1": 0.294375,
+      "baseline_property_f1": 0.154325
+    }
+  ],
+  "usage_by_model_method": {
+    "deepseek-v4.1-flash-1017 / A_original": {
+      "requests": 8,
+      "reported_tokens": 20194,
+      "unknown_usage": 0
+    },
+    "deepseek-v4.1-flash-1017 / cq_direct": {
+      "requests": 24,
+      "reported_tokens": 23803,
+      "unknown_usage": 0
+    },
+    "deepseek-v4.1-flash-1017 / requirements_generic": {
+      "requests": 12,
+      "reported_tokens": 63253,
+      "unknown_usage": 0
+    },
+    "qwen3.8-flash / A_original": {
+      "requests": 8,
+      "reported_tokens": 18214,
+      "unknown_usage": 0
+    },
+    "qwen3.8-flash / cq_direct": {
+      "requests": 24,
+      "reported_tokens": 18721,
+      "unknown_usage": 0
+    },
+    "qwen3.8-flash / requirements_generic": {
+      "requests": 14,
+      "reported_tokens": 66658,
+      "unknown_usage": 0
+    }
+  },
+  "failures": [
+    {
+      "tag": "deepseek",
+      "model": "deepseek-v4.1-flash-1017",
+      "domain": "awo",
+      "repeat": 1,
+      "cell_id": "deepseek-e10r1-awo",
+      "cq_file": "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/competency_question/awo_cq2onto_cqs.json",
+      "variant": "cq_direct",
+      "state": "failed",
+      "output": "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/三方复验与漏类诊断/outputs/cells/deepseek-e10r1-awo/cq_direct",
+      "cq_sha256": "93beca4a263aed32fdab66be8e5dd4ac0969d460d11bb5a2f3aaed8e5649932d",
+      "error": "ValueError: LinkML template invalid: 类 EatingEvent 属性 foodItem 的 range 'Animal, Plant, PlantPart' 未定义（悬空引用）。",
+      "request_ids": [
+        "deepseek-e10r1-awo-cq_direct__001",
+        "deepseek-e10r1-awo-cq_direct__002",
+        "deepseek-e10r1-awo-cq_direct__003",
+        "deepseek-e10r1-awo-cq_direct__004",
+        "deepseek-e10r1-awo-cq_direct__005",
+        "deepseek-e10r1-awo-cq_direct__006",
+        "deepseek-e10r1-awo-cq_direct__007"
+      ]
+    }
+  ],
+  "boundary": "Software/arithmetic and graph preservation only; exact term or semantic name similarity does not prove factual accuracy or answerability."
+}
