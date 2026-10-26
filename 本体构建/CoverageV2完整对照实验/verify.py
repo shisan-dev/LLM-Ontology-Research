@@ -8,7 +8,7 @@ import harness as h
 from rdflib.compare import isomorphic
 
 
-def check(out, require_scores=True):
+def check(out, require_scores=True, *, write=True):
     out = Path(out)
     errors = []
     warnings = []
@@ -140,7 +140,8 @@ def check(out, require_scores=True):
         "total_tokens_charged": total + embed_tokens,
         "semantic_accuracy": "not_established_by_software_verification",
     }
-    h.save(out / "verification.json", report)
+    if write:
+        h.save(out / "verification.json", report)
     return report
 
 

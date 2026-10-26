@@ -1,6 +1,8 @@
 """Prepare/freeze and dispatch isolated E11 state interpreters. No keys, no gold in children."""
 
 import argparse
+import hashlib
+import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import random
@@ -23,6 +25,9 @@ def phase_config(p, phase):
     prefix = "smoke" if smoke else "formal"
     return {
         "phase": phase,
+        "provider_base_url": h.read(h.ROOT / "provider-discovery.json")[
+            "base_url"
+        ].rstrip("/"),
         "protocol": p,
         "jobs": jobs,
         "limits": {
@@ -42,6 +47,30 @@ def phase_config(p, phase):
     }
 
 
+def smoke_artifact_snapshot(smoke):
+    """Hash the completed artifact set root actually inspected; no score gate."""
+    smoke = Path(smoke)
+    files = {
+        str(p.relative_to(smoke)): h.digest(p)
+        for p in sorted(smoke.rglob("*"))
+        if p.is_file() and not p.name.endswith((".tmp", ".lock"))
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return {"sha256": fingerprint, "files": files}
+
+
+def _usage_tokens(usage):
+    usage = usage or {}
+    total = usage.get("total_tokens")
+    if type(total) is int and total >= 0:
+        return total
+    a = usage.get("prompt_tokens", usage.get("input_tokens"))
+    b = usage.get("completion_tokens", usage.get("output_tokens"))
+    return a + b if type(a) is int and a >= 0 and type(b) is int and b >= 0 else None
+
+
 def validate_smoke_review(path, protocol):
     if not path:
         raise ValueError(
@@ -52,16 +81,141 @@ def validate_smoke_review(path, protocol):
         h.ROOT / "protocol-draft.json"
     ):
         raise ValueError("Smoke review missing or protocol changed")
-    smoke = Path(review["smoke_output"])
+    smoke = Path(review["smoke_output"]).resolve()
     config = h.read(smoke / "phase.json")
-    if config["phase"] != "smoke":
-        raise ValueError("Review must refer to separate smoke")
+    expected = phase_config(protocol, "smoke")
+    if config != expected or h.read(smoke / "planned-jobs.json") != expected["jobs"]:
+        raise ValueError(
+            "Smoke must use the fixed four-arm design, model, provider and budgets"
+        )
+    if (smoke / "transport/pump.lock").exists() or (
+        smoke / "evaluation/embedding.lock"
+    ).exists():
+        raise ValueError("Smoke transport must be stopped before manual review")
+    phase_state = (
+        h.read(smoke / "transport/phase-state.json")
+        if (smoke / "transport/phase-state.json").exists()
+        else {}
+    )
+    if (smoke / "transport/halt.json").exists() or phase_state.get("halt"):
+        raise ValueError(
+            "Fatal smoke transport halt requires review/correction before formal admission"
+        )
     h.check_freeze(smoke / "frozen-inputs.json")
-    if h.read(smoke / "verification.json").get("passed") is not True:
-        raise ValueError("Smoke software/output verification not passed")
-    scores = h.read(smoke / "evaluation/scored.json")
-    if len(scores) != 8:
-        raise ValueError("All four smoke arms and both views must be inspected")
+    h.check_freeze(smoke / "generation-inputs.json")
+    from verify import check
+
+    recomputed = check(smoke, require_scores=True, write=False)
+    if not recomputed["passed"] or h.read(smoke / "verification.json") != recomputed:
+        raise ValueError(
+            "Smoke artifacts/physical budgets no longer match successful verification"
+        )
+    runs = h.read(smoke / "runs.json")
+    h.require_complete(runs, expected["jobs"])
+    by_id = {r["job_id"]: r for r in runs}
+    jobs = {j["job_id"]: j for j in expected["jobs"]}
+    ledger_path = smoke / "transport/ledger.json"
+    if not ledger_path.exists():
+        raise ValueError("Real four-arm smoke requires physical dispatch receipts")
+    ledger = h.read(ledger_path)
+    served = set()
+    base_url = expected["provider_base_url"]
+    for rid, receipt in ledger.items():
+        job = jobs.get(receipt.get("job_id"))
+        if not job or not receipt.get("finished") or receipt.get("request_id") != rid:
+            raise ValueError("Invalid physical smoke receipt identity/completion")
+        if receipt.get("fatal_reason") or receipt.get("http_status") in (401, 403):
+            raise ValueError(
+                "Fatal physical smoke receipt requires correction before formal admission"
+            )
+        directory = smoke / "transport/requests" / rid
+        request = h.read(directory / "request.json")
+        response = h.read(directory / "response.json")
+        provider = h.read(directory / "provider.json")
+        if (
+            request.get("job_id") != job["job_id"]
+            or request.get("model") != job["model"]
+            or receipt.get("requested_model") != job["model"]
+            or receipt.get("base_url") != base_url
+        ):
+            raise ValueError(
+                "Smoke receipt model/provider does not match frozen requested service"
+            )
+        if (
+            type(request.get("max_tokens")) is not int
+            or not 1 <= request["max_tokens"] <= protocol["max_output_tokens"]
+        ):
+            raise ValueError("Invalid smoke output request cap")
+        reservation = len(request["prompt"].encode("utf-8")) + request["max_tokens"]
+        used = _usage_tokens(receipt.get("usage"))
+        if (
+            receipt.get("reservation") != reservation
+            or receipt.get("charged") != (reservation if used is None else used)
+            or receipt.get("unknown") != (used is None)
+        ):
+            raise ValueError("Smoke receipt charge/reservation mismatch")
+        for key in (
+            "status",
+            "http_status",
+            "requested_model",
+            "served_model",
+            "usage",
+            "error",
+            "unknown_outcome",
+            "base_url",
+        ):
+            if response.get("meta", {}).get(key) != receipt.get(key):
+                raise ValueError(
+                    "Smoke response metadata differs from authoritative receipt"
+                )
+        if receipt.get("served_model") not in (None, job["model"]):
+            raise ValueError("Smoke served model mismatch")
+        if receipt.get("status") == "ok":
+            choices = provider.get("choices", [])
+            content = choices[0].get("message", {}).get("content") if choices else None
+            if (
+                receipt.get("http_status") != 200
+                or receipt.get("served_model") != job["model"]
+                or provider.get("model") != job["model"]
+                or not isinstance(content, str)
+                or response.get("raw") != content
+                or provider.get("usage") != receipt.get("usage")
+                or response["meta"].get("finish_reason")
+                != choices[0].get("finish_reason")
+            ):
+                raise ValueError(
+                    "Smoke successful served-model/provider/response evidence is inconsistent"
+                )
+            served.add(job["job_id"])
+    if served != set(jobs):
+        raise ValueError(
+            "Each of the four smoke arms requires an actual confirmed served-model physical receipt"
+        )
+    for job_id, job in jobs.items():
+        row = by_id[job_id]
+        directory = smoke / "cells" / job_id
+        if (
+            row.get("state") not in {"success", "partial", "failed"}
+            or Path(row.get("output", "")).resolve() != directory
+            or h.read(directory / "run.json") != row
+            or any(row.get(k) != v for k, v in job.items())
+        ):
+            raise ValueError(
+                "Smoke run state/artifacts do not match the inspected fixed arm"
+            )
+    for filename in ("scored.json", "strict-scored.json"):
+        for score in h.read(smoke / "evaluation" / filename):
+            row = by_id[score["job_id"]]
+            if any(
+                score.get(k) != row.get(k)
+                for k in ("state", "model", "domain", "repeat", "variant")
+            ):
+                raise ValueError("Smoke score identity/state differs from run artifact")
+    snapshot = smoke_artifact_snapshot(smoke)
+    if review.get("artifact_snapshot_sha256") != snapshot["sha256"]:
+        raise ValueError(
+            "Inspected smoke artifact snapshot changed or was not bound to review"
+        )
     return review
 
 

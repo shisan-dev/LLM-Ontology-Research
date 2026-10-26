@@ -412,3 +412,183 @@ def test_actual_prepare_keeps_gold_and_cache_out_of_generation_guard(tmp_path):
     assert any(p.endswith("/concept/eval_concept.py") for p in full)
     assert any(p.endswith("/property/eval_property.py") for p in full)
     assert not (tmp_path / "formal-manifest.json").exists()
+
+
+# Synthetic artifacts exercise admission policy only; they are never a live smoke.
+def _review_smoke_bundle(tmp_path, physical=True):
+    import run
+    import verify
+
+    p = h.read(ROOT / "protocol-draft.json")
+    phase = run.phase_config(p, "smoke")
+    out = tmp_path / "smoke"
+    h.save(out / "phase.json", phase)
+    h.save(out / "frozen-inputs.json", {"files": {}})
+    h.save(out / "generation-inputs.json", {"files": {}})
+    h.save(out / "planned-jobs.json", phase["jobs"])
+    rows = []
+    ledger = {}
+    base = h.read(ROOT / "provider-discovery.json")["base_url"]
+    for job in phase["jobs"]:
+        directory = out / "cells" / job["job_id"]
+        row = {
+            **job,
+            "state": "failed",
+            "output": str(directory),
+            "controller_state": "failed",
+            "stop_reason": "stage_failed",
+        }
+        rows.append(row)
+        h.save(directory / "run.json", row)
+        if physical:
+            rid = job["job_id"] + "-001"
+            request = {
+                "job_id": job["job_id"],
+                "model": job["model"],
+                "prompt": "p",
+                "max_tokens": 10,
+                "temperature": 0.1,
+            }
+            raw = "invalid generation JSON in a test fixture"
+            receipt = {
+                "status": "ok",
+                "requested_model": job["model"],
+                "served_model": job["model"],
+                "http_status": 200,
+                "usage": {"total_tokens": 10},
+                "elapsed_ms": 1,
+                "error": "",
+                "unknown_outcome": False,
+                "base_url": base,
+            }
+            ledger[rid] = {
+                **receipt,
+                "request_id": rid,
+                "job_id": job["job_id"],
+                "reservation": 11,
+                "charged": 10,
+                "unknown": False,
+                "started": "2026-10-26T00:00:00Z",
+                "finished": "2026-10-26T00:00:01Z",
+            }
+            d = out / "transport/requests" / rid
+            h.save(d / "request.json", request)
+            h.save(
+                d / "provider.json",
+                {
+                    "model": job["model"],
+                    "usage": receipt["usage"],
+                    "choices": [{"message": {"content": raw}, "finish_reason": "stop"}],
+                },
+            )
+            h.save(
+                d / "response.json",
+                {"raw": raw, "meta": {**receipt, "finish_reason": "stop"}},
+            )
+    h.save(out / "runs.json", rows)
+    if physical:
+        h.save(out / "transport/ledger.json", ledger)
+    for filename, policy in [
+        ("scored.json", "graph_available"),
+        ("strict-scored.json", "strict_execution"),
+    ]:
+        h.save(
+            out / "evaluation" / filename,
+            [
+                {
+                    **row,
+                    "representation": view,
+                    "score_policy": policy,
+                    **{m: 0 for m in h.METRICS},
+                }
+                for row in rows
+                for view in p["score_views"]
+            ],
+        )
+    assert verify.check(out)["passed"]
+    return out
+
+
+def _bind_review(out, path):
+    import hashlib
+
+    files = {
+        str(p.relative_to(out)): h.digest(p)
+        for p in sorted(out.rglob("*"))
+        if p.is_file() and not p.name.endswith((".tmp", ".lock"))
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    h.save(
+        path,
+        {
+            "reviewed": True,
+            "smoke_output": str(out),
+            "protocol_sha256": h.digest(ROOT / "protocol-draft.json"),
+            "artifact_snapshot_sha256": fingerprint,
+        },
+    )
+
+
+def test_formal_gate_rejects_zero_dispatch_reviewed_fixture(tmp_path):
+    import run
+
+    out = _review_smoke_bundle(tmp_path, False)
+    review = tmp_path / "review.json"
+    _bind_review(out, review)
+    with pytest.raises(ValueError, match="physical|receipt"):
+        run.validate_smoke_review(review, h.read(ROOT / "protocol-draft.json"))
+
+
+def test_formal_gate_accepts_four_served_arms_even_when_generation_failed(tmp_path):
+    import run
+
+    out = _review_smoke_bundle(tmp_path)
+    review = tmp_path / "review.json"
+    _bind_review(out, review)
+    assert (
+        run.validate_smoke_review(review, h.read(ROOT / "protocol-draft.json"))[
+            "reviewed"
+        ]
+        is True
+    )
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "missing_arm",
+        "wrong_served_model",
+        "wrong_base_url",
+        "changed_inspected_artifact",
+    ],
+)
+def test_formal_gate_rejects_inconsistent_receipts_or_changed_inspected_artifacts(
+    tmp_path, defect
+):
+    import run
+
+    out = _review_smoke_bundle(tmp_path)
+    review = tmp_path / "review.json"
+    ledger = h.read(out / "transport/ledger.json")
+    rid = next(iter(ledger))
+    if defect == "missing_arm":
+        del ledger[rid]
+    if defect == "wrong_served_model":
+        ledger[rid]["served_model"] = "other"
+    if defect == "wrong_base_url":
+        ledger[rid]["base_url"] = "https://other.invalid/v1"
+    if defect != "changed_inspected_artifact":
+        h.save(out / "transport/ledger.json", ledger)
+        import verify
+
+        verify.check(out)
+    _bind_review(out, review)
+    if defect == "changed_inspected_artifact":
+        response = out / "transport/requests" / rid / "provider.json"
+        value = h.read(response)
+        value["changed_after_manual_review"] = True
+        h.save(response, value)
+    with pytest.raises(ValueError):
+        run.validate_smoke_review(review, h.read(ROOT / "protocol-draft.json"))

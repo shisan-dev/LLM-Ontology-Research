@@ -103,7 +103,7 @@ Smoke includes **all four arms**, wine, DeepSeek, repeat 0; global 40 attempts/4
 Root writes a concrete review receipt only after inspecting smoke, e.g. `smoke-review-v1.json`:
 
 ```json
-{"reviewed":true,"smoke_output":"/absolute/path/to/outputs/smoke-v1","protocol_sha256":"SHA256 of the current protocol-draft.json","notes":"Inspected all four independent arms, provider and budget receipts, exports, score pipeline and failures"}
+{"reviewed":true,"smoke_output":"/absolute/path/to/outputs/smoke-v1","protocol_sha256":"SHA256 of the current protocol-draft.json","artifact_snapshot_sha256":"SHA256 returned by smoke_artifact_snapshot after inspection","notes":"Inspected all four independent arms, provider and budget receipts, exports, score pipeline and failures"}
 ```
 
 Then:
@@ -128,3 +128,48 @@ The archive deliberately omits provider responses. Root handles final analysis/m
 - Unknown embedding or generation outcomes fail closed. Explicit negative provider responses are not internally retried by the Node pump; any allowed controller retry is a separately capped physical request. There is no hidden retry outside the authoritative ledger.
 - V2 alternatives/missing requirements remain unverified native coverage findings even when common execution completes normally. LinkML multiple parents remain explicitly unsupported; required common TTL/RDFXML preserve the graph.
 - Generated Chinese archive wording explicitly leaves manual semantic review unfinished. Root must assess C-B and C-D side by side and report property regressions alongside class gains. Existing macro means/deltas are descriptive, not statistical or generalization claims.
+
+
+## Fix round 1 — four Important review findings
+
+All four findings in `task-3-review.md` are repaired in owned harness code. **No live/model/embedding calls or keys were used.** Root-owned protocol/discovery/review documents were preserved. No unrelated production/full-suite checks were repeated.
+
+1. **Headers followed by lost body:** generation receipts distinguish a complete authoritative response from HTTP headers alone. A disconnected body, including HTTP 200 headers already received, is an unknown outcome, conservatively charged, and blocks later dispatches in that state. Success is authoritative only after the JSON/model/content contract is complete; definite parsed HTTP errors remain separately recorded failures.
+2. **Embedding crash windows:** reservations persist texts/model/batch fingerprint before dispatch. The sanitized provider batch result is saved before ledger settlement and cache persistence. Resume validates it against the reservation, served model, 1024 vectors and usage, then repairs the cache/settles the same original reservation without another request. Completed receipts without recoverable results, or interrupted/failed reservations without a recoverable complete result, stop for review. Missing cached vectors cannot silently cause a new paid batch ID.
+3. **Fatal stops and anomaly streak:** receipts persist settlement order, anomaly/fatal fields and provider URL. Phase state is saved when a fatal condition is raised, after settlement, and before `stop()` releases the lock. Restart reconstructs fatal conditions and the consecutive anomaly streak from durable receipts, including auth/model rejection and actual-token overrun. Two anomalies followed by restart still halt on the third. Repeated `stop()` calls share one promise.
+4. **Real smoke prerequisite and snapshot binding:** formal admission revalidates the fixed four-arm design, source freeze, primary/strict score identities and current graph/budget verification without rewriting inspected verification. Every arm requires consistent physical receipts and at least one confirmed requested/served-model response. Generation/export failures may remain failed with zero scores. Prompt reservations/charges, provider URL, model IDs, saved provider/response evidence and run artifacts must agree. Zero-dispatch fixtures, missing arms, wrong models/base URLs, fatal phases and changed inspected artifacts are rejected. Numeric scores do not select admission.
+
+Both prepared configurations now freeze `provider_base_url` from root-maintained discovery metadata. Generation and embedding transport refuse an explicit endpoint different from that phase value. Root's refreshed discovery file was not edited.
+
+Focused RED/GREEN:
+
+- New Node recovery cases first produced **6 failed, 8 passed**. They cover body loss after headers; auth failure while stop awaits an active request; restart after two anomalies; completed embedding without a result; and saved embedding replay after settlement / before settlement. Final focused command: **14 passed, 0 failed** (387.945584 ms).
+- New smoke-gate cases first produced **5 failed, 1 passed**. Zero calls, missing-arm receipts, wrong served model, wrong provider and changed inspected output were incorrectly admitted. The positive fixture deliberately keeps all four generation states failed and scores zero but supplies consistent served responses. All six now pass.
+- Final Python harness command: **23 passed in 2.08 s**, including the original 17 and six gate cases. No production/full-suite, browser or historical-score rerun occurred during this fix. The earlier full-run Starlette/httpx deprecation warning remains disclosed above.
+
+```sh
+node --test 本体构建/CoverageV2完整对照实验/tests/transport.test.mjs
+/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/.venv/bin/python -m pytest 本体构建/CoverageV2完整对照实验/tests -q
+```
+
+### Updated manual smoke-review binding
+
+The existing execution/collect/embed/score/verify commands remain unchanged. After stopping transport, completing scoring/verification and actually inspecting all four arms, root computes the artifact snapshot:
+
+```sh
+/Users/a1/LLM-Ontology-Research/本体构建/原版A复现实验/.venv/bin/python - <<'PY'
+import sys
+from pathlib import Path
+experiment = Path('/Users/a1/.codex/worktrees/ontology-coverage-v2/LLM-Ontology-Research/本体构建/CoverageV2完整对照实验')
+sys.path.insert(0, str(experiment))
+import harness as h
+import run
+snapshot = run.smoke_artifact_snapshot(experiment / 'outputs/smoke-v1')
+h.save(experiment / 'smoke-inspected-snapshot-v1.json', snapshot)
+print({'artifact_snapshot_sha256': snapshot['sha256'], 'files': len(snapshot['files']), 'protocol_sha256': h.digest(experiment / 'protocol-draft.json')})
+PY
+```
+
+Hashing does not attest inspection. Root subsequently writes `smoke-review-v1.json` outside the smoke output directory, using both printed hashes and `reviewed: true` only after manual inspection. The snapshot covers phase/run/verification/score files, graphs, ledger, prompts and sanitized provider responses; `.tmp`/`.lock` files are excluded. Existing transport locks or fatal halts independently reject admission. Preserve the bound phase unchanged; corrections require a distinct revision and new review. The earlier JSON review example now contains the required `artifact_snapshot_sha256` field.
+
+No actual smoke review, formal manifest or model result was produced by this fix. Synthetic fixtures establish software recovery/admission behavior only.

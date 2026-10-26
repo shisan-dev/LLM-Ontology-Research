@@ -1,5 +1,6 @@
 {
   "phase": "formal",
+  "provider_base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
   "protocol": {
     "study": "E11-CoverageV2-full",
     "status": "pre-implementation draft; formal freeze after separate smoke",

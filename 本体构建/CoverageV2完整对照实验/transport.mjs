@@ -64,7 +64,7 @@ export class Ledger {
     this.tail = p.catch(() => {});
     return p;
   }
-  reserve(id, job, reservation) {
+  reserve(id, job, reservation, metadata = {}) {
     return this.atomic(async () => {
       if (this.entries[id]) throw Error("duplicate dispatch prohibited");
       const arm = this.limits.jobs[job];
@@ -81,6 +81,7 @@ export class Ledger {
       )
         throw Error("physical budget exceeded");
       this.entries[id] = {
+        ...metadata,
         request_id: id,
         job_id: job,
         reservation,
@@ -95,6 +96,8 @@ export class Ledger {
       if (!e || e.finished) throw Error("invalid ledger finish");
       const used = tokens(receipt.usage);
       Object.assign(e, receipt, {
+        settlement_index:
+          Object.values(this.entries).filter((x) => x.finished).length + 1,
         charged: used ?? e.reservation,
         unknown: used === null,
         finished: new Date().toISOString(),
@@ -150,6 +153,12 @@ export async function start({
   out = path.resolve(out);
   await validateFreeze(out);
   const config = await read(path.join(out, "phase.json"));
+  if (
+    config.provider_base_url &&
+    config.provider_base_url !== baseUrl.replace(/\/$/, "")
+  ) {
+    throw Error("Provider base URL differs from frozen phase");
+  }
   const ledger = await Ledger.open(path.join(out, "transport"), config.limits);
   let paused = false,
     stopped = false,
@@ -161,9 +170,65 @@ export async function start({
     if (error.code !== "ENOENT") throw error;
   }
   const active = new Set();
+  let stateTail = Promise.resolve();
+  function refreshPhase() {
+    consecutive = 0;
+    const settled = Object.values(ledger.entries)
+      .filter((x) => x.finished)
+      .sort(
+        (a, b) =>
+          (a.settlement_index ?? 0) - (b.settlement_index ?? 0) ||
+          a.finished.localeCompare(b.finished),
+      );
+    for (const receipt of settled) {
+      if (receipt.fatal_reason) halt = halt || receipt.fatal_reason;
+      if (receipt.http_status === 401 || receipt.http_status === 403)
+        halt = halt || "credential_rejected";
+      if (
+        receipt.http_status === 200 &&
+        receipt.served_model &&
+        receipt.served_model !== receipt.requested_model
+      )
+        halt = halt || "served_model_mismatch";
+      const anomaly = receipt.transport_anomaly ?? receipt.status !== "ok";
+      consecutive = anomaly ? consecutive + 1 : 0;
+      if (consecutive >= 3)
+        halt = halt || "three_consecutive_transport_anomalies";
+    }
+    const totals = ledger.snapshot();
+    if (
+      totals.charged > config.limits.global.total_token_budget ||
+      Object.entries(totals.by_job).some(
+        ([job, used]) =>
+          used.charged > config.limits.jobs[job].total_token_budget,
+      )
+    )
+      halt = halt || "actual_token_overrun";
+  }
+  function persistPhase() {
+    const pending = stateTail.then(async () => {
+      await save(path.join(out, "transport", "phase-state.json"), {
+        consecutive,
+        halt,
+      });
+      if (halt)
+        await save(path.join(out, "transport", "halt.json"), {
+          reason: halt,
+          at: new Date().toISOString(),
+        });
+    });
+    stateTail = pending.catch(() => {});
+    return pending;
+  }
+  async function setHalt(reason) {
+    halt = halt || reason;
+    await persistPhase();
+  }
+  refreshPhase();
   // Exclusive live pump lock; stale lock is never silently removed.
   const lock = await fs.open(path.join(out, "transport", "pump.lock"), "wx");
   await lock.writeFile(String(process.pid));
+  await persistPhase();
   async function one(dir, request) {
     const id = path.basename(dir);
     if (active.has(id)) return;
@@ -203,6 +268,8 @@ export async function start({
             unknown_outcome: true,
             error: "Prior dispatched request has unknown outcome; never resend",
           });
+        refreshPhase();
+        await persistPhase();
         await save(path.join(dir, "response.json"), {
           error: "Prior physical dispatch cannot be resent",
           meta: ledger.entries[id],
@@ -254,7 +321,8 @@ export async function start({
         status = null,
         usage = null,
         error = "",
-        raw = "";
+        raw = "",
+        authoritativeResponse = false;
       const started = Date.now();
       try {
         const res = await fetchImpl(baseUrl + "/chat/completions", {
@@ -280,21 +348,20 @@ export async function start({
         } catch {
           throw Error("Non-JSON provider response");
         }
+        authoritativeResponse = !res.ok;
         usage = body.usage ?? null;
         if (!res.ok) throw Error("HTTP " + status + ": " + raw.slice(0, 1500));
         if (body.model !== request.model) {
-          halt = "served_model_mismatch";
+          await setHalt("served_model_mismatch");
           throw Error(halt);
         }
         if (typeof body.choices?.[0]?.message?.content !== "string")
           throw Error("Missing completion content");
-        consecutive = 0;
+        authoritativeResponse = true;
       } catch (e) {
         error = sanitize(String(e), key);
-        consecutive++;
-        if (status === 401 || status === 403) halt = "credential_rejected";
-        if (consecutive >= 3)
-          halt = halt || "three_consecutive_transport_anomalies";
+        if (status === 401 || status === 403)
+          await setHalt("credential_rejected");
       }
       const receipt = {
         status: error ? "error" : "ok",
@@ -304,17 +371,15 @@ export async function start({
         usage,
         elapsed_ms: Date.now() - started,
         error,
-        unknown_outcome: !!error && status === null,
+        unknown_outcome: !!error && !authoritativeResponse,
+        transport_anomaly: !!error,
+        fatal_reason: halt || null,
+        base_url: baseUrl.replace(/\/$/, ""),
       };
       await save(path.join(dir, "provider.json"), body ?? { unparsed: raw });
       await ledger.finish(id, receipt);
-      const snapshot = ledger.snapshot();
-      if (
-        snapshot.charged > config.limits.global.total_token_budget ||
-        snapshot.by_job[request.job_id].charged >
-          config.limits.jobs[request.job_id].total_token_budget
-      )
-        halt = "actual_token_overrun";
+      refreshPhase();
+      await persistPhase();
       await save(
         path.join(dir, "response.json"),
         error
@@ -328,7 +393,7 @@ export async function start({
             },
       );
     } catch (e) {
-      halt = sanitize(String(e), key);
+      await setHalt(sanitize(String(e), key));
       await save(path.join(dir, "response.json"), {
         error: halt,
         meta: { dispatch: false },
@@ -360,20 +425,17 @@ export async function start({
             const request = await read(path.join(dir, "request.json"));
             void one(dir, request);
           } catch (e) {
-            if (e.code !== "ENOENT") halt = sanitize(String(e), key);
+            if (e.code !== "ENOENT") await setHalt(sanitize(String(e), key));
           }
         }
       }
-      if (halt)
-        await save(path.join(out, "transport", "halt.json"), {
-          reason: halt,
-          at: new Date().toISOString(),
-        });
+      if (halt) await persistPhase();
     } finally {
       if (!stopped) timer = setTimeout(pump, intervalMs);
     }
   };
   let timer = setTimeout(pump, 0);
+  let stopPromise;
   return {
     pause() {
       paused = true;
@@ -389,19 +451,27 @@ export async function start({
         paused,
         stopped,
         halt,
+        consecutive,
         active: active.size,
         ...ledger.snapshot(),
       };
     },
     async stop() {
-      paused = true;
-      stopped = true;
-      clearTimeout(timer);
-      while (active.size) await new Promise((r) => setTimeout(r, 50));
-      await lock.close();
-      await fs.unlink(path.join(out, "transport", "pump.lock"));
-      key = null;
-      return this.snapshot();
+      if (!stopPromise) {
+        stopPromise = (async () => {
+          paused = true;
+          stopped = true;
+          clearTimeout(timer);
+          while (active.size) await new Promise((r) => setTimeout(r, 50));
+          refreshPhase();
+          await persistPhase();
+          await lock.close();
+          await fs.unlink(path.join(out, "transport", "pump.lock"));
+          key = null;
+          return this.snapshot();
+        })();
+      }
+      return stopPromise;
     },
   };
 }
@@ -425,6 +495,11 @@ async function embedMissingUnlocked({
   const stored = await read(target),
     texts = await read(path.join(dir, "embedding-texts.json"));
   const model = phase.protocol.embedding_model;
+  if (
+    phase.provider_base_url &&
+    phase.provider_base_url !== baseUrl.replace(/\/$/, "")
+  )
+    throw Error("Provider base URL differs from frozen phase");
   if (stored.model !== model || texts.model !== model)
     throw Error("embedding cache model mismatch");
   const limits = phase.embedding_limits,
@@ -432,15 +507,69 @@ async function embedMissingUnlocked({
       global: limits,
       jobs: { embedding: limits },
     });
-  let index = Object.keys(ledger.entries).length;
-  if (
-    Object.values(ledger.entries).some(
-      (e) => !e.finished || e.status === "error",
+  function batchHash(texts) {
+    return crypto
+      .createHash("sha256")
+      .update(JSON.stringify({ model, texts }))
+      .digest("hex");
+  }
+  async function restoreBatch(id, entry) {
+    let result;
+    try {
+      result = await read(
+        path.join(dir, "new-embedding-requests", id + ".json"),
+      );
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      throw Error(
+        entry.finished
+          ? "Completed embedding has no recoverable batch result; review required"
+          : "Interrupted/failed embedding dispatch must be reviewed; automatic resend prohibited",
+      );
+    }
+    if (entry.status === "error" || result.error)
+      throw Error(
+        "Interrupted/failed embedding dispatch must be reviewed; automatic resend prohibited",
+      );
+    if (
+      result.request_id !== id ||
+      !Array.isArray(entry.texts) ||
+      result.model !== model ||
+      entry.model !== model ||
+      result.batch_sha256 !== entry.batch_sha256 ||
+      batchHash(result.texts) !== entry.batch_sha256 ||
+      JSON.stringify(result.texts) !== JSON.stringify(entry.texts) ||
+      result.base_url !== entry.base_url
     )
-  )
-    throw Error(
-      "Interrupted/failed embedding dispatch must be reviewed; automatic resend prohibited",
+      throw Error("Saved embedding batch does not match reservation");
+    const vectors = validateEmbeddings(
+      result.provider,
+      model,
+      result.texts.length,
     );
+    if (entry.finished && tokens(entry.usage) !== tokens(result.provider.usage))
+      throw Error("Saved embedding usage differs from settled receipt");
+    result.texts.forEach((text, index) => {
+      if (
+        stored.vectors[text] &&
+        JSON.stringify(stored.vectors[text]) !== JSON.stringify(vectors[index])
+      )
+        throw Error("Saved embedding conflicts with cache");
+      stored.vectors[text] = vectors[index];
+    });
+    if (!entry.finished)
+      await ledger.finish(id, {
+        usage: result.provider.usage ?? null,
+        status: "ok",
+        error: "",
+      });
+    await save(target, stored);
+  }
+  for (const [id, entry] of Object.entries(ledger.entries))
+    await restoreBatch(id, entry);
+  if (ledger.snapshot().charged > limits.total_token_budget)
+    throw Error("embedding actual token overrun");
+  let index = Object.keys(ledger.entries).length;
   for (let start = 0; start < texts.texts.length; start += batchSize) {
     const batch = texts.texts
       .slice(start, start + batchSize)
@@ -451,6 +580,12 @@ async function embedMissingUnlocked({
       id,
       "embedding",
       batch.reduce((n, t) => n + Buffer.byteLength(t, "utf8"), 0),
+      {
+        texts: batch,
+        model,
+        batch_sha256: batchHash(batch),
+        base_url: baseUrl.replace(/\/$/, ""),
+      },
     );
     let usage = null,
       body = null,
@@ -484,12 +619,17 @@ async function embedMissingUnlocked({
     } catch (e) {
       error = sanitize(String(e), key);
     }
-    await ledger.finish(id, { usage, status: error ? "error" : "ok", error });
+    // Durable response and reserved-text fingerprint precede settlement/cache updates.
     await save(path.join(dir, "new-embedding-requests", id + ".json"), {
+      request_id: id,
       texts: batch,
+      model,
+      batch_sha256: batchHash(batch),
+      base_url: baseUrl.replace(/\/$/, ""),
       provider: body,
       error,
     });
+    await ledger.finish(id, { usage, status: error ? "error" : "ok", error });
     await save(target, stored);
     if (error) throw Error(error);
     if (ledger.snapshot().charged > limits.total_token_budget)
