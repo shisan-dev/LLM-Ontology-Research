@@ -1,0 +1,69 @@
+{
+  "purpose": "Offline historical scorer compatibility only; not new E11 generation results",
+  "checks": [
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "A_original",
+      "view": "original",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "A_original",
+      "view": "prediction_identifier_only",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "requirements_generic",
+      "view": "original",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "deepseek-e10r1-wine",
+      "variant": "requirements_generic",
+      "view": "prediction_identifier_only",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "A_original",
+      "view": "original",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "A_original",
+      "view": "prediction_identifier_only",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "requirements_generic",
+      "view": "original",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    },
+    {
+      "cell_id": "qwen-e10r1-wine",
+      "variant": "requirements_generic",
+      "view": "prediction_identifier_only",
+      "maximum_absolute_delta": 0.0,
+      "matches": true
+    }
+  ],
+  "all_match": true,
+  "new_api_requests": 0,
+  "dependencies": {
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/semantic_scores.py": "8462c388b97b82ce107b12893acb197312378f265e61df543cad2135e754433e",
+    "/Users/a1/.codex/worktrees/ontology-global-plan/LLM-Ontology-Research/本体构建/全局规划消融实验/evaluate_study.py": "d148204cc019a3f668945babcf13dab4472d8c024f15eece587ba65960f7cdaa",
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/scripts/concept/eval_concept.py": "c558f5f40dc73968440314368bdf0b58045ef0ac205a23d96dd5a40b27ed0c3b",
+    "/Users/a1/LLM-Ontology-Research/.planning/2026-10-24-public-benchmarks/sources/cq4oe/CQ2Onto/scripts/property/eval_property.py": "845bea86348c59be4447dbcaee4cb39ac82addaf42cabda2ab26bc9bd3ee4fba"
+  }
+}

@@ -86,5 +86,27 @@
     "smoke_total_token_budget": 20000,
     "basis": "E10 genuine new embeddings used 5 requests/761 reported tokens; new words only, fixed genuine caches may be reused. These larger ceilings cover new vocabulary and retries, not predicted consumption. Evaluation budget is separate and included in reported total cost."
   },
-  "ordinary_extra_review_passes": 7
+  "ordinary_extra_review_passes": 7,
+  "common_execution_contract": {
+    "completed_stop_reasons": [
+      "covered",
+      "no_actionable_gaps",
+      "no_op",
+      "repeated_gaps",
+      "round_limit",
+      "repair_disabled"
+    ],
+    "partial_stop_reasons": [
+      "stage_failed",
+      "patch_rejected",
+      "attempt_budget",
+      "token_budget"
+    ],
+    "required_shared_exports": [
+      "ontology.ttl",
+      "ontology.owl"
+    ],
+    "optional_format_status": "LinkML is separate; unsupported is explicit and does not alone fail common RDF execution, because original A has no common LinkML requirement. Preserve all native format states.",
+    "native_controller_state": "Retain separately. Native V2 partial solely for uncovered typed requirements is not a unique cross-arm execution failure. No valid declared-class RDF graph is failed/zero. Strict table uses this common execution predicate, not V2 self-coverage."
+  }
 }
