@@ -1,0 +1,461 @@
+{
+  "apiName": "trade-orders",
+  "displayName": "贸易订单管理",
+  "description": "华贸供应链销售订单管理规范的金标本体（人工编写，用作测试基线与评测金标）。",
+  "version": 1,
+  "objectTypes": [
+    {
+      "apiName": "Customer",
+      "displayName": "客户",
+      "pluralDisplayName": "客户",
+      "description": "与公司签订年度供货框架协议的企业。",
+      "primaryKey": "customerId",
+      "titleProperty": "name",
+      "properties": {
+        "customerId": {"displayName": "客户编号", "dataType": "string", "required": true},
+        "name": {"displayName": "客户名称", "dataType": "string", "required": true},
+        "contactPhone": {"displayName": "联系电话", "dataType": "string", "markingIds": ["PII"],
+          "evidenceItems": [{"quote": "客户的联系电话属于个人敏感信息", "evidenceIds": ["S4"]}]},
+        "level": {"displayName": "客户等级", "dataType": "string", "required": true,
+          "constraints": {"enum": ["NORMAL", "VIP"]},
+          "evidenceItems": [{"quote": "客户等级分为普通客户和VIP客户两类", "evidenceIds": ["S3"]}]},
+        "creditLimit": {"displayName": "信用额度", "dataType": "decimal", "required": true, "markingIds": ["FINANCIAL"],
+          "constraints": {"min": 0}},
+        "outstandingBalance": {"displayName": "未结余额", "dataType": "decimal", "required": true, "markingIds": ["FINANCIAL"]},
+        "status": {"displayName": "客户状态", "dataType": "string", "required": true,
+          "constraints": {"enum": ["ACTIVE", "FROZEN"]},
+          "evidenceItems": [{"quote": "客户状态分为正常和冻结两种", "evidenceIds": ["S5"]}]},
+        "accountManagerId": {"displayName": "客户经理工号", "dataType": "string", "required": true}
+      },
+      "evidenceItems": [{"quote": "每个客户由系统分配唯一的客户编号，并登记客户名称、联系电话、客户等级、信用额度和当前未结余额", "evidenceIds": ["S3"]}]
+    },
+    {
+      "apiName": "Employee",
+      "displayName": "员工",
+      "primaryKey": "employeeId",
+      "titleProperty": "name",
+      "properties": {
+        "employeeId": {"displayName": "工号", "dataType": "string", "required": true},
+        "name": {"displayName": "姓名", "dataType": "string", "required": true},
+        "department": {"displayName": "所属部门", "dataType": "string"},
+        "approvalLimit": {"displayName": "单笔审批限额", "dataType": "decimal", "required": true, "constraints": {"min": 0}}
+      },
+      "evidenceItems": [{"quote": "员工由工号唯一标识，登记姓名、所属部门和单笔审批限额", "evidenceIds": ["S8"]}]
+    },
+    {
+      "apiName": "Product",
+      "displayName": "商品",
+      "primaryKey": "sku",
+      "titleProperty": "name",
+      "properties": {
+        "sku": {"displayName": "SKU编码", "dataType": "string", "required": true},
+        "name": {"displayName": "商品名称", "dataType": "string", "required": true},
+        "unitPrice": {"displayName": "销售单价", "dataType": "decimal", "required": true, "constraints": {"min": 0}},
+        "stockQuantity": {"displayName": "可用库存数量", "dataType": "integer", "required": true, "constraints": {"min": 0}},
+        "salesStatus": {"displayName": "销售状态", "dataType": "string", "required": true,
+          "constraints": {"enum": ["ON_SALE", "DISCONTINUED"]}},
+        "isControlled": {"displayName": "是否管制类商品", "dataType": "boolean", "required": true}
+      },
+      "evidenceItems": [{"quote": "商品由SKU编码唯一标识，登记商品名称、销售单价、可用库存数量和销售状态", "evidenceIds": ["S11"]}]
+    },
+    {
+      "apiName": "Warehouse",
+      "displayName": "仓库",
+      "primaryKey": "warehouseId",
+      "titleProperty": "name",
+      "properties": {
+        "warehouseId": {"displayName": "仓库编号", "dataType": "string", "required": true},
+        "name": {"displayName": "仓库名称", "dataType": "string", "required": true},
+        "region": {"displayName": "所在区域", "dataType": "string"}
+      },
+      "evidenceItems": [{"quote": "仓库由仓库编号唯一标识，登记仓库名称和所在区域", "evidenceIds": ["S12"]}]
+    },
+    {
+      "apiName": "SalesOrder",
+      "displayName": "销售订单",
+      "primaryKey": "orderId",
+      "titleProperty": "orderId",
+      "implementsInterfaces": ["BusinessDocument"],
+      "properties": {
+        "orderId": {"displayName": "订单编号", "dataType": "string", "required": true},
+        "customerId": {"displayName": "客户编号", "dataType": "string", "required": true},
+        "totalAmount": {"displayName": "订单总金额", "dataType": "decimal", "required": true},
+        "status": {"displayName": "订单状态", "dataType": "string", "required": true,
+          "constraints": {"enum": ["DRAFT", "SUBMITTED", "APPROVED", "SHIPPED", "CANCELLED"]},
+          "evidenceItems": [{"quote": "订单状态依次为草稿、已提交、已审批、已发货；订单也可能被取消", "evidenceIds": ["S15"]}]},
+        "createdAt": {"displayName": "创建时间", "dataType": "timestamp", "required": true},
+        "approvedBy": {"displayName": "审批人", "dataType": "string"},
+        "approvedAt": {"displayName": "审批时间", "dataType": "timestamp"},
+        "cancelReason": {"displayName": "取消原因", "dataType": "string"}
+      },
+      "evidenceItems": [{"quote": "订单记录订单总金额、创建时间、订单状态、审批人、审批时间和取消原因", "evidenceIds": ["S14"]}]
+    },
+    {
+      "apiName": "OrderLine",
+      "displayName": "订单明细",
+      "primaryKey": "lineId",
+      "titleProperty": "lineId",
+      "properties": {
+        "lineId": {"displayName": "明细编号", "dataType": "string", "required": true},
+        "orderId": {"displayName": "订单编号", "dataType": "string", "required": true},
+        "sku": {"displayName": "SKU编码", "dataType": "string", "required": true},
+        "quantity": {"displayName": "购买数量", "dataType": "integer", "required": true, "constraints": {"min": 1}},
+        "unitPrice": {"displayName": "成交单价", "dataType": "decimal", "required": true}
+      },
+      "evidenceItems": [{"quote": "每条订单明细由明细编号唯一标识，对应一种商品，记录购买数量和成交单价", "evidenceIds": ["S17"]}]
+    },
+    {
+      "apiName": "Shipment",
+      "displayName": "发货单",
+      "primaryKey": "shipmentId",
+      "titleProperty": "shipmentId",
+      "implementsInterfaces": ["BusinessDocument"],
+      "properties": {
+        "shipmentId": {"displayName": "发货单号", "dataType": "string", "required": true},
+        "orderId": {"displayName": "订单编号", "dataType": "string", "required": true},
+        "warehouseId": {"displayName": "发货仓库编号", "dataType": "string", "required": true},
+        "carrier": {"displayName": "承运商", "dataType": "string", "required": true,
+          "constraints": {"enum": ["SF", "JD", "EMS"]}},
+        "trackingNumber": {"displayName": "运单号", "dataType": "string", "required": true,
+          "constraints": {"pattern": "^[A-Z0-9]{8,20}$"}},
+        "status": {"displayName": "发货状态", "dataType": "string", "required": true,
+          "constraints": {"enum": ["CREATED", "IN_TRANSIT", "DELIVERED"]}, "decisionType": "modeling_choice"},
+        "createdAt": {"displayName": "创建时间", "dataType": "timestamp", "required": true},
+        "shippedAt": {"displayName": "发货时间", "dataType": "timestamp"}
+      },
+      "evidenceItems": [{"quote": "发货单由发货单号唯一标识，记录承运商、运单号、发货状态、创建时间和发货时间", "evidenceIds": ["S27"]}]
+    },
+    {
+      "apiName": "Payment",
+      "displayName": "付款",
+      "primaryKey": "paymentId",
+      "titleProperty": "paymentId",
+      "properties": {
+        "paymentId": {"displayName": "付款编号", "dataType": "string", "required": true},
+        "orderId": {"displayName": "订单编号", "dataType": "string", "required": true},
+        "amount": {"displayName": "付款金额", "dataType": "decimal", "required": true},
+        "paidAt": {"displayName": "付款时间", "dataType": "timestamp", "required": true},
+        "method": {"displayName": "付款方式", "dataType": "string", "required": true,
+          "constraints": {"enum": ["BANK_TRANSFER", "CREDIT_CARD", "CASH"]}}
+      },
+      "evidenceItems": [{"quote": "每笔付款由付款编号唯一标识，记录付款金额、付款时间和付款方式", "evidenceIds": ["S29"]}]
+    }
+  ],
+  "interfaceTypes": [
+    {
+      "apiName": "BusinessDocument",
+      "displayName": "业务单据",
+      "description": "可统一追踪状态与创建时间的单据。",
+      "properties": {
+        "status": {"displayName": "状态", "dataType": "string", "required": true},
+        "createdAt": {"displayName": "创建时间", "dataType": "timestamp", "required": true}
+      },
+      "evidenceItems": [{"quote": "所有业务单据都必须具有状态和创建时间", "evidenceIds": ["S32"]}]
+    }
+  ],
+  "linkTypes": [
+    {"apiName": "customerOrders", "displayName": "客户的订单", "sourceObjectType": "Customer", "targetObjectType": "SalesOrder",
+      "cardinality": "ONE_TO_MANY", "forwardName": "orders", "reverseName": "customer", "foreignKeyProperty": "customerId",
+      "evidenceItems": [{"quote": "每张订单属于且仅属于一个客户，一个客户可以有多张订单", "evidenceIds": ["S14"]}]},
+    {"apiName": "accountManagerCustomers", "displayName": "客户经理负责的客户", "sourceObjectType": "Employee", "targetObjectType": "Customer",
+      "cardinality": "ONE_TO_MANY", "forwardName": "managedCustomers", "reverseName": "accountManager", "foreignKeyProperty": "accountManagerId",
+      "evidenceItems": [{"quote": "每个客户由一名客户经理负责维护，一名客户经理可以负责多个客户", "evidenceIds": ["S6"]}]},
+    {"apiName": "orderLines", "displayName": "订单的明细", "sourceObjectType": "SalesOrder", "targetObjectType": "OrderLine",
+      "cardinality": "ONE_TO_MANY", "forwardName": "lines", "reverseName": "order", "foreignKeyProperty": "orderId",
+      "evidenceItems": [{"quote": "每张订单包含若干订单明细", "evidenceIds": ["S17"]}]},
+    {"apiName": "productOrderLines", "displayName": "商品的订单明细", "sourceObjectType": "Product", "targetObjectType": "OrderLine",
+      "cardinality": "ONE_TO_MANY", "forwardName": "orderLines", "reverseName": "product", "foreignKeyProperty": "sku",
+      "evidenceItems": [{"quote": "对应一种商品", "evidenceIds": ["S17"]}]},
+    {"apiName": "warehouseProducts", "displayName": "仓库存放的商品", "sourceObjectType": "Warehouse", "targetObjectType": "Product",
+      "cardinality": "MANY_TO_MANY", "forwardName": "products", "reverseName": "warehouses",
+      "evidenceItems": [{"quote": "一个仓库可以存放多种商品，同一种商品也可以存放在多个仓库中", "evidenceIds": ["S12"]}]},
+    {"apiName": "orderShipments", "displayName": "订单的发货单", "sourceObjectType": "SalesOrder", "targetObjectType": "Shipment",
+      "cardinality": "ONE_TO_MANY", "forwardName": "shipments", "reverseName": "order", "foreignKeyProperty": "orderId",
+      "evidenceItems": [{"quote": "一张订单可以分多次发货，每张发货单只属于一张订单", "evidenceIds": ["S27"]}]},
+    {"apiName": "warehouseShipments", "displayName": "仓库发出的发货单", "sourceObjectType": "Warehouse", "targetObjectType": "Shipment",
+      "cardinality": "ONE_TO_MANY", "forwardName": "shipments", "reverseName": "warehouse", "foreignKeyProperty": "warehouseId",
+      "evidenceItems": [{"quote": "并从一个仓库发出", "evidenceIds": ["S27"]}]},
+    {"apiName": "orderPayments", "displayName": "订单的付款", "sourceObjectType": "SalesOrder", "targetObjectType": "Payment",
+      "cardinality": "ONE_TO_MANY", "forwardName": "payments", "reverseName": "order", "foreignKeyProperty": "orderId",
+      "evidenceItems": [{"quote": "一张订单可以有多笔付款", "evidenceIds": ["S29"]}]}
+  ],
+  "actionTypes": [
+    {
+      "apiName": "create-order",
+      "displayName": "创建订单",
+      "parameters": {
+        "orderId": {"displayName": "订单编号", "dataType": "string"},
+        "customer": {"displayName": "客户", "dataType": "objectReference<Customer>"},
+        "totalAmount": {"displayName": "订单总金额", "dataType": "decimal"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "customerActive", "failureMessage": "冻结状态的客户不得新建订单",
+          "condition": {"left": "param.customer.status", "op": "eq", "right": {"const": "ACTIVE"}},
+          "evidenceItems": [{"quote": "客户必须处于正常状态", "evidenceIds": ["S16"]}]},
+        {"criterionId": "positiveAmount", "failureMessage": "订单总金额必须大于零",
+          "condition": {"left": "param.totalAmount", "op": "gt", "right": {"const": 0}},
+          "evidenceItems": [{"quote": "订单总金额必须大于零", "evidenceIds": ["S16"]}]}
+      ],
+      "rules": [
+        {"type": "create_object", "objectType": "SalesOrder", "propertyMappings": {
+          "orderId": "param.orderId", "customerId": "param.customer", "totalAmount": "param.totalAmount",
+          "status": {"const": "DRAFT"}, "createdAt": "now()"}}
+      ],
+      "evidenceItems": [{"quote": "新建订单的初始状态为草稿", "evidenceIds": ["S15"]}]
+    },
+    {
+      "apiName": "add-order-line",
+      "displayName": "添加订单明细",
+      "parameters": {
+        "lineId": {"displayName": "明细编号", "dataType": "string"},
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"},
+        "product": {"displayName": "商品", "dataType": "objectReference<Product>"},
+        "quantity": {"displayName": "购买数量", "dataType": "integer"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "orderIsDraft", "failureMessage": "只有草稿状态的订单可以添加明细",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "DRAFT"}},
+          "evidenceItems": [{"quote": "只有草稿状态的订单可以添加明细", "evidenceIds": ["S18"]}]},
+        {"criterionId": "productOnSale", "failureMessage": "商品必须在售",
+          "condition": {"left": "param.product.salesStatus", "op": "eq", "right": {"const": "ON_SALE"}},
+          "evidenceItems": [{"quote": "添加明细时商品必须在售", "evidenceIds": ["S18"]}]},
+        {"criterionId": "positiveQuantity", "failureMessage": "购买数量必须大于零",
+          "condition": {"left": "param.quantity", "op": "gt", "right": {"const": 0}},
+          "evidenceItems": [{"quote": "购买数量必须大于零", "evidenceIds": ["S18"]}]},
+        {"criterionId": "withinStock", "failureMessage": "购买数量不得超过可用库存",
+          "condition": {"left": "param.quantity", "op": "lte", "right": "param.product.stockQuantity"},
+          "evidenceItems": [{"quote": "不得超过该商品的可用库存", "evidenceIds": ["S18"]}]}
+      ],
+      "rules": [
+        {"type": "create_object", "objectType": "OrderLine", "propertyMappings": {
+          "lineId": "param.lineId", "orderId": "param.order", "sku": "param.product",
+          "quantity": "param.quantity", "unitPrice": "param.product.unitPrice"}}
+      ],
+      "evidenceItems": [{"quote": "成交单价取该商品当前的销售单价", "evidenceIds": ["S17"]}]
+    },
+    {
+      "apiName": "submit-order",
+      "displayName": "提交订单",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "orderIsDraft", "failureMessage": "只有草稿状态的订单可以提交",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "DRAFT"}},
+          "evidenceItems": [{"quote": "只有草稿状态的订单可以提交", "evidenceIds": ["S20"]}]},
+        {"criterionId": "hasLines", "failureMessage": "订单至少要有一条明细",
+          "condition": {"left": "param.order.lines", "op": "count_gt", "right": {"const": 0}},
+          "evidenceItems": [{"quote": "提交时订单至少要有一条明细", "evidenceIds": ["S20"]}]},
+        {"criterionId": "customerActive", "failureMessage": "客户必须处于正常状态",
+          "condition": {"left": "param.order.customer.status", "op": "eq", "right": {"const": "ACTIVE"}},
+          "evidenceItems": [{"quote": "且客户必须处于正常状态", "evidenceIds": ["S20"]}]},
+        {"criterionId": "withinCreditLimit", "failureMessage": "单笔订单总金额不得超过客户的信用额度",
+          "condition": {"left": "param.order.totalAmount", "op": "lte", "right": "param.order.customer.creditLimit"},
+          "evidenceItems": [{"quote": "单笔订单总金额不得超过客户的信用额度", "evidenceIds": ["S20"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "订单总金额与客户当前未结余额之和不得超过客户的信用额度。",
+          "reason": "需要对两个属性求和后再比较，当前条件 DSL 不支持算术表达式。",
+          "evidenceItems": [{"quote": "订单总金额与客户当前未结余额之和不得超过客户的信用额度", "evidenceIds": ["S21"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"status": {"const": "SUBMITTED"}}}
+      ]
+    },
+    {
+      "apiName": "approve-order",
+      "displayName": "审批订单",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"},
+        "approver": {"displayName": "审批人", "dataType": "objectReference<Employee>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "orderIsSubmitted", "failureMessage": "只有已提交的订单可以审批",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "SUBMITTED"}},
+          "evidenceItems": [{"quote": "已提交的订单由销售经理或财务总监审批", "evidenceIds": ["S22"]}]},
+        {"criterionId": "approverRole", "failureMessage": "审批人必须是销售经理或财务总监",
+          "condition": {"any": [
+            {"left": "user.roles", "op": "contains", "right": {"const": "sales-manager"}},
+            {"left": "user.roles", "op": "contains", "right": {"const": "finance-director"}}]},
+          "evidenceItems": [{"quote": "已提交的订单由销售经理或财务总监审批", "evidenceIds": ["S22"]}]},
+        {"criterionId": "approverIsSelf", "failureMessage": "审批人只能以本人身份审批",
+          "condition": {"left": "param.approver.employeeId", "op": "eq", "right": "user.id"},
+          "evidenceItems": [{"quote": "审批人只能以本人身份审批", "evidenceIds": ["S22"]}]},
+        {"criterionId": "withinApprovalLimit", "failureMessage": "订单总金额超过审批人的单笔审批限额",
+          "condition": {"left": "param.order.totalAmount", "op": "lte", "right": "param.approver.approvalLimit"},
+          "evidenceItems": [{"quote": "订单总金额不得超过审批人的单笔审批限额", "evidenceIds": ["S22"]}]},
+        {"criterionId": "notOwnCustomer", "failureMessage": "客户经理不得审批自己负责的客户的订单",
+          "condition": {"not": {"left": "param.order.customer.accountManager", "op": "eq", "right": "param.approver"}},
+          "evidenceItems": [{"quote": "客户经理不得审批自己负责的客户的订单", "evidenceIds": ["S22"]}]},
+        {"criterionId": "largeOrderNeedsDirector", "failureMessage": "订单总金额超过五十万元的，必须由财务总监审批",
+          "condition": {"any": [
+            {"left": "param.order.totalAmount", "op": "lte", "right": {"const": 500000}},
+            {"left": "user.roles", "op": "contains", "right": {"const": "finance-director"}}]},
+          "evidenceItems": [{"quote": "订单总金额超过五十万元的，必须由财务总监审批", "evidenceIds": ["S22"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {
+          "status": {"const": "APPROVED"}, "approvedBy": "param.approver", "approvedAt": "now()"}}
+      ],
+      "evidenceItems": [{"quote": "审批通过后，订单状态变为已审批，并记录审批人和审批时间", "evidenceIds": ["S23"]}]
+    },
+    {
+      "apiName": "ship-order",
+      "displayName": "订单发货",
+      "parameters": {
+        "shipmentId": {"displayName": "发货单号", "dataType": "string"},
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"},
+        "warehouse": {"displayName": "发货仓库", "dataType": "objectReference<Warehouse>"},
+        "carrier": {"displayName": "承运商", "dataType": "string", "allowedValues": ["SF", "JD", "EMS"]},
+        "trackingNumber": {"displayName": "运单号", "dataType": "string"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "orderIsApproved", "failureMessage": "只有已审批或已发货（分批发货）的订单可以发货",
+          "condition": {"left": "param.order.status", "op": "in", "right": {"const": ["APPROVED", "SHIPPED"]}},
+          "evidenceItems": [{"quote": "只有已审批的订单可以发货", "evidenceIds": ["S24"]},
+                            {"quote": "一张订单可以分多次发货", "evidenceIds": ["S27"]}]},
+        {"criterionId": "validCarrier", "failureMessage": "承运商限于顺丰、京东物流和中国邮政",
+          "condition": {"left": "param.carrier", "op": "in", "right": {"const": ["SF", "JD", "EMS"]}},
+          "evidenceItems": [{"quote": "承运商限于顺丰、京东物流和中国邮政三家", "evidenceIds": ["S24"]}]},
+        {"criterionId": "validTrackingNumber", "failureMessage": "运单号须为8到20位大写字母或数字",
+          "condition": {"left": "param.trackingNumber", "op": "regex", "right": {"const": "^[A-Z0-9]{8,20}$"}},
+          "evidenceItems": [{"quote": "运单号由8到20位大写字母或数字组成", "evidenceIds": ["S24"]}]},
+        {"criterionId": "paidOrVip", "failureMessage": "普通客户的订单必须先收到付款才能发货",
+          "condition": {"any": [
+            {"left": "param.order.customer.level", "op": "eq", "right": {"const": "VIP"}},
+            {"left": "param.order.payments", "op": "count_gt", "right": {"const": 0}}]},
+          "evidenceItems": [{"quote": "普通客户的订单必须先收到付款才能发货；VIP客户的订单可以先发货后付款", "evidenceIds": ["S25"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "订单中含有管制类商品的，发货前须取得安全管理部门的书面确认。",
+          "reason": "书面确认是系统外的人工凭证，本体中没有对应数据；且“明细中任一商品为管制类”需要在多值导航后继续取属性，超出当前 DSL。",
+          "evidenceItems": [{"quote": "订单中含有管制类商品的，发货前须取得安全管理部门的书面确认", "evidenceIds": ["S26"]}]}
+      ],
+      "rules": [
+        {"type": "create_object", "objectType": "Shipment", "ref": "shipment", "propertyMappings": {
+          "shipmentId": "param.shipmentId", "orderId": "param.order", "warehouseId": "param.warehouse",
+          "carrier": "param.carrier", "trackingNumber": "param.trackingNumber",
+          "status": {"const": "CREATED"}, "createdAt": "now()", "shippedAt": "now()"}},
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"status": {"const": "SHIPPED"}}}
+      ],
+      "evidenceItems": [{"quote": "每次发货生成一张发货单", "evidenceIds": ["S27"]}, {"quote": "发货完成后订单状态变为已发货", "evidenceIds": ["S27"]}]
+    },
+    {
+      "apiName": "cancel-order",
+      "displayName": "取消订单",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"},
+        "reason": {"displayName": "取消原因", "dataType": "string"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "cancellableStatus", "failureMessage": "只有草稿、已提交或已审批的订单可以取消",
+          "condition": {"left": "param.order.status", "op": "in", "right": {"const": ["DRAFT", "SUBMITTED", "APPROVED"]}},
+          "evidenceItems": [{"quote": "草稿、已提交或已审批状态的订单可以取消", "evidenceIds": ["S28"]}]},
+        {"criterionId": "noShipments", "failureMessage": "已经产生发货单的订单不得取消",
+          "condition": {"left": "param.order.shipments", "op": "count_eq", "right": {"const": 0}},
+          "evidenceItems": [{"quote": "已经产生发货单的订单不得取消", "evidenceIds": ["S28"]}]},
+        {"criterionId": "reasonGiven", "failureMessage": "取消订单必须填写取消原因",
+          "condition": {"left": "param.reason", "op": "non_empty"},
+          "evidenceItems": [{"quote": "取消订单必须填写取消原因", "evidenceIds": ["S28"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {
+          "status": {"const": "CANCELLED"}, "cancelReason": "param.reason"}}
+      ]
+    },
+    {
+      "apiName": "record-payment",
+      "displayName": "登记付款",
+      "parameters": {
+        "paymentId": {"displayName": "付款编号", "dataType": "string"},
+        "order": {"displayName": "订单", "dataType": "objectReference<SalesOrder>"},
+        "amount": {"displayName": "付款金额", "dataType": "decimal"},
+        "method": {"displayName": "付款方式", "dataType": "string", "allowedValues": ["BANK_TRANSFER", "CREDIT_CARD", "CASH"]}
+      },
+      "submissionCriteria": [
+        {"criterionId": "positivePayment", "failureMessage": "付款金额必须大于零",
+          "condition": {"left": "param.amount", "op": "gt", "right": {"const": 0}},
+          "evidenceItems": [{"quote": "登记付款时付款金额必须大于零", "evidenceIds": ["S30"]}]},
+        {"criterionId": "notExceedOrder", "failureMessage": "单笔付款金额不得超过订单总金额",
+          "condition": {"left": "param.amount", "op": "lte", "right": "param.order.totalAmount"},
+          "evidenceItems": [{"quote": "单笔付款金额不得超过订单总金额", "evidenceIds": ["S30"]}]},
+        {"criterionId": "payableStatus", "failureMessage": "已取消的订单和草稿订单不能登记付款",
+          "condition": {"left": "param.order.status", "op": "not_in", "right": {"const": ["CANCELLED", "DRAFT"]}},
+          "evidenceItems": [{"quote": "已取消的订单和草稿订单不能登记付款", "evidenceIds": ["S30"]}]}
+      ],
+      "rules": [
+        {"type": "create_object", "objectType": "Payment", "propertyMappings": {
+          "paymentId": "param.paymentId", "orderId": "param.order", "amount": "param.amount",
+          "paidAt": "now()", "method": "param.method"}}
+      ],
+      "evidenceItems": [{"quote": "财务人员登记客户的付款", "evidenceIds": ["S29"]}]
+    },
+    {
+      "apiName": "stock-product",
+      "displayName": "商品上架",
+      "parameters": {
+        "warehouse": {"displayName": "仓库", "dataType": "objectReference<Warehouse>"},
+        "product": {"displayName": "商品", "dataType": "objectReference<Product>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "productOnSale", "failureMessage": "商品必须处于在售状态",
+          "condition": {"left": "param.product.salesStatus", "op": "eq", "right": {"const": "ON_SALE"}},
+          "evidenceItems": [{"quote": "商品必须处于在售状态", "evidenceIds": ["S13"]}]},
+        {"criterionId": "notYetStocked", "failureMessage": "该商品已在该仓库上架",
+          "condition": {"not": {"left": "param.warehouse.products", "op": "contains", "right": "param.product"}},
+          "evidenceItems": [{"quote": "且该商品尚未在该仓库上架", "evidenceIds": ["S13"]}]},
+        {"criterionId": "keeperOnly", "failureMessage": "只有仓库管理员可以执行上架操作",
+          "condition": {"left": "user.roles", "op": "contains", "right": {"const": "warehouse-keeper"}},
+          "evidenceItems": [{"quote": "只有仓库管理员可以执行上架操作", "evidenceIds": ["S13"]}]}
+      ],
+      "rules": [
+        {"type": "create_link", "linkType": "warehouseProducts", "source": "param.warehouse", "target": "param.product"}
+      ]
+    }
+  ],
+  "markings": [
+    {"markingId": "PII", "displayName": "个人信息", "category": "privacy", "description": "持有个人信息授权才可查看"},
+    {"markingId": "FINANCIAL", "displayName": "财务信息", "category": "finance", "description": "持有财务授权才可查看"}
+  ],
+  "roles": [
+    {"roleId": "sales-rep", "displayName": "销售代表", "markings": ["PII"],
+      "viewableObjectTypes": ["*"],
+      "applicableActionTypes": ["create-order", "add-order-line", "submit-order", "cancel-order"],
+      "evidenceItems": [{"quote": "销售代表负责创建、填写、提交和取消订单", "evidenceIds": ["S9"]}]},
+    {"roleId": "sales-manager", "displayName": "销售经理", "markings": ["PII", "FINANCIAL"],
+      "viewableObjectTypes": ["*"], "applicableActionTypes": ["approve-order"],
+      "evidenceItems": [{"quote": "销售经理负责审批订单", "evidenceIds": ["S9"]}]},
+    {"roleId": "finance-director", "displayName": "财务总监", "markings": ["FINANCIAL"],
+      "viewableObjectTypes": ["*"], "applicableActionTypes": ["approve-order", "record-payment"],
+      "evidenceItems": [{"quote": "财务总监负责审批大额订单并登记付款", "evidenceIds": ["S9"]}]},
+    {"roleId": "finance-clerk", "displayName": "财务专员", "markings": ["FINANCIAL"],
+      "viewableObjectTypes": ["Customer", "SalesOrder", "Payment"], "applicableActionTypes": ["record-payment"],
+      "evidenceItems": [{"quote": "财务专员负责登记付款", "evidenceIds": ["S9"]}]},
+    {"roleId": "warehouse-keeper", "displayName": "仓库管理员", "markings": [],
+      "viewableObjectTypes": ["Customer", "Product", "Warehouse", "SalesOrder", "OrderLine", "Shipment", "Payment"],
+      "applicableActionTypes": ["stock-product", "ship-order"],
+      "evidenceItems": [{"quote": "仓库管理员负责商品上架和订单发货", "evidenceIds": ["S9"]}]}
+  ],
+  "competencyQuestions": [
+    {"cqId": "SQ01", "kind": "semantic", "question": "某个客户有哪些订单？"},
+    {"cqId": "SQ02", "kind": "semantic", "question": "某张订单包含哪些商品，各买了多少？"},
+    {"cqId": "SQ03", "kind": "semantic", "question": "某个客户的信用额度和未结余额是多少？"},
+    {"cqId": "SQ04", "kind": "semantic", "question": "某个客户由哪位客户经理负责？"},
+    {"cqId": "SQ05", "kind": "semantic", "question": "某张订单分几次发货，分别从哪个仓库发出？"},
+    {"cqId": "SQ06", "kind": "semantic", "question": "某个仓库存放了哪些商品？"},
+    {"cqId": "SQ07", "kind": "semantic", "question": "某张订单已经收到哪些付款？"},
+    {"cqId": "SQ08", "kind": "semantic", "question": "当前有哪些处于冻结状态的客户？"},
+    {"cqId": "SQ09", "kind": "semantic", "question": "哪些商品属于管制类商品？"},
+    {"cqId": "SQ10", "kind": "semantic", "question": "哪些订单已审批但尚未发货？"},
+    {"cqId": "SQ11", "kind": "semantic", "question": "某张订单由谁在什么时间审批？"},
+    {"cqId": "SQ12", "kind": "semantic", "question": "某位客户经理负责的客户共有哪些订单？"},
+    {"cqId": "OQ01", "kind": "operational", "question": "冻结状态的客户能否新建订单？"},
+    {"cqId": "OQ02", "kind": "operational", "question": "什么条件下可以向订单添加明细？"},
+    {"cqId": "OQ03", "kind": "operational", "question": "提交订单需要满足哪些条件？"},
+    {"cqId": "OQ04", "kind": "operational", "question": "谁可以审批一张六十万元的订单？"},
+    {"cqId": "OQ05", "kind": "operational", "question": "客户经理能否审批自己负责客户的订单？"},
+    {"cqId": "OQ06", "kind": "operational", "question": "普通客户未付款的订单能否发货？"},
+    {"cqId": "OQ07", "kind": "operational", "question": "已经发出部分货物的订单能否取消？"},
+    {"cqId": "OQ08", "kind": "operational", "question": "谁可以把商品上架到仓库，需要满足什么条件？"}
+  ]
+}

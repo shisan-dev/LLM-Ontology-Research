@@ -25,8 +25,8 @@ cq2linkml = "cq2linkml.cli:main"
 cq2linkml-studio = "cq2linkml.webapp:main"
 
 [tool.setuptools.packages.find]
-where = ["cq2linkml"]
-include = ["cq2linkml*"]
+where = ["cq2linkml", "ontology_agent"]
+include = ["cq2linkml*", "ontology_agent*"]
 namespaces = false
 
 [tool.setuptools.package-data]
@@ -36,8 +36,12 @@ cq2linkml = [
     "fixtures/library/*.txt", "fixtures/library/*.md",
     "fixtures/library/fake-responses/*.json", "fixtures/library/fake-responses/*.txt",
 ]
+ontology_agent = [
+    "benchmarks/*/*.md",
+    "benchmarks/*/*.json",
+]
 
 [tool.pytest.ini_options]
-testpaths = ["cq2linkml/tests"]
-pythonpath = ["cq2linkml"]
+testpaths = ["cq2linkml/tests", "ontology_agent/tests"]
+pythonpath = ["cq2linkml", "ontology_agent"]
 addopts = "-ra"

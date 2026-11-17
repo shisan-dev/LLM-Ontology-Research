@@ -1,0 +1,332 @@
+{
+  "ontology": "energy-maintenance",
+  "description": "新能源设备运维基准运行种子数据与规则正反例（覆盖 7 个 Action、20 条提交条件与角色/Marking 治理）。",
+  "seed": {
+    "objects": {
+      "PowerStation": [
+        {"stationId": "ST-01", "name": "张北一期风电场", "region": "华北", "voltageLevel": "220kV", "status": "OPERATING"},
+        {"stationId": "ST-02", "name": "敦煌储能电站", "region": "西北", "voltageLevel": "110kV", "status": "OPERATING"}
+      ],
+      "Asset": [
+        {
+          "assetId": "AST-WT01",
+          "stationId": "ST-01",
+          "name": "1号风机主变流器",
+          "category": "TURBINE",
+          "serialNumber": "SN-WT-202401",
+          "operatingStatus": "DEGRADED",
+          "safetyCritical": true,
+          "vendorContact": "金风售后专线 400-800-1001"
+        },
+        {
+          "assetId": "AST-INV02",
+          "stationId": "ST-02",
+          "name": "2号光伏逆变器",
+          "category": "INVERTER",
+          "serialNumber": "SN-INV-202402",
+          "operatingStatus": "RUNNING",
+          "safetyCritical": false,
+          "vendorContact": "阳光电源支持 400-800-2002"
+        },
+        {
+          "assetId": "AST-BAT03",
+          "stationId": "ST-02",
+          "name": "3号储能电池簇",
+          "category": "BATTERY",
+          "serialNumber": "SN-BAT-202403",
+          "operatingStatus": "MAINTENANCE",
+          "safetyCritical": true,
+          "vendorContact": "宁德储能服务 400-800-3003"
+        }
+      ],
+      "Technician": [
+        {"techId": "T-L1", "name": "刘一", "qualificationLevel": "L1", "onDuty": true},
+        {"techId": "T-L2", "name": "孙二", "qualificationLevel": "L2", "onDuty": true},
+        {"techId": "T-L3", "name": "钱三", "qualificationLevel": "L3", "onDuty": true},
+        {"techId": "T-OFF", "name": "周四", "qualificationLevel": "L3", "onDuty": false},
+        {"techId": "DISP-1", "name": "王调度", "qualificationLevel": "L2", "onDuty": true},
+        {"techId": "WH-1", "name": "郑库管", "qualificationLevel": "L1", "onDuty": true}
+      ],
+      "SensorAlert": [
+        {
+          "alertId": "ALT-OPEN-1",
+          "assetId": "AST-WT01",
+          "metricName": "gearboxTemp",
+          "severity": "CRITICAL",
+          "status": "OPEN",
+          "triggeredAt": "2026-11-15T08:00:00",
+          "createdAt": "2026-11-15T08:00:05"
+        },
+        {
+          "alertId": "ALT-ACK-1",
+          "assetId": "AST-INV02",
+          "metricName": "dcVoltage",
+          "severity": "LOW",
+          "status": "ACKNOWLEDGED",
+          "triggeredAt": "2026-11-14T10:00:00",
+          "createdAt": "2026-11-14T10:00:02",
+          "acknowledgedBy": "DISP-1"
+        }
+      ],
+      "WorkOrder": [
+        {
+          "workOrderId": "WO-OPEN-CRIT",
+          "assetId": "AST-WT01",
+          "priority": "URGENT",
+          "status": "OPEN",
+          "createdAt": "2026-11-15T08:10:00",
+          "safetyBriefingRef": "SB-2026-001"
+        },
+        {
+          "workOrderId": "WO-OPEN-EMERG",
+          "assetId": "AST-WT01",
+          "priority": "EMERGENCY",
+          "status": "OPEN",
+          "createdAt": "2026-11-15T08:15:00",
+          "safetyBriefingRef": "SB-2026-002"
+        },
+        {
+          "workOrderId": "WO-OPEN-NORM",
+          "assetId": "AST-INV02",
+          "priority": "NORMAL",
+          "status": "OPEN",
+          "createdAt": "2026-11-15T08:20:00"
+        },
+        {
+          "workOrderId": "WO-ASSIGNED-1",
+          "assetId": "AST-WT01",
+          "assigneeId": "T-L3",
+          "priority": "URGENT",
+          "status": "ASSIGNED",
+          "createdAt": "2026-11-15T07:00:00",
+          "safetyBriefingRef": "SB-2026-003"
+        },
+        {
+          "workOrderId": "WO-INPROG-1",
+          "assetId": "AST-BAT03",
+          "assigneeId": "T-L2",
+          "priority": "URGENT",
+          "status": "IN_PROGRESS",
+          "createdAt": "2026-11-14T09:00:00",
+          "startedAt": "2026-11-14T09:30:00",
+          "safetyBriefingRef": "SB-2026-004"
+        }
+      ],
+      "SparePart": [
+        {"partId": "PART-01", "name": "IGBT功率模块", "stockQuantity": 6, "minStock": 2, "unitCost": "4800.00"},
+        {"partId": "PART-02", "name": "散热风扇组件", "stockQuantity": 0, "minStock": 3, "unitCost": "350.00"}
+      ],
+      "InspectionLog": [
+        {
+          "logId": "INS-01",
+          "assetId": "AST-INV02",
+          "inspectorId": "T-L1",
+          "result": "PASS",
+          "notes": "运行平稳",
+          "inspectedAt": "2026-11-14T16:00:00"
+        }
+      ]
+    },
+    "links": []
+  },
+  "actionCases": [
+    {
+      "caseId": "ack-alert-ok",
+      "action": "acknowledge-alert",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"alert": "ALT-OPEN-1"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "ack-alert-already-acked",
+      "action": "acknowledge-alert",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"alert": "ALT-ACK-1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "alertIsOpen"
+    },
+    {
+      "caseId": "ack-alert-forbidden-keeper",
+      "action": "acknowledge-alert",
+      "actor": {"id": "WH-1", "roles": ["warehouse-keeper"]},
+      "parameters": {"alert": "ALT-OPEN-1"},
+      "expectAllowed": false,
+      "expectFailureKind": "permission"
+    },
+    {
+      "caseId": "create-wo-urgent-on-maint-ok",
+      "action": "create-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrderId": "WO-NEW-1", "asset": "AST-BAT03", "priority": "URGENT", "safetyBriefingRef": "SB-2026-099"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "create-wo-normal-on-maint-blocked",
+      "action": "create-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrderId": "WO-NEW-2", "asset": "AST-BAT03", "priority": "NORMAL"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "noNormalUnderMaintenance"
+    },
+    {
+      "caseId": "create-wo-non-dispatcher-blocked",
+      "action": "create-work-order",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"workOrderId": "WO-NEW-3", "asset": "AST-INV02", "priority": "NORMAL"},
+      "expectAllowed": false,
+      "expectFailureKind": "permission"
+    },
+    {
+      "caseId": "assign-wo-safety-l2-ok",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-OPEN-CRIT", "technician": "T-L2"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "assign-wo-safety-l1-blocked",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-OPEN-CRIT", "technician": "T-L1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "safetyCriticalQualification"
+    },
+    {
+      "caseId": "assign-wo-emergency-l2-blocked",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-OPEN-EMERG", "technician": "T-L2"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "emergencyNeedsL3"
+    },
+    {
+      "caseId": "assign-wo-emergency-l3-ok",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-OPEN-EMERG", "technician": "T-L3"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "assign-wo-offduty-blocked",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-OPEN-NORM", "technician": "T-OFF"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "technicianOnDuty"
+    },
+    {
+      "caseId": "assign-wo-not-open-blocked",
+      "action": "assign-work-order",
+      "actor": {"id": "DISP-1", "roles": ["dispatcher"]},
+      "parameters": {"workOrder": "WO-ASSIGNED-1", "technician": "T-L3"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "workOrderOpen"
+    },
+    {
+      "caseId": "start-wo-ok",
+      "action": "start-work-order",
+      "actor": {"id": "T-L3", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-ASSIGNED-1"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "start-wo-wrong-person",
+      "action": "start-work-order",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-ASSIGNED-1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "assigneeIsSelf"
+    },
+    {
+      "caseId": "start-wo-not-assigned",
+      "action": "start-work-order",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-INPROG-1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "workOrderAssigned"
+    },
+    {
+      "caseId": "complete-wo-ok",
+      "action": "complete-work-order",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-INPROG-1", "resolutionNote": "更换电池采集板并复测正常"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "complete-wo-empty-note",
+      "action": "complete-work-order",
+      "actor": {"id": "T-L2", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-INPROG-1", "resolutionNote": "  "},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "resolutionNoteRequired"
+    },
+    {
+      "caseId": "complete-wo-wrong-person",
+      "action": "complete-work-order",
+      "actor": {"id": "T-L3", "roles": ["field-engineer"]},
+      "parameters": {"workOrder": "WO-INPROG-1", "resolutionNote": "代办完工"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "assigneeIsSelf"
+    },
+    {
+      "caseId": "issue-part-ok",
+      "action": "issue-spare-part",
+      "actor": {"id": "WH-1", "roles": ["warehouse-keeper"]},
+      "parameters": {"workOrder": "WO-INPROG-1", "sparePart": "PART-01"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "issue-part-zero-stock",
+      "action": "issue-spare-part",
+      "actor": {"id": "WH-1", "roles": ["warehouse-keeper"]},
+      "parameters": {"workOrder": "WO-INPROG-1", "sparePart": "PART-02"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "partInStock"
+    },
+    {
+      "caseId": "issue-part-open-wo-blocked",
+      "action": "issue-spare-part",
+      "actor": {"id": "WH-1", "roles": ["warehouse-keeper"]},
+      "parameters": {"workOrder": "WO-OPEN-NORM", "sparePart": "PART-01"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "workOrderActive"
+    },
+    {
+      "caseId": "record-inspection-pass-ok",
+      "action": "record-inspection",
+      "actor": {"id": "T-L1", "roles": ["field-engineer"]},
+      "parameters": {"logId": "INS-NEW-1", "asset": "AST-INV02", "inspector": "T-L1", "result": "PASS"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "record-inspection-fail-needs-notes",
+      "action": "record-inspection",
+      "actor": {"id": "T-L1", "roles": ["field-engineer"]},
+      "parameters": {"logId": "INS-NEW-2", "asset": "AST-INV02", "inspector": "T-L1", "result": "FAIL", "notes": ""},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "notesIfNotPass"
+    },
+    {
+      "caseId": "record-inspection-offduty-blocked",
+      "action": "record-inspection",
+      "actor": {"id": "T-OFF", "roles": ["field-engineer"]},
+      "parameters": {"logId": "INS-NEW-3", "asset": "AST-INV02", "inspector": "T-OFF", "result": "PASS"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "inspectorOnDuty"
+    }
+  ]
+}

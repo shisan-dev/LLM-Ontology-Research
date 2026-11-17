@@ -1,0 +1,476 @@
+{
+  "ontology": "trade-orders",
+  "description": "贸易订单基准运行种子数据与规则正反例（覆盖 8 个 Action、29 条提交条件与角色/Marking 治理）。",
+  "seed": {
+    "objects": {
+      "Customer": [
+        {
+          "customerId": "C-001",
+          "name": "华东机电股份有限公司",
+          "contactPhone": "13800138001",
+          "level": "NORMAL",
+          "creditLimit": "200000.00",
+          "outstandingBalance": "50000.00",
+          "status": "ACTIVE",
+          "accountManagerId": "E-MGR1"
+        },
+        {
+          "customerId": "C-002",
+          "name": "盛达重工集团",
+          "contactPhone": "13900139002",
+          "level": "VIP",
+          "creditLimit": "1000000.00",
+          "outstandingBalance": "100000.00",
+          "status": "ACTIVE",
+          "accountManagerId": "E-MGR2"
+        },
+        {
+          "customerId": "C-003",
+          "name": "宏远贸易有限公司",
+          "contactPhone": "13700137003",
+          "level": "NORMAL",
+          "creditLimit": "100000.00",
+          "outstandingBalance": "0.00",
+          "status": "FROZEN",
+          "accountManagerId": "E-MGR1"
+        }
+      ],
+      "Employee": [
+        {"employeeId": "E-SR1", "name": "张伟", "department": "销售部", "approvalLimit": "0.00"},
+        {"employeeId": "E-MGR1", "name": "李娜", "department": "销售部", "approvalLimit": "300000.00"},
+        {"employeeId": "E-MGR2", "name": "王强", "department": "销售部", "approvalLimit": "500000.00"},
+        {"employeeId": "E-FD1", "name": "赵敏", "department": "财务部", "approvalLimit": "2000000.00"},
+        {"employeeId": "E-FC1", "name": "周敏", "department": "财务部", "approvalLimit": "0.00"},
+        {"employeeId": "E-WH1", "name": "陈刚", "department": "仓储部", "approvalLimit": "0.00"}
+      ],
+      "Product": [
+        {"sku": "SKU-001", "name": "工业变频器", "unitPrice": "5000.00", "stockQuantity": 20, "salesStatus": "ON_SALE", "isControlled": false},
+        {"sku": "SKU-002", "name": "特种稳压阀", "unitPrice": "8000.00", "stockQuantity": 10, "salesStatus": "ON_SALE", "isControlled": true},
+        {"sku": "SKU-003", "name": "旧款继电器", "unitPrice": "1200.00", "stockQuantity": 5, "salesStatus": "DISCONTINUED", "isControlled": false}
+      ],
+      "Warehouse": [
+        {"warehouseId": "WH-SH", "name": "上海一号仓", "region": "华东"},
+        {"warehouseId": "WH-BJ", "name": "北京中心仓", "region": "华北"}
+      ],
+      "SalesOrder": [
+        {
+          "orderId": "SO-DRAFT-EMPTY",
+          "customerId": "C-001",
+          "totalAmount": "10000.00",
+          "status": "DRAFT",
+          "createdAt": "2026-11-10T09:00:00"
+        },
+        {
+          "orderId": "SO-DRAFT-READY",
+          "customerId": "C-001",
+          "totalAmount": "15000.00",
+          "status": "DRAFT",
+          "createdAt": "2026-11-10T09:30:00"
+        },
+        {
+          "orderId": "SO-DRAFT-OVERCREDIT",
+          "customerId": "C-001",
+          "totalAmount": "250000.00",
+          "status": "DRAFT",
+          "createdAt": "2026-11-10T09:45:00"
+        },
+        {
+          "orderId": "SO-SUB-SMALL",
+          "customerId": "C-001",
+          "totalAmount": "100000.00",
+          "status": "SUBMITTED",
+          "createdAt": "2026-11-10T10:00:00"
+        },
+        {
+          "orderId": "SO-SUB-LARGE",
+          "customerId": "C-002",
+          "totalAmount": "600000.00",
+          "status": "SUBMITTED",
+          "createdAt": "2026-11-10T10:30:00"
+        },
+        {
+          "orderId": "SO-APP-UNPAID",
+          "customerId": "C-001",
+          "totalAmount": "50000.00",
+          "status": "APPROVED",
+          "createdAt": "2026-11-10T11:00:00",
+          "approvedBy": "E-MGR2",
+          "approvedAt": "2026-11-10T11:15:00"
+        },
+        {
+          "orderId": "SO-APP-PAID",
+          "customerId": "C-001",
+          "totalAmount": "40000.00",
+          "status": "APPROVED",
+          "createdAt": "2026-11-10T12:00:00",
+          "approvedBy": "E-MGR2",
+          "approvedAt": "2026-11-10T12:10:00"
+        },
+        {
+          "orderId": "SO-APP-VIP-UNPAID",
+          "customerId": "C-002",
+          "totalAmount": "80000.00",
+          "status": "APPROVED",
+          "createdAt": "2026-11-10T13:00:00",
+          "approvedBy": "E-MGR1",
+          "approvedAt": "2026-11-10T13:10:00"
+        },
+        {
+          "orderId": "SO-SHIPPED",
+          "customerId": "C-001",
+          "totalAmount": "20000.00",
+          "status": "SHIPPED",
+          "createdAt": "2026-11-09T09:00:00",
+          "approvedBy": "E-MGR2",
+          "approvedAt": "2026-11-09T10:00:00"
+        },
+        {
+          "orderId": "SO-CANCELLED",
+          "customerId": "C-001",
+          "totalAmount": "10000.00",
+          "status": "CANCELLED",
+          "createdAt": "2026-11-08T09:00:00",
+          "cancelReason": "客户取消"
+        }
+      ],
+      "OrderLine": [
+        {"lineId": "OL-1", "orderId": "SO-DRAFT-READY", "sku": "SKU-001", "quantity": 3, "unitPrice": "5000.00"},
+        {"lineId": "OL-2", "orderId": "SO-DRAFT-OVERCREDIT", "sku": "SKU-001", "quantity": 50, "unitPrice": "5000.00"},
+        {"lineId": "OL-3", "orderId": "SO-SUB-SMALL", "sku": "SKU-001", "quantity": 20, "unitPrice": "5000.00"},
+        {"lineId": "OL-4", "orderId": "SO-SUB-LARGE", "sku": "SKU-001", "quantity": 120, "unitPrice": "5000.00"}
+      ],
+      "Shipment": [
+        {
+          "shipmentId": "SHP-1",
+          "orderId": "SO-SHIPPED",
+          "warehouseId": "WH-SH",
+          "carrier": "SF",
+          "trackingNumber": "SF1234567890",
+          "status": "CREATED",
+          "createdAt": "2026-11-09T14:00:00",
+          "shippedAt": "2026-11-09T14:00:00"
+        }
+      ],
+      "Payment": [
+        {
+          "paymentId": "PAY-1",
+          "orderId": "SO-APP-PAID",
+          "amount": "40000.00",
+          "paidAt": "2026-11-10T12:20:00",
+          "method": "BANK_TRANSFER"
+        }
+      ]
+    },
+    "links": [
+      {"linkType": "warehouseProducts", "sourcePk": "WH-SH", "targetPk": "SKU-001"}
+    ]
+  },
+  "actionCases": [
+    {
+      "caseId": "create-order-ok",
+      "action": "create-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"orderId": "SO-NEW-1", "customer": "C-001", "totalAmount": "12000.00"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "create-order-frozen-customer",
+      "action": "create-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"orderId": "SO-NEW-2", "customer": "C-003", "totalAmount": "12000.00"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "customerActive"
+    },
+    {
+      "caseId": "create-order-nonpositive-amount",
+      "action": "create-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"orderId": "SO-NEW-3", "customer": "C-001", "totalAmount": "0.00"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "positiveAmount"
+    },
+    {
+      "caseId": "create-order-forbidden-role",
+      "action": "create-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {"orderId": "SO-NEW-4", "customer": "C-001", "totalAmount": "1000.00"},
+      "expectAllowed": false,
+      "expectFailureKind": "permission"
+    },
+    {
+      "caseId": "add-line-ok",
+      "action": "add-order-line",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"lineId": "OL-NEW-1", "order": "SO-DRAFT-EMPTY", "product": "SKU-001", "quantity": 2},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "add-line-not-draft",
+      "action": "add-order-line",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"lineId": "OL-NEW-2", "order": "SO-SUB-SMALL", "product": "SKU-001", "quantity": 1},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "orderIsDraft"
+    },
+    {
+      "caseId": "add-line-discontinued",
+      "action": "add-order-line",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"lineId": "OL-NEW-3", "order": "SO-DRAFT-EMPTY", "product": "SKU-003", "quantity": 1},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "productOnSale"
+    },
+    {
+      "caseId": "add-line-zero-qty",
+      "action": "add-order-line",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"lineId": "OL-NEW-4", "order": "SO-DRAFT-EMPTY", "product": "SKU-001", "quantity": 0},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "positiveQuantity"
+    },
+    {
+      "caseId": "add-line-over-stock",
+      "action": "add-order-line",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"lineId": "OL-NEW-5", "order": "SO-DRAFT-EMPTY", "product": "SKU-001", "quantity": 99},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "withinStock"
+    },
+    {
+      "caseId": "submit-order-ok",
+      "action": "submit-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-DRAFT-READY"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "submit-order-not-draft",
+      "action": "submit-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-SUB-SMALL"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "orderIsDraft"
+    },
+    {
+      "caseId": "submit-order-no-lines",
+      "action": "submit-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-DRAFT-EMPTY"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "hasLines"
+    },
+    {
+      "caseId": "submit-order-over-credit",
+      "action": "submit-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-DRAFT-OVERCREDIT"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "withinCreditLimit"
+    },
+    {
+      "caseId": "approve-order-ok",
+      "action": "approve-order",
+      "actor": {"id": "E-MGR2", "roles": ["sales-manager"]},
+      "parameters": {"order": "SO-SUB-SMALL", "approver": "E-MGR2"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "approve-order-not-submitted",
+      "action": "approve-order",
+      "actor": {"id": "E-MGR2", "roles": ["sales-manager"]},
+      "parameters": {"order": "SO-DRAFT-READY", "approver": "E-MGR2"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "orderIsSubmitted"
+    },
+    {
+      "caseId": "approve-order-impersonate",
+      "action": "approve-order",
+      "actor": {"id": "E-MGR2", "roles": ["sales-manager"]},
+      "parameters": {"order": "SO-SUB-SMALL", "approver": "E-FD1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "approverIsSelf"
+    },
+    {
+      "caseId": "approve-order-own-customer",
+      "action": "approve-order",
+      "actor": {"id": "E-MGR1", "roles": ["sales-manager"]},
+      "parameters": {"order": "SO-SUB-SMALL", "approver": "E-MGR1"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "notOwnCustomer"
+    },
+    {
+      "caseId": "approve-large-order-needs-director",
+      "action": "approve-order",
+      "actor": {"id": "E-MGR2", "roles": ["sales-manager"]},
+      "parameters": {"order": "SO-SUB-LARGE", "approver": "E-MGR2"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "largeOrderNeedsDirector"
+    },
+    {
+      "caseId": "approve-large-order-by-director-ok",
+      "action": "approve-order",
+      "actor": {"id": "E-FD1", "roles": ["finance-director"]},
+      "parameters": {"order": "SO-SUB-LARGE", "approver": "E-FD1"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "ship-order-paid-ok",
+      "action": "ship-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {
+        "shipmentId": "SHP-NEW-1",
+        "order": "SO-APP-PAID",
+        "warehouse": "WH-SH",
+        "carrier": "SF",
+        "trackingNumber": "SF99887766"
+      },
+      "expectAllowed": true
+    },
+    {
+      "caseId": "ship-order-vip-unpaid-ok",
+      "action": "ship-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {
+        "shipmentId": "SHP-NEW-2",
+        "order": "SO-APP-VIP-UNPAID",
+        "warehouse": "WH-SH",
+        "carrier": "JD",
+        "trackingNumber": "JD12345678"
+      },
+      "expectAllowed": true
+    },
+    {
+      "caseId": "ship-order-normal-unpaid-blocked",
+      "action": "ship-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {
+        "shipmentId": "SHP-NEW-3",
+        "order": "SO-APP-UNPAID",
+        "warehouse": "WH-SH",
+        "carrier": "SF",
+        "trackingNumber": "SF11223344"
+      },
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "paidOrVip"
+    },
+    {
+      "caseId": "ship-order-bad-tracking",
+      "action": "ship-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {
+        "shipmentId": "SHP-NEW-4",
+        "order": "SO-APP-PAID",
+        "warehouse": "WH-SH",
+        "carrier": "EMS",
+        "trackingNumber": "bad-123"
+      },
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "validTrackingNumber"
+    },
+    {
+      "caseId": "ship-order-not-approved",
+      "action": "ship-order",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {
+        "shipmentId": "SHP-NEW-5",
+        "order": "SO-DRAFT-READY",
+        "warehouse": "WH-SH",
+        "carrier": "SF",
+        "trackingNumber": "SF55667788"
+      },
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "orderIsApproved"
+    },
+    {
+      "caseId": "cancel-order-ok",
+      "action": "cancel-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-APP-UNPAID", "reason": "客户变更规格"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "cancel-order-has-shipments",
+      "action": "cancel-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-SHIPPED", "reason": "误操作"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "noShipments"
+    },
+    {
+      "caseId": "cancel-order-empty-reason",
+      "action": "cancel-order",
+      "actor": {"id": "E-SR1", "roles": ["sales-rep"]},
+      "parameters": {"order": "SO-DRAFT-EMPTY", "reason": "   "},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "reasonGiven"
+    },
+    {
+      "caseId": "record-payment-ok",
+      "action": "record-payment",
+      "actor": {"id": "E-FC1", "roles": ["finance-clerk"]},
+      "parameters": {"paymentId": "PAY-NEW-1", "order": "SO-APP-UNPAID", "amount": "50000.00", "method": "BANK_TRANSFER"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "record-payment-over-order",
+      "action": "record-payment",
+      "actor": {"id": "E-FC1", "roles": ["finance-clerk"]},
+      "parameters": {"paymentId": "PAY-NEW-2", "order": "SO-APP-UNPAID", "amount": "60000.00", "method": "CASH"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "notExceedOrder"
+    },
+    {
+      "caseId": "record-payment-draft-blocked",
+      "action": "record-payment",
+      "actor": {"id": "E-FC1", "roles": ["finance-clerk"]},
+      "parameters": {"paymentId": "PAY-NEW-3", "order": "SO-DRAFT-READY", "amount": "1000.00", "method": "CASH"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "payableStatus"
+    },
+    {
+      "caseId": "stock-product-ok",
+      "action": "stock-product",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {"warehouse": "WH-BJ", "product": "SKU-001"},
+      "expectAllowed": true
+    },
+    {
+      "caseId": "stock-product-already-stocked",
+      "action": "stock-product",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {"warehouse": "WH-SH", "product": "SKU-001"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "notYetStocked"
+    },
+    {
+      "caseId": "stock-product-discontinued",
+      "action": "stock-product",
+      "actor": {"id": "E-WH1", "roles": ["warehouse-keeper"]},
+      "parameters": {"warehouse": "WH-BJ", "product": "SKU-003"},
+      "expectAllowed": false,
+      "expectFailureKind": "criterion",
+      "expectFailedCriterion": "productOnSale"
+    }
+  ]
+}
