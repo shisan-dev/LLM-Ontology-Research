@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from cq2linkml.sources import split_segments, verify_segment
 from ontology_agent.io import dump_ontology, load_ontology
+from ontology_agent.sources import split_segments, verify_segment
 from ontology_agent.types import parse_parameter_type, parse_property_type, value_matches
 
 BENCHMARKS_DIR = Path(__file__).resolve().parents[1] / "ontology_agent" / "benchmarks"

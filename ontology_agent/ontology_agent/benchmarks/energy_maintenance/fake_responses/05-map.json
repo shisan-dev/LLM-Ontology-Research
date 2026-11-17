@@ -1,0 +1,16 @@
+{
+  "mappings": [
+    {
+      "objectType": "PowerStation",
+      "table": "stations",
+      "primaryKeyColumn": "station_code",
+      "propertyMappings": {
+        "stationId": "station_code",
+        "name": "station_name",
+        "region": "region",
+        "voltageLevel": "voltage",
+        "status": "status"
+      }
+    }
+  ]
+}

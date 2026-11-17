@@ -1,0 +1,1212 @@
+{
+  "apiName": "energy-maintenance",
+  "displayName": "新能源场站设备运维",
+  "description": "华能智维新能源场站设备运维管理规范的金标本体（人工编写，第二基准领域）。",
+  "version": 1,
+  "objectTypes": [
+    {
+      "apiName": "PowerStation",
+      "displayName": "场站",
+      "primaryKey": "stationId",
+      "titleProperty": "name",
+      "properties": {
+        "stationId": {
+          "displayName": "场站编号",
+          "dataType": "string",
+          "required": true
+        },
+        "name": {
+          "displayName": "场站名称",
+          "dataType": "string",
+          "required": true
+        },
+        "region": {
+          "displayName": "所属区域",
+          "dataType": "string"
+        },
+        "voltageLevel": {
+          "displayName": "电压等级",
+          "dataType": "string"
+        },
+        "status": {
+          "displayName": "运行状态",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "OPERATING",
+              "STANDBY",
+              "OFFLINE"
+            ]
+          },
+          "evidenceIds": [
+            "S4"
+          ]
+        }
+      },
+      "evidenceIds": [
+        "S4"
+      ]
+    },
+    {
+      "apiName": "Asset",
+      "displayName": "能源设备",
+      "primaryKey": "assetId",
+      "titleProperty": "name",
+      "properties": {
+        "assetId": {
+          "displayName": "设备编号",
+          "dataType": "string",
+          "required": true
+        },
+        "stationId": {
+          "displayName": "所属场站编号",
+          "dataType": "string",
+          "required": true
+        },
+        "name": {
+          "displayName": "设备名称",
+          "dataType": "string",
+          "required": true
+        },
+        "category": {
+          "displayName": "设备类别",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "TURBINE",
+              "TRANSFORMER",
+              "INVERTER",
+              "BATTERY"
+            ]
+          }
+        },
+        "serialNumber": {
+          "displayName": "出厂序列号",
+          "dataType": "string",
+          "required": true
+        },
+        "operatingStatus": {
+          "displayName": "运行状态",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "RUNNING",
+              "DEGRADED",
+              "STOPPED",
+              "MAINTENANCE"
+            ]
+          },
+          "evidenceIds": [
+            "S5"
+          ]
+        },
+        "safetyCritical": {
+          "displayName": "是否安全关键设备",
+          "dataType": "boolean",
+          "required": true
+        },
+        "vendorContact": {
+          "displayName": "厂家技术联系人",
+          "dataType": "string",
+          "markingIds": [
+            "VENDOR_CONFIDENTIAL"
+          ],
+          "evidenceIds": [
+            "S6"
+          ]
+        }
+      },
+      "evidenceIds": [
+        "S5"
+      ]
+    },
+    {
+      "apiName": "Technician",
+      "displayName": "运维人员",
+      "primaryKey": "techId",
+      "titleProperty": "name",
+      "properties": {
+        "techId": {
+          "displayName": "工号",
+          "dataType": "string",
+          "required": true
+        },
+        "name": {
+          "displayName": "姓名",
+          "dataType": "string",
+          "required": true
+        },
+        "qualificationLevel": {
+          "displayName": "资质等级",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "L1",
+              "L2",
+              "L3"
+            ]
+          },
+          "evidenceIds": [
+            "S8"
+          ]
+        },
+        "onDuty": {
+          "displayName": "是否在岗",
+          "dataType": "boolean",
+          "required": true
+        }
+      },
+      "evidenceIds": [
+        "S8"
+      ]
+    },
+    {
+      "apiName": "SensorAlert",
+      "displayName": "传感器告警",
+      "primaryKey": "alertId",
+      "titleProperty": "alertId",
+      "implementsInterfaces": [
+        "TrackedRecord"
+      ],
+      "properties": {
+        "alertId": {
+          "displayName": "告警编号",
+          "dataType": "string",
+          "required": true
+        },
+        "assetId": {
+          "displayName": "设备编号",
+          "dataType": "string",
+          "required": true
+        },
+        "metricName": {
+          "displayName": "监测指标名称",
+          "dataType": "string",
+          "required": true
+        },
+        "severity": {
+          "displayName": "严重等级",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          }
+        },
+        "status": {
+          "displayName": "告警状态",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "OPEN",
+              "ACKNOWLEDGED",
+              "RESOLVED"
+            ]
+          }
+        },
+        "triggeredAt": {
+          "displayName": "触发时间",
+          "dataType": "timestamp",
+          "required": true
+        },
+        "createdAt": {
+          "displayName": "创建时间",
+          "dataType": "timestamp",
+          "required": true
+        },
+        "acknowledgedBy": {
+          "displayName": "确认人",
+          "dataType": "string"
+        }
+      },
+      "evidenceIds": [
+        "S11"
+      ]
+    },
+    {
+      "apiName": "WorkOrder",
+      "displayName": "检修工单",
+      "primaryKey": "workOrderId",
+      "titleProperty": "workOrderId",
+      "implementsInterfaces": [
+        "TrackedRecord"
+      ],
+      "properties": {
+        "workOrderId": {
+          "displayName": "工单编号",
+          "dataType": "string",
+          "required": true
+        },
+        "assetId": {
+          "displayName": "设备编号",
+          "dataType": "string",
+          "required": true
+        },
+        "assigneeId": {
+          "displayName": "指派运维人员工号",
+          "dataType": "string"
+        },
+        "priority": {
+          "displayName": "优先级",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "NORMAL",
+              "URGENT",
+              "EMERGENCY"
+            ]
+          }
+        },
+        "status": {
+          "displayName": "工单状态",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "OPEN",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CLOSED"
+            ]
+          }
+        },
+        "createdAt": {
+          "displayName": "创建时间",
+          "dataType": "timestamp",
+          "required": true
+        },
+        "startedAt": {
+          "displayName": "开工时间",
+          "dataType": "timestamp"
+        },
+        "completedAt": {
+          "displayName": "完工时间",
+          "dataType": "timestamp"
+        },
+        "resolutionNote": {
+          "displayName": "处理说明",
+          "dataType": "string"
+        },
+        "safetyBriefingRef": {
+          "displayName": "安全交底编号",
+          "dataType": "string",
+          "markingIds": [
+            "SAFETY_AUDIT"
+          ],
+          "evidenceIds": [
+            "S15"
+          ]
+        }
+      },
+      "evidenceIds": [
+        "S14"
+      ]
+    },
+    {
+      "apiName": "SparePart",
+      "displayName": "备品备件",
+      "primaryKey": "partId",
+      "titleProperty": "name",
+      "properties": {
+        "partId": {
+          "displayName": "备件编号",
+          "dataType": "string",
+          "required": true
+        },
+        "name": {
+          "displayName": "备件名称",
+          "dataType": "string",
+          "required": true
+        },
+        "stockQuantity": {
+          "displayName": "可用库存数量",
+          "dataType": "integer",
+          "required": true,
+          "constraints": {
+            "min": 0
+          }
+        },
+        "minStock": {
+          "displayName": "安全库存下限",
+          "dataType": "integer",
+          "required": true,
+          "constraints": {
+            "min": 0
+          }
+        },
+        "unitCost": {
+          "displayName": "采购单价",
+          "dataType": "decimal",
+          "required": true,
+          "markingIds": [
+            "VENDOR_CONFIDENTIAL"
+          ],
+          "evidenceIds": [
+            "S23"
+          ]
+        }
+      },
+      "evidenceIds": [
+        "S23"
+      ]
+    },
+    {
+      "apiName": "InspectionLog",
+      "displayName": "巡检记录",
+      "primaryKey": "logId",
+      "titleProperty": "logId",
+      "properties": {
+        "logId": {
+          "displayName": "记录编号",
+          "dataType": "string",
+          "required": true
+        },
+        "assetId": {
+          "displayName": "设备编号",
+          "dataType": "string",
+          "required": true
+        },
+        "inspectorId": {
+          "displayName": "巡检人工号",
+          "dataType": "string",
+          "required": true
+        },
+        "result": {
+          "displayName": "巡检结果",
+          "dataType": "string",
+          "required": true,
+          "constraints": {
+            "enum": [
+              "PASS",
+              "MINOR_ISSUE",
+              "FAIL"
+            ]
+          }
+        },
+        "notes": {
+          "displayName": "巡检备注",
+          "dataType": "string"
+        },
+        "inspectedAt": {
+          "displayName": "巡检时间",
+          "dataType": "timestamp",
+          "required": true
+        }
+      },
+      "evidenceIds": [
+        "S26"
+      ]
+    }
+  ],
+  "interfaceTypes": [
+    {
+      "apiName": "TrackedRecord",
+      "displayName": "运行跟踪单据",
+      "description": "统一追踪状态与创建时间的运维单据。",
+      "properties": {
+        "status": {
+          "displayName": "状态",
+          "dataType": "string",
+          "required": true
+        },
+        "createdAt": {
+          "displayName": "创建时间",
+          "dataType": "timestamp",
+          "required": true
+        }
+      },
+      "evidenceIds": [
+        "S29"
+      ]
+    }
+  ],
+  "linkTypes": [
+    {
+      "apiName": "stationAssets",
+      "displayName": "场站下属设备",
+      "sourceObjectType": "PowerStation",
+      "targetObjectType": "Asset",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "assets",
+      "reverseName": "station",
+      "foreignKeyProperty": "stationId",
+      "evidenceIds": [
+        "S5"
+      ]
+    },
+    {
+      "apiName": "assetAlerts",
+      "displayName": "设备告警",
+      "sourceObjectType": "Asset",
+      "targetObjectType": "SensorAlert",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "alerts",
+      "reverseName": "asset",
+      "foreignKeyProperty": "assetId",
+      "evidenceIds": [
+        "S11"
+      ]
+    },
+    {
+      "apiName": "assetWorkOrders",
+      "displayName": "设备检修工单",
+      "sourceObjectType": "Asset",
+      "targetObjectType": "WorkOrder",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "workOrders",
+      "reverseName": "asset",
+      "foreignKeyProperty": "assetId",
+      "evidenceIds": [
+        "S14"
+      ]
+    },
+    {
+      "apiName": "technicianWorkOrders",
+      "displayName": "运维人员承接工单",
+      "sourceObjectType": "Technician",
+      "targetObjectType": "WorkOrder",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "assignedWorkOrders",
+      "reverseName": "assignee",
+      "foreignKeyProperty": "assigneeId",
+      "evidenceIds": [
+        "S14"
+      ]
+    },
+    {
+      "apiName": "assetInspections",
+      "displayName": "设备巡检记录",
+      "sourceObjectType": "Asset",
+      "targetObjectType": "InspectionLog",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "inspections",
+      "reverseName": "asset",
+      "foreignKeyProperty": "assetId",
+      "evidenceIds": [
+        "S26"
+      ]
+    },
+    {
+      "apiName": "technicianInspections",
+      "displayName": "巡检人巡检记录",
+      "sourceObjectType": "Technician",
+      "targetObjectType": "InspectionLog",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "inspections",
+      "reverseName": "inspector",
+      "foreignKeyProperty": "inspectorId",
+      "evidenceIds": [
+        "S26"
+      ]
+    },
+    {
+      "apiName": "workOrderParts",
+      "displayName": "工单领用备件",
+      "sourceObjectType": "WorkOrder",
+      "targetObjectType": "SparePart",
+      "cardinality": "MANY_TO_MANY",
+      "forwardName": "usedParts",
+      "reverseName": "workOrders",
+      "evidenceIds": [
+        "S23"
+      ]
+    }
+  ],
+  "actionTypes": [
+    {
+      "apiName": "acknowledge-alert",
+      "displayName": "确认告警",
+      "parameters": {
+        "alert": {
+          "displayName": "告警",
+          "dataType": "objectReference<SensorAlert>"
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "alertIsOpen",
+          "failureMessage": "只有未确认的告警可以执行确认操作",
+          "condition": {
+            "left": "param.alert.status",
+            "op": "eq",
+            "right": {
+              "const": "OPEN"
+            }
+          },
+          "evidenceIds": [
+            "S12"
+          ]
+        },
+        {
+          "criterionId": "allowedRole",
+          "failureMessage": "只有值班调度员或现场运维工程师可以确认告警",
+          "condition": {
+            "any": [
+              {
+                "left": "user.roles",
+                "op": "contains",
+                "right": {
+                  "const": "dispatcher"
+                }
+              },
+              {
+                "left": "user.roles",
+                "op": "contains",
+                "right": {
+                  "const": "field-engineer"
+                }
+              }
+            ]
+          },
+          "evidenceIds": [
+            "S12"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "modify_object",
+          "target": "param.alert",
+          "propertyMappings": {
+            "status": {
+              "const": "ACKNOWLEDGED"
+            },
+            "acknowledgedBy": "user.id"
+          }
+        }
+      ],
+      "evidenceIds": [
+        "S12"
+      ]
+    },
+    {
+      "apiName": "create-work-order",
+      "displayName": "创建检修工单",
+      "parameters": {
+        "workOrderId": {
+          "displayName": "工单编号",
+          "dataType": "string"
+        },
+        "asset": {
+          "displayName": "能源设备",
+          "dataType": "objectReference<Asset>"
+        },
+        "priority": {
+          "displayName": "优先级",
+          "dataType": "string",
+          "allowedValues": [
+            "NORMAL",
+            "URGENT",
+            "EMERGENCY"
+          ]
+        },
+        "safetyBriefingRef": {
+          "displayName": "安全交底编号",
+          "dataType": "string",
+          "required": false
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "dispatcherOnly",
+          "failureMessage": "只有值班调度员可以创建检修工单",
+          "condition": {
+            "left": "user.roles",
+            "op": "contains",
+            "right": {
+              "const": "dispatcher"
+            }
+          },
+          "evidenceIds": [
+            "S16"
+          ]
+        },
+        {
+          "criterionId": "noNormalUnderMaintenance",
+          "failureMessage": "设备处于检修中状态时不得新建普通优先级工单",
+          "condition": {
+            "any": [
+              {
+                "left": "param.asset.operatingStatus",
+                "op": "neq",
+                "right": {
+                  "const": "MAINTENANCE"
+                }
+              },
+              {
+                "left": "param.priority",
+                "op": "neq",
+                "right": {
+                  "const": "NORMAL"
+                }
+              }
+            ]
+          },
+          "evidenceIds": [
+            "S16"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "create_object",
+          "objectType": "WorkOrder",
+          "propertyMappings": {
+            "workOrderId": "param.workOrderId",
+            "assetId": "param.asset",
+            "priority": "param.priority",
+            "status": {
+              "const": "OPEN"
+            },
+            "createdAt": "now()",
+            "safetyBriefingRef": "param.safetyBriefingRef"
+          }
+        }
+      ],
+      "evidenceIds": [
+        "S16"
+      ]
+    },
+    {
+      "apiName": "assign-work-order",
+      "displayName": "派发工单",
+      "parameters": {
+        "workOrder": {
+          "displayName": "工单",
+          "dataType": "objectReference<WorkOrder>"
+        },
+        "technician": {
+          "displayName": "运维人员",
+          "dataType": "objectReference<Technician>"
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "dispatcherOnly",
+          "failureMessage": "只有值班调度员可以派发工单",
+          "condition": {
+            "left": "user.roles",
+            "op": "contains",
+            "right": {
+              "const": "dispatcher"
+            }
+          },
+          "evidenceIds": [
+            "S17"
+          ]
+        },
+        {
+          "criterionId": "workOrderOpen",
+          "failureMessage": "只能派发处于待派发状态的工单",
+          "condition": {
+            "left": "param.workOrder.status",
+            "op": "eq",
+            "right": {
+              "const": "OPEN"
+            }
+          },
+          "evidenceIds": [
+            "S17"
+          ]
+        },
+        {
+          "criterionId": "technicianOnDuty",
+          "failureMessage": "受派运维人员必须处于在岗状态",
+          "condition": {
+            "left": "param.technician.onDuty",
+            "op": "eq",
+            "right": {
+              "const": true
+            }
+          },
+          "evidenceIds": [
+            "S17"
+          ]
+        },
+        {
+          "criterionId": "safetyCriticalQualification",
+          "failureMessage": "安全关键设备工单必须指派中级L2或高级L3资质人员",
+          "condition": {
+            "any": [
+              {
+                "left": "param.workOrder.asset.safetyCritical",
+                "op": "eq",
+                "right": {
+                  "const": false
+                }
+              },
+              {
+                "left": "param.technician.qualificationLevel",
+                "op": "in",
+                "right": {
+                  "const": [
+                    "L2",
+                    "L3"
+                  ]
+                }
+              }
+            ]
+          },
+          "evidenceIds": [
+            "S17"
+          ]
+        },
+        {
+          "criterionId": "emergencyNeedsL3",
+          "failureMessage": "抢修优先级工单必须指派高级L3资质人员",
+          "condition": {
+            "any": [
+              {
+                "left": "param.workOrder.priority",
+                "op": "neq",
+                "right": {
+                  "const": "EMERGENCY"
+                }
+              },
+              {
+                "left": "param.technician.qualificationLevel",
+                "op": "eq",
+                "right": {
+                  "const": "L3"
+                }
+              }
+            ]
+          },
+          "evidenceIds": [
+            "S17"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "modify_object",
+          "target": "param.workOrder",
+          "propertyMappings": {
+            "assigneeId": "param.technician",
+            "status": {
+              "const": "ASSIGNED"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "apiName": "start-work-order",
+      "displayName": "开工检修",
+      "parameters": {
+        "workOrder": {
+          "displayName": "工单",
+          "dataType": "objectReference<WorkOrder>"
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "workOrderAssigned",
+          "failureMessage": "只有处于已派发状态的工单可以开工",
+          "condition": {
+            "left": "param.workOrder.status",
+            "op": "eq",
+            "right": {
+              "const": "ASSIGNED"
+            }
+          },
+          "evidenceIds": [
+            "S19"
+          ]
+        },
+        {
+          "criterionId": "assigneeIsSelf",
+          "failureMessage": "必须由工单指派的运维人员本人开工",
+          "condition": {
+            "left": "param.workOrder.assignee.techId",
+            "op": "eq",
+            "right": "user.id"
+          },
+          "evidenceIds": [
+            "S19"
+          ]
+        }
+      ],
+      "unformalizedCriteria": [
+        {
+          "text": "高危设备停机检修前须在现场完成挂牌上锁双人复核并留存纸质签字单，方可实际动工。",
+          "reason": "挂牌上锁双人复核与纸质签字单属于线下现场凭证，当前本体无对应字段或外部核验接入。",
+          "evidenceIds": [
+            "S20"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "modify_object",
+          "target": "param.workOrder",
+          "propertyMappings": {
+            "status": {
+              "const": "IN_PROGRESS"
+            },
+            "startedAt": "now()"
+          }
+        },
+        {
+          "type": "modify_object",
+          "target": "param.workOrder.asset",
+          "propertyMappings": {
+            "operatingStatus": {
+              "const": "MAINTENANCE"
+            }
+          }
+        }
+      ],
+      "evidenceIds": [
+        "S19"
+      ]
+    },
+    {
+      "apiName": "complete-work-order",
+      "displayName": "完工闭环",
+      "parameters": {
+        "workOrder": {
+          "displayName": "工单",
+          "dataType": "objectReference<WorkOrder>"
+        },
+        "resolutionNote": {
+          "displayName": "处理说明",
+          "dataType": "string"
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "workOrderInProgress",
+          "failureMessage": "只有处于检修中状态的工单可以完工",
+          "condition": {
+            "left": "param.workOrder.status",
+            "op": "eq",
+            "right": {
+              "const": "IN_PROGRESS"
+            }
+          },
+          "evidenceIds": [
+            "S21"
+          ]
+        },
+        {
+          "criterionId": "assigneeIsSelf",
+          "failureMessage": "必须由工单指派的运维人员本人执行完工",
+          "condition": {
+            "left": "param.workOrder.assignee.techId",
+            "op": "eq",
+            "right": "user.id"
+          },
+          "evidenceIds": [
+            "S21"
+          ]
+        },
+        {
+          "criterionId": "resolutionNoteRequired",
+          "failureMessage": "完工时必须填写处理说明",
+          "condition": {
+            "left": "param.resolutionNote",
+            "op": "non_empty"
+          },
+          "evidenceIds": [
+            "S21"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "modify_object",
+          "target": "param.workOrder",
+          "propertyMappings": {
+            "status": {
+              "const": "COMPLETED"
+            },
+            "completedAt": "now()",
+            "resolutionNote": "param.resolutionNote"
+          }
+        },
+        {
+          "type": "modify_object",
+          "target": "param.workOrder.asset",
+          "propertyMappings": {
+            "operatingStatus": {
+              "const": "RUNNING"
+            }
+          }
+        }
+      ],
+      "evidenceIds": [
+        "S21"
+      ]
+    },
+    {
+      "apiName": "issue-spare-part",
+      "displayName": "领用备件",
+      "parameters": {
+        "workOrder": {
+          "displayName": "工单",
+          "dataType": "objectReference<WorkOrder>"
+        },
+        "sparePart": {
+          "displayName": "备品备件",
+          "dataType": "objectReference<SparePart>"
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "keeperOnly",
+          "failureMessage": "只有库房管理员可以办理备件领用",
+          "condition": {
+            "left": "user.roles",
+            "op": "contains",
+            "right": {
+              "const": "warehouse-keeper"
+            }
+          },
+          "evidenceIds": [
+            "S24"
+          ]
+        },
+        {
+          "criterionId": "partInStock",
+          "failureMessage": "备件可用库存数量必须大于零",
+          "condition": {
+            "left": "param.sparePart.stockQuantity",
+            "op": "gt",
+            "right": {
+              "const": 0
+            }
+          },
+          "evidenceIds": [
+            "S24"
+          ]
+        },
+        {
+          "criterionId": "workOrderActive",
+          "failureMessage": "工单必须处于已派发或检修中状态",
+          "condition": {
+            "left": "param.workOrder.status",
+            "op": "in",
+            "right": {
+              "const": [
+                "ASSIGNED",
+                "IN_PROGRESS"
+              ]
+            }
+          },
+          "evidenceIds": [
+            "S24"
+          ]
+        }
+      ],
+      "unformalizedCriteria": [
+        {
+          "text": "扣减物理库存并校验在途预留量的并发核销逻辑由仓储ERP系统承担，不在本规程内直接计算。",
+          "reason": "涉及外部仓储ERP系统的并发库存核销与在途预留计算，不属于本体声明式提交条件。",
+          "evidenceIds": [
+            "S25"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "create_link",
+          "linkType": "workOrderParts",
+          "source": "param.workOrder",
+          "target": "param.sparePart"
+        }
+      ]
+    },
+    {
+      "apiName": "record-inspection",
+      "displayName": "提交巡检记录",
+      "parameters": {
+        "logId": {
+          "displayName": "记录编号",
+          "dataType": "string"
+        },
+        "asset": {
+          "displayName": "能源设备",
+          "dataType": "objectReference<Asset>"
+        },
+        "inspector": {
+          "displayName": "巡检人",
+          "dataType": "objectReference<Technician>"
+        },
+        "result": {
+          "displayName": "巡检结果",
+          "dataType": "string",
+          "allowedValues": [
+            "PASS",
+            "MINOR_ISSUE",
+            "FAIL"
+          ]
+        },
+        "notes": {
+          "displayName": "巡检备注",
+          "dataType": "string",
+          "required": false,
+          "default": ""
+        }
+      },
+      "submissionCriteria": [
+        {
+          "criterionId": "inspectorOnDuty",
+          "failureMessage": "巡检人必须处于在岗状态",
+          "condition": {
+            "left": "param.inspector.onDuty",
+            "op": "eq",
+            "right": {
+              "const": true
+            }
+          },
+          "evidenceIds": [
+            "S27"
+          ]
+        },
+        {
+          "criterionId": "inspectorIsSelf",
+          "failureMessage": "巡检人必须为操作人本人",
+          "condition": {
+            "left": "param.inspector.techId",
+            "op": "eq",
+            "right": "user.id"
+          },
+          "evidenceIds": [
+            "S27"
+          ]
+        },
+        {
+          "criterionId": "notesIfNotPass",
+          "failureMessage": "巡检结果不是合格时必须填写巡检备注",
+          "condition": {
+            "any": [
+              {
+                "left": "param.result",
+                "op": "eq",
+                "right": {
+                  "const": "PASS"
+                }
+              },
+              {
+                "left": "param.notes",
+                "op": "non_empty"
+              }
+            ]
+          },
+          "evidenceIds": [
+            "S27"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "type": "create_object",
+          "objectType": "InspectionLog",
+          "propertyMappings": {
+            "logId": "param.logId",
+            "assetId": "param.asset",
+            "inspectorId": "param.inspector",
+            "result": "param.result",
+            "notes": "param.notes",
+            "inspectedAt": "now()"
+          }
+        }
+      ]
+    }
+  ],
+  "markings": [
+    {
+      "markingId": "VENDOR_CONFIDENTIAL",
+      "displayName": "供应商保密",
+      "category": "commercial",
+      "description": "持有供应商保密授权才可查看"
+    },
+    {
+      "markingId": "SAFETY_AUDIT",
+      "displayName": "安全审计",
+      "category": "safety",
+      "description": "持有安全审计授权才可查看"
+    }
+  ],
+  "roles": [
+    {
+      "roleId": "dispatcher",
+      "displayName": "值班调度员",
+      "markings": [
+        "VENDOR_CONFIDENTIAL"
+      ],
+      "viewableObjectTypes": [
+        "*"
+      ],
+      "applicableActionTypes": [
+        "acknowledge-alert",
+        "create-work-order",
+        "assign-work-order"
+      ],
+      "evidenceIds": [
+        "S9"
+      ]
+    },
+    {
+      "roleId": "field-engineer",
+      "displayName": "现场运维工程师",
+      "markings": [],
+      "viewableObjectTypes": [
+        "*"
+      ],
+      "applicableActionTypes": [
+        "acknowledge-alert",
+        "start-work-order",
+        "complete-work-order",
+        "record-inspection"
+      ],
+      "evidenceIds": [
+        "S9"
+      ]
+    },
+    {
+      "roleId": "warehouse-keeper",
+      "displayName": "库房管理员",
+      "markings": [
+        "VENDOR_CONFIDENTIAL"
+      ],
+      "viewableObjectTypes": [
+        "WorkOrder",
+        "SparePart"
+      ],
+      "applicableActionTypes": [
+        "issue-spare-part"
+      ],
+      "evidenceIds": [
+        "S9"
+      ]
+    },
+    {
+      "roleId": "safety-auditor",
+      "displayName": "安全审计员",
+      "markings": [
+        "SAFETY_AUDIT",
+        "VENDOR_CONFIDENTIAL"
+      ],
+      "viewableObjectTypes": [
+        "*"
+      ],
+      "applicableActionTypes": [],
+      "evidenceIds": [
+        "S9"
+      ]
+    }
+  ]
+}

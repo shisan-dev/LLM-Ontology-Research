@@ -1,0 +1,402 @@
+{
+  "decisions": [
+    {
+      "id": "R1",
+      "cq_ids": [
+        "SQ01",
+        "SQ02",
+        "SQ03",
+        "SQ04",
+        "SQ05",
+        "SQ06"
+      ],
+      "claim": "核心业务对象类型",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "object_type",
+          "api_name": "Customer",
+          "primary_key": "customerId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Employee",
+          "primary_key": "employeeId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Product",
+          "primary_key": "sku"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Warehouse",
+          "primary_key": "warehouseId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "SalesOrder",
+          "primary_key": "orderId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "OrderLine",
+          "primary_key": "lineId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Shipment",
+          "primary_key": "shipmentId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Payment",
+          "primary_key": "paymentId"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "cq_ids": [
+        "SQ07",
+        "SQ08",
+        "SQ09",
+        "SQ10",
+        "SQ11",
+        "SQ12"
+      ],
+      "claim": "业务接口与对象关系",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "interface_type",
+          "api_name": "BusinessDocument"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "customerOrders",
+          "source": "Customer",
+          "target": "SalesOrder",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "accountManagerCustomers",
+          "source": "Employee",
+          "target": "Customer",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "orderLines",
+          "source": "SalesOrder",
+          "target": "OrderLine",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "productOrderLines",
+          "source": "Product",
+          "target": "OrderLine",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "warehouseProducts",
+          "source": "Warehouse",
+          "target": "Product",
+          "cardinality": "MANY_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "orderShipments",
+          "source": "SalesOrder",
+          "target": "Shipment",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "warehouseShipments",
+          "source": "Warehouse",
+          "target": "Shipment",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "orderPayments",
+          "source": "SalesOrder",
+          "target": "Payment",
+          "cardinality": "ONE_TO_MANY"
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "cq_ids": [
+        "OQ01",
+        "OQ02",
+        "OQ03",
+        "OQ04",
+        "OQ05",
+        "OQ06",
+        "OQ07",
+        "OQ08"
+      ],
+      "claim": "可执行动作与提交条件及角色权限",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "action_type",
+          "api_name": "create-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "add-order-line"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "submit-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "approve-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "ship-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "cancel-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "record-payment"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "stock-product"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "create-order",
+          "criterion_id": "customerActive"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "create-order",
+          "criterion_id": "positiveAmount"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "add-order-line",
+          "criterion_id": "orderIsDraft"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "add-order-line",
+          "criterion_id": "productOnSale"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "add-order-line",
+          "criterion_id": "positiveQuantity"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "add-order-line",
+          "criterion_id": "withinStock"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "submit-order",
+          "criterion_id": "orderIsDraft"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "submit-order",
+          "criterion_id": "hasLines"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "submit-order",
+          "criterion_id": "customerActive"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "submit-order",
+          "criterion_id": "withinCreditLimit"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "orderIsSubmitted"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "approverRole"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "approverIsSelf"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "withinApprovalLimit"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "notOwnCustomer"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "approve-order",
+          "criterion_id": "largeOrderNeedsDirector"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "ship-order",
+          "criterion_id": "orderIsApproved"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "ship-order",
+          "criterion_id": "validCarrier"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "ship-order",
+          "criterion_id": "validTrackingNumber"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "ship-order",
+          "criterion_id": "paidOrVip"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "cancel-order",
+          "criterion_id": "cancellableStatus"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "cancel-order",
+          "criterion_id": "noShipments"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "cancel-order",
+          "criterion_id": "reasonGiven"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-payment",
+          "criterion_id": "positivePayment"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-payment",
+          "criterion_id": "notExceedOrder"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-payment",
+          "criterion_id": "payableStatus"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "stock-product",
+          "criterion_id": "productOnSale"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "stock-product",
+          "criterion_id": "notYetStocked"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "stock-product",
+          "criterion_id": "keeperOnly"
+        },
+        {
+          "kind": "marking",
+          "marking_id": "PII"
+        },
+        {
+          "kind": "marking",
+          "marking_id": "FINANCIAL"
+        },
+        {
+          "kind": "role",
+          "role_id": "sales-rep"
+        },
+        {
+          "kind": "role",
+          "role_id": "sales-manager"
+        },
+        {
+          "kind": "role",
+          "role_id": "finance-director"
+        },
+        {
+          "kind": "role",
+          "role_id": "finance-clerk"
+        },
+        {
+          "kind": "role",
+          "role_id": "warehouse-keeper"
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "cq_ids": [],
+      "claim": "订单总金额与客户当前未结余额之和不得超过客户的信用额度。",
+      "evidence_ids": [
+        "S21"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "unsupported",
+      "rationale": "需要对两个属性求和后再比较，当前条件 DSL 不支持算术表达式。",
+      "unresolved_ids": [],
+      "checks": [],
+      "target_action": "submit-order"
+    },
+    {
+      "id": "R5",
+      "cq_ids": [],
+      "claim": "订单中含有管制类商品的，发货前须取得安全管理部门的书面确认。",
+      "evidence_ids": [
+        "S26"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "unsupported",
+      "rationale": "书面确认是系统外的人工凭证，本体中没有对应数据；且“明细中任一商品为管制类”需要在多值导航后继续取属性，超出当前 DSL。",
+      "unresolved_ids": [],
+      "checks": [],
+      "target_action": "ship-order"
+    }
+  ]
+}

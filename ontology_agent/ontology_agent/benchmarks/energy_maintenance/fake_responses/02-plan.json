@@ -1,0 +1,337 @@
+{
+  "decisions": [
+    {
+      "id": "R1",
+      "cq_ids": [
+        "SQ01",
+        "SQ02",
+        "SQ03",
+        "SQ04",
+        "SQ05",
+        "SQ06"
+      ],
+      "claim": "核心业务对象类型",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "object_type",
+          "api_name": "PowerStation",
+          "primary_key": "stationId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Asset",
+          "primary_key": "assetId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "Technician",
+          "primary_key": "techId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "SensorAlert",
+          "primary_key": "alertId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "WorkOrder",
+          "primary_key": "workOrderId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "SparePart",
+          "primary_key": "partId"
+        },
+        {
+          "kind": "object_type",
+          "api_name": "InspectionLog",
+          "primary_key": "logId"
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "cq_ids": [
+        "SQ07",
+        "SQ08",
+        "SQ09",
+        "SQ10",
+        "SQ11",
+        "SQ12"
+      ],
+      "claim": "业务接口与对象关系",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "interface_type",
+          "api_name": "TrackedRecord"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "stationAssets",
+          "source": "PowerStation",
+          "target": "Asset",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "assetAlerts",
+          "source": "Asset",
+          "target": "SensorAlert",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "assetWorkOrders",
+          "source": "Asset",
+          "target": "WorkOrder",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "technicianWorkOrders",
+          "source": "Technician",
+          "target": "WorkOrder",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "assetInspections",
+          "source": "Asset",
+          "target": "InspectionLog",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "technicianInspections",
+          "source": "Technician",
+          "target": "InspectionLog",
+          "cardinality": "ONE_TO_MANY"
+        },
+        {
+          "kind": "link_type",
+          "api_name": "workOrderParts",
+          "source": "WorkOrder",
+          "target": "SparePart",
+          "cardinality": "MANY_TO_MANY"
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "cq_ids": [
+        "OQ01",
+        "OQ02",
+        "OQ03",
+        "OQ04",
+        "OQ05",
+        "OQ06",
+        "OQ07",
+        "OQ08"
+      ],
+      "claim": "可执行动作与提交条件及角色权限",
+      "evidence_ids": [
+        "S2"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "emit",
+      "rationale": "材料明确规定",
+      "unresolved_ids": [],
+      "checks": [
+        {
+          "kind": "action_type",
+          "api_name": "acknowledge-alert"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "create-work-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "assign-work-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "start-work-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "complete-work-order"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "issue-spare-part"
+        },
+        {
+          "kind": "action_type",
+          "api_name": "record-inspection"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "acknowledge-alert",
+          "criterion_id": "alertIsOpen"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "acknowledge-alert",
+          "criterion_id": "allowedRole"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "create-work-order",
+          "criterion_id": "dispatcherOnly"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "create-work-order",
+          "criterion_id": "noNormalUnderMaintenance"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "assign-work-order",
+          "criterion_id": "dispatcherOnly"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "assign-work-order",
+          "criterion_id": "workOrderOpen"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "assign-work-order",
+          "criterion_id": "technicianOnDuty"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "assign-work-order",
+          "criterion_id": "safetyCriticalQualification"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "assign-work-order",
+          "criterion_id": "emergencyNeedsL3"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "start-work-order",
+          "criterion_id": "workOrderAssigned"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "start-work-order",
+          "criterion_id": "assigneeIsSelf"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "complete-work-order",
+          "criterion_id": "workOrderInProgress"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "complete-work-order",
+          "criterion_id": "assigneeIsSelf"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "complete-work-order",
+          "criterion_id": "resolutionNoteRequired"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "issue-spare-part",
+          "criterion_id": "keeperOnly"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "issue-spare-part",
+          "criterion_id": "partInStock"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "issue-spare-part",
+          "criterion_id": "workOrderActive"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-inspection",
+          "criterion_id": "inspectorOnDuty"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-inspection",
+          "criterion_id": "inspectorIsSelf"
+        },
+        {
+          "kind": "submission_criterion",
+          "action_api_name": "record-inspection",
+          "criterion_id": "notesIfNotPass"
+        },
+        {
+          "kind": "marking",
+          "marking_id": "VENDOR_CONFIDENTIAL"
+        },
+        {
+          "kind": "marking",
+          "marking_id": "SAFETY_AUDIT"
+        },
+        {
+          "kind": "role",
+          "role_id": "dispatcher"
+        },
+        {
+          "kind": "role",
+          "role_id": "field-engineer"
+        },
+        {
+          "kind": "role",
+          "role_id": "warehouse-keeper"
+        },
+        {
+          "kind": "role",
+          "role_id": "safety-auditor"
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "cq_ids": [],
+      "claim": "高危设备停机检修前须在现场完成挂牌上锁双人复核并留存纸质签字单，方可实际动工。",
+      "evidence_ids": [
+        "S20"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "unsupported",
+      "rationale": "挂牌上锁双人复核与纸质签字单属于线下现场凭证，当前本体无对应字段或外部核验接入。",
+      "unresolved_ids": [],
+      "checks": [],
+      "target_action": "start-work-order"
+    },
+    {
+      "id": "R5",
+      "cq_ids": [],
+      "claim": "扣减物理库存并校验在途预留量的并发核销逻辑由仓储ERP系统承担，不在本规程内直接计算。",
+      "evidence_ids": [
+        "S25"
+      ],
+      "evidence_support": "explicit",
+      "disposition": "unsupported",
+      "rationale": "涉及外部仓储ERP系统的并发库存核销与在途预留计算，不属于本体声明式提交条件。",
+      "unresolved_ids": [],
+      "checks": [],
+      "target_action": "issue-spare-part"
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "cqs": [
+    {
+      "id": "SQ01",
+      "kind": "semantic",
+      "question": "某个客户有哪些订单？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ02",
+      "kind": "semantic",
+      "question": "某张订单包含哪些商品，各买了多少？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ03",
+      "kind": "semantic",
+      "question": "某个客户的信用额度和未结余额是多少？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ04",
+      "kind": "semantic",
+      "question": "某个客户由哪位客户经理负责？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ05",
+      "kind": "semantic",
+      "question": "某张订单分几次发货，分别从哪个仓库发出？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ06",
+      "kind": "semantic",
+      "question": "某个仓库存放了哪些商品？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ07",
+      "kind": "semantic",
+      "question": "某张订单已经收到哪些付款？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ08",
+      "kind": "semantic",
+      "question": "当前有哪些处于冻结状态的客户？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ09",
+      "kind": "semantic",
+      "question": "哪些商品属于管制类商品？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ10",
+      "kind": "semantic",
+      "question": "哪些订单已审批但尚未发货？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ11",
+      "kind": "semantic",
+      "question": "某张订单由谁在什么时间审批？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ12",
+      "kind": "semantic",
+      "question": "某位客户经理负责的客户共有哪些订单？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ01",
+      "kind": "operational",
+      "question": "冻结状态的客户能否新建订单？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ02",
+      "kind": "operational",
+      "question": "什么条件下可以向订单添加明细？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ03",
+      "kind": "operational",
+      "question": "提交订单需要满足哪些条件？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ04",
+      "kind": "operational",
+      "question": "谁可以审批一张六十万元的订单？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ05",
+      "kind": "operational",
+      "question": "客户经理能否审批自己负责客户的订单？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ06",
+      "kind": "operational",
+      "question": "普通客户未付款的订单能否发货？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ07",
+      "kind": "operational",
+      "question": "已经发出部分货物的订单能否取消？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ08",
+      "kind": "operational",
+      "question": "谁可以把商品上架到仓库，需要满足什么条件？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    }
+  ],
+  "unresolved": []
+}

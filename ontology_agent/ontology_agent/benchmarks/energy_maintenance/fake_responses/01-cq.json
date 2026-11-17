@@ -1,0 +1,205 @@
+{
+  "cqs": [
+    {
+      "id": "SQ01",
+      "kind": "semantic",
+      "question": "某个新能源场站下有哪些能源设备？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ02",
+      "kind": "semantic",
+      "question": "某台设备当前处于什么运行状态，是否属于安全关键设备？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ03",
+      "kind": "semantic",
+      "question": "某台设备产生了哪些未确认的传感器告警？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ04",
+      "kind": "semantic",
+      "question": "某台设备有哪些历史和进行中的检修工单？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ05",
+      "kind": "semantic",
+      "question": "某位运维人员当前被指派了哪些检修工单？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ06",
+      "kind": "semantic",
+      "question": "某张检修工单领用了哪些备品备件？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ07",
+      "kind": "semantic",
+      "question": "某种备品备件被哪些检修工单领用过？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ08",
+      "kind": "semantic",
+      "question": "某台设备最近的巡检记录结果如何，由谁巡检？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ09",
+      "kind": "semantic",
+      "question": "当前有哪些具备高级L3资质且在岗的运维人员？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ10",
+      "kind": "semantic",
+      "question": "哪些备品备件的可用库存低于安全库存下限？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ11",
+      "kind": "semantic",
+      "question": "某张工单的安全交底编号和设备厂家技术联系人分别是多少？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "SQ12",
+      "kind": "semantic",
+      "question": "某个场站下所有设备产生的严重等级为CRITICAL的告警有哪些？",
+      "requirement_type": "object",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ01",
+      "kind": "operational",
+      "question": "谁可以对未确认的传感器告警执行确认操作？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ02",
+      "kind": "operational",
+      "question": "设备处于检修中状态时能否为其新建普通优先级工单？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ03",
+      "kind": "operational",
+      "question": "安全关键设备的检修工单可以指派给什么资质等级且什么状态的运维人员？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ04",
+      "kind": "operational",
+      "question": "抢修优先级的工单必须指派具备什么资质的运维人员？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ05",
+      "kind": "operational",
+      "question": "谁可以执行工单开工，开工后设备和工单状态如何变化？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ06",
+      "kind": "operational",
+      "question": "工单完工闭环需要满足什么条件，会如何影响设备状态？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ07",
+      "kind": "operational",
+      "question": "什么条件下库房管理员可以为工单领用备品备件？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    },
+    {
+      "id": "OQ08",
+      "kind": "operational",
+      "question": "提交非合格的巡检记录时必须补充什么信息？",
+      "requirement_type": "action",
+      "expected_check": "可通过对象查询或提交条件核验",
+      "evidence_ids": [
+        "S2"
+      ]
+    }
+  ],
+  "unresolved": []
+}

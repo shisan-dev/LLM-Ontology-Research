@@ -1,0 +1,14 @@
+{
+  "mappings": [
+    {
+      "objectType": "Warehouse",
+      "table": "warehouses",
+      "primaryKeyColumn": "wh_code",
+      "propertyMappings": {
+        "warehouseId": "wh_code",
+        "name": "wh_name",
+        "region": "wh_area"
+      }
+    }
+  ]
+}
