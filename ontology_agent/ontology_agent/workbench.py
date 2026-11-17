@@ -1,0 +1,413 @@
+"""Palantir-style OntologyAgent Workbench (FastAPI + V2.0-inspired translucent UI).
+
+Runs independently on port 8776 so cq2linkml's /studio on port 8766 stays untouched.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import threading
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .config import get_api_key, get_paths, read_prefs
+from .executor import ActionExecutor
+from .io import load_ontology, ontology_to_data
+from .llm import LLMClient, LLMError
+from .offline import FakeLLM
+from .pipeline import run_build
+from .sources import split_segments
+from .storage import Actor, ObjectStore
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+BENCHMARKS_DIR = PACKAGE_DIR / "benchmarks"
+STATIC_DIR = PACKAGE_DIR / "static" / "workbench"
+
+BENCHMARK_TABLES = {
+    "trade_orders": {
+        "warehouses": {"columns": ["wh_code", "wh_name", "wh_area"]},
+    },
+    "energy_maintenance": {
+        "stations": {"columns": ["station_code", "station_name", "region", "voltage", "status"]},
+    },
+}
+
+
+@dataclass
+class WorkspaceEntry:
+    ws_id: str
+    title: str
+    mode: str
+    store: ObjectStore
+    executor: ActionExecutor
+    segments: list[dict[str, Any]]
+    cqs: list[dict[str, Any]]
+    mappings: list[dict[str, Any]] = field(default_factory=list)
+    audit_report: dict[str, Any] = field(default_factory=dict)
+    metrics: dict[str, Any] = field(default_factory=dict)
+    stage_status: dict[str, str] = field(default_factory=dict)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+class WorkbenchRegistry:
+    def __init__(self, results_dir: Path | None = None):
+        self._lock = threading.Lock()
+        self.results_dir = results_dir or get_paths().results
+        self.workspaces: dict[str, WorkspaceEntry] = {}
+        self._load_benchmarks()
+
+    def _load_benchmarks(self) -> None:
+        for domain in ("trade_orders", "energy_maintenance"):
+            bdir = BENCHMARKS_DIR / domain
+            if not (bdir / "ontology.json").is_file():
+                continue
+            ont = load_ontology(bdir / "ontology.json")
+            cases = json.loads((bdir / "cases.json").read_text(encoding="utf-8"))
+            doc = split_segments((bdir / "document.md").read_text(encoding="utf-8"))
+            store = ObjectStore(ont)
+            store.load_seed(cases["seed"])
+            executor = ActionExecutor(store)
+
+            fdir = bdir / "fake_responses"
+            mappings = []
+            if (fdir / "05-map.json").is_file():
+                mappings = json.loads((fdir / "05-map.json").read_text(encoding="utf-8")).get("mappings", [])
+
+            self.workspaces[ont.api_name] = WorkspaceEntry(
+                ws_id=ont.api_name,
+                title=f"{ont.display_name}（基准）",
+                mode="benchmark",
+                store=store,
+                executor=executor,
+                segments=[{"id": s.segment_id, "content": s.content} for s in doc.segments],
+                cqs=[q.model_dump(mode="json", by_alias=True) for q in ont.competency_questions],
+                mappings=mappings,
+                audit_report={"issues": [], "unresolved": [], "unsupported": []},
+                metrics={"calls": 0, "tokens": 0, "repairs": 0},
+                stage_status={s: "done" for s in ("cq", "plan", "generate", "map", "review")},
+            )
+
+    def get(self, ws_id: str) -> WorkspaceEntry:
+        ws = self.workspaces.get(ws_id)
+        if ws is None:
+            raise HTTPException(404, f"工作空间 {ws_id} 不存在")
+        return ws
+
+    def list_summaries(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [
+                {
+                    "id": ws.ws_id,
+                    "title": ws.title,
+                    "mode": ws.mode,
+                    "objectTypes": len(ws.store.ontology.object_types),
+                    "linkTypes": len(ws.store.ontology.link_types),
+                    "actionTypes": len(ws.store.ontology.action_types),
+                }
+                for ws in self.workspaces.values()
+            ]
+
+
+app = FastAPI(title="OntologyAgent Workbench")
+app.mount("/static/workbench", StaticFiles(directory=str(STATIC_DIR)), name="workbench-static")
+registry = WorkbenchRegistry()
+
+
+class ActionCallRequest(BaseModel):
+    actor_id: str = Field(alias="actorId", default="operator")
+    roles: list[str] = Field(default_factory=list)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    request_id: str | None = Field(alias="requestId", default=None)
+
+    model_config = {"populate_by_name": True}
+
+
+class ApproveProposalRequest(BaseModel):
+    approver_id: str = Field(alias="approverId", default="approver")
+    roles: list[str] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}
+
+
+class BuildRequest(BaseModel):
+    api_name: str = Field(alias="apiName", default="custom-ontology")
+    display_name: str = Field(alias="displayName", default="新建本体")
+    goal: str = ""
+    text: str
+    mode: str = "offline"  # "offline" or "live"
+    benchmark_domain: str = Field(alias="benchmarkDomain", default="trade_orders")
+    provider: str | None = None
+    model: str | None = None
+    api_key: str | None = Field(alias="apiKey", default=None)
+
+    model_config = {"populate_by_name": True}
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect():
+    return RedirectResponse("/workbench", status_code=307)
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def workbench_page():
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+
+    def versioned(match):
+        rel = match.group(1)
+        f = STATIC_DIR / rel
+        v = hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.is_file() else "0"
+        return f"/static/workbench/{rel}?v={v}"
+
+    html = re.sub(r"/static/workbench/([A-Za-z0-9_./-]+\.(?:js|css))", versioned, html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/examples/{domain}")
+def get_example(domain: str):
+    if domain not in ("trade_orders", "energy_maintenance"):
+        raise HTTPException(404, f"未知示例领域 {domain}")
+    bdir = BENCHMARKS_DIR / domain
+    return {
+        "domain": domain,
+        "text": (bdir / "document.md").read_text(encoding="utf-8"),
+        "tables": BENCHMARK_TABLES[domain],
+    }
+
+
+@app.get("/api/workspaces")
+def list_workspaces():
+    return {"workspaces": registry.list_summaries()}
+
+
+@app.get("/api/workspaces/{ws_id}")
+def get_workspace(ws_id: str):
+    ws = registry.get(ws_id)
+    ont_data = ontology_to_data(ws.store.ontology)
+    unformalized = [
+        {
+            "actionApiName": at.api_name,
+            "actionDisplayName": at.display_name,
+            "text": uc.text,
+            "reason": uc.reason,
+            "evidenceItems": [ei.model_dump(mode="json", by_alias=True) for ei in uc.evidence_items],
+        }
+        for at in ws.store.ontology.action_types
+        for uc in at.unformalized_criteria
+    ]
+    return {
+        "id": ws.ws_id,
+        "title": ws.title,
+        "mode": ws.mode,
+        "ontology": ont_data,
+        "segments": ws.segments,
+        "cqs": ws.cqs,
+        "mappings": ws.mappings,
+        "auditReport": ws.audit_report,
+        "unformalizedCriteria": unformalized,
+        "metrics": ws.metrics,
+        "stageStatus": ws.stage_status,
+    }
+
+
+@app.get("/api/workspaces/{ws_id}/objects")
+def query_objects(
+    ws_id: str,
+    object_type: str,
+    actor_id: str = "viewer",
+    roles: str = "",
+    q: str = "",
+):
+    ws = registry.get(ws_id)
+    role_list = [r.strip() for r in roles.split(",") if r.strip()]
+    actor = Actor(actor_id, role_list) if role_list else None
+    with ws.lock:
+        if ws.store.ontology.object_type(object_type) is None:
+            raise HTTPException(404, f"未知对象类型 {object_type}")
+        qry = ws.store.query(object_type, actor=actor)
+        if q.strip():
+            qry = qry.search(q)
+        items = qry.all()
+        navs = list(ws.store.index.navigations.get(object_type, {}).keys())
+        return {
+            "objectType": object_type,
+            "navigations": navs,
+            "objects": [inst.to_dict() for inst in items],
+        }
+
+
+@app.get("/api/workspaces/{ws_id}/objects/{object_type}/{pk}/links/{navigation}")
+def get_object_links(
+    ws_id: str,
+    object_type: str,
+    pk: str,
+    navigation: str,
+    actor_id: str = "viewer",
+    roles: str = "",
+):
+    ws = registry.get(ws_id)
+    role_list = [r.strip() for r in roles.split(",") if r.strip()]
+    actor = Actor(actor_id, role_list) if role_list else None
+    with ws.lock:
+        try:
+            linked = ws.store.get_linked_objects(object_type, pk, navigation, actor=actor)
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {
+            "navigation": navigation,
+            "objects": [inst.to_dict() for inst in linked],
+        }
+
+
+@app.post("/api/workspaces/{ws_id}/actions/{action_api_name}/validate")
+def validate_action_endpoint(ws_id: str, action_api_name: str, req: ActionCallRequest):
+    ws = registry.get(ws_id)
+    actor = Actor(req.actor_id, req.roles)
+    with ws.lock:
+        return ws.executor.validate_action(action_api_name, req.parameters, actor).to_dict()
+
+
+@app.post("/api/workspaces/{ws_id}/actions/{action_api_name}/apply")
+def apply_action_endpoint(ws_id: str, action_api_name: str, req: ActionCallRequest):
+    ws = registry.get(ws_id)
+    actor = Actor(req.actor_id, req.roles)
+    with ws.lock:
+        return ws.executor.apply_action(
+            action_api_name, req.parameters, actor, request_id=req.request_id
+        ).to_dict()
+
+
+@app.post("/api/workspaces/{ws_id}/actions/{action_api_name}/propose")
+def propose_action_endpoint(ws_id: str, action_api_name: str, req: ActionCallRequest):
+    ws = registry.get(ws_id)
+    actor = Actor(req.actor_id, req.roles)
+    with ws.lock:
+        return ws.executor.propose_action(action_api_name, req.parameters, actor)
+
+
+@app.get("/api/workspaces/{ws_id}/proposals")
+def list_proposals_endpoint(ws_id: str):
+    ws = registry.get(ws_id)
+    with ws.lock:
+        return {"proposals": ws.executor.list_proposals()}
+
+
+@app.post("/api/workspaces/{ws_id}/proposals/{proposal_id}/approve")
+def approve_proposal_endpoint(ws_id: str, proposal_id: str, req: ApproveProposalRequest):
+    ws = registry.get(ws_id)
+    approver = Actor(req.approver_id, req.roles)
+    with ws.lock:
+        try:
+            return ws.executor.approve_proposal(proposal_id, approver).to_dict()
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from None
+
+
+@app.get("/api/workspaces/{ws_id}/audit")
+def get_audit_endpoint(ws_id: str):
+    ws = registry.get(ws_id)
+    with ws.lock:
+        ok, errs = ws.executor.verify_audit_chain()
+        records = [r.to_dict() for r in ws.executor.get_audit_log()]
+        return {"chainValid": ok, "chainErrors": errs, "records": list(reversed(records))}
+
+
+@app.post("/api/build")
+def build_workspace(req: BuildRequest):
+    if not req.text.strip():
+        raise HTTPException(400, "输入文本不能为空")
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    ws_id = f"{req.api_name}-{uuid.uuid4().hex[:6]}"
+    out_dir = registry.results_dir / f"{stamp}-{ws_id}-ontology-agent"
+    api_key = req.api_key
+    req.api_key = None
+
+    tables: dict[str, Any] = {}
+    if req.mode == "offline":
+        domain = req.benchmark_domain
+        fdir = BENCHMARKS_DIR / domain / "fake_responses"
+        if not fdir.is_dir():
+            raise HTTPException(400, f"缺少离线示例夹具 {domain}")
+        expected_text = (BENCHMARKS_DIR / domain / "document.md").read_text(encoding="utf-8").strip()
+        if req.text.strip() != expected_text:
+            raise HTTPException(400, "离线回放模式仅用于演示基准材料；自定义文本请切换到真实模型模式。")
+        client = FakeLLM(fdir)
+        tables = BENCHMARK_TABLES.get(domain, {})
+        redact = None
+    elif req.mode == "live":
+        pref_prov, pref_model = read_prefs()
+        provider = req.provider or pref_prov
+        model = req.model or pref_model
+        if not api_key:
+            try:
+                api_key, _ = get_api_key()
+            except LLMError as exc:
+                raise HTTPException(400, str(exc)) from None
+        client = LLMClient(provider, model, api_key, cache_dir=get_paths().cache, use_cache=True)
+        redact = api_key
+    else:
+        raise HTTPException(400, f"不支持的构建模式 {req.mode}")
+
+    try:
+        res = run_build(
+            {
+                "apiName": req.api_name,
+                "displayName": req.display_name,
+                "goal": req.goal,
+                "text": req.text,
+                "tables": tables,
+            },
+            client.complete,
+            out_dir,
+            mode=req.mode,
+            api_key_to_redact=redact,
+        )
+    except Exception as exc:
+        raise HTTPException(400, str(exc)) from None
+    finally:
+        api_key = None
+
+    ont = load_ontology(out_dir / "ontology.json")
+    store = ObjectStore(ont)
+    if req.mode == "offline":
+        cases_file = BENCHMARKS_DIR / req.benchmark_domain / "cases.json"
+        if cases_file.is_file():
+            store.load_seed(json.loads(cases_file.read_text(encoding="utf-8")).get("seed", {}))
+    executor = ActionExecutor(store)
+    doc = split_segments(req.text)
+
+    entry = WorkspaceEntry(
+        ws_id=ws_id,
+        title=f"{ont.display_name}（{req.mode}）",
+        mode=req.mode,
+        store=store,
+        executor=executor,
+        segments=[{"id": s.segment_id, "content": s.content} for s in doc.segments],
+        cqs=[q.model_dump(mode="json", by_alias=True) for q in ont.competency_questions],
+        mappings=res.get("mappings", []),
+        audit_report=res.get("audit", {}),
+        metrics={"calls": res["calls"], "tokens": res["reportedTokens"], "repairs": res["repairs"]},
+        stage_status={s: "done" for s in ("cq", "plan", "generate", "map", "review")},
+    )
+    with registry._lock:
+        registry.workspaces[ws_id] = entry
+
+    return {"id": ws_id, "status": res["status"], "semanticCorrectness": res["semanticCorrectness"]}
+
+
+def main():
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8776, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
