@@ -19,10 +19,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .config import get_api_key, get_paths, read_prefs
+from .agent import OntologyAgent
+from .config import DEFAULT_MODEL, DEFAULT_PROVIDER, get_api_key, get_paths
 from .executor import ActionExecutor
 from .io import load_ontology, ontology_to_data
 from .llm import LLMClient, LLMError
+from .mcp_server import OntologyToolkit
 from .offline import FakeLLM
 from .pipeline import run_build
 from .sources import split_segments
@@ -134,6 +136,18 @@ class ActionCallRequest(BaseModel):
 class ApproveProposalRequest(BaseModel):
     approver_id: str = Field(alias="approverId", default="approver")
     roles: list[str] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}
+
+
+class AgentRequest(BaseModel):
+    goal: str
+    actor_id: str = Field(alias="actorId", default="operator")
+    roles: list[str] = Field(default_factory=list)
+    provider: str | None = None
+    model: str | None = None
+    api_key: str | None = Field(alias="apiKey", default=None)
+    max_steps: int = Field(alias="maxSteps", default=8, ge=1, le=16)
 
     model_config = {"populate_by_name": True}
 
@@ -344,12 +358,11 @@ def build_workspace(req: BuildRequest):
         tables = BENCHMARK_TABLES.get(domain, {})
         redact = None
     elif req.mode == "live":
-        pref_prov, pref_model = read_prefs()
-        provider = req.provider or pref_prov
-        model = req.model or pref_model
+        provider = req.provider or DEFAULT_PROVIDER
+        model = req.model or DEFAULT_MODEL
         if not api_key:
             try:
-                api_key, _ = get_api_key()
+                api_key, _ = get_api_key(provider)
             except LLMError as exc:
                 raise HTTPException(400, str(exc)) from None
         client = LLMClient(provider, model, api_key, cache_dir=get_paths().cache, use_cache=True)
@@ -402,6 +415,32 @@ def build_workspace(req: BuildRequest):
         registry.workspaces[ws_id] = entry
 
     return {"id": ws_id, "status": res["status"], "semanticCorrectness": res["semanticCorrectness"]}
+
+
+@app.post("/api/workspaces/{ws_id}/agent")
+def run_agent_endpoint(ws_id: str, req: AgentRequest):
+    if not req.goal.strip():
+        raise HTTPException(400, "请输入任务目标")
+    ws = registry.get(ws_id)
+    api_key = req.api_key
+    req.api_key = None
+    provider = req.provider or DEFAULT_PROVIDER
+    model = req.model or DEFAULT_MODEL
+    if not api_key:
+        try:
+            api_key, _ = get_api_key(provider)
+        except LLMError as exc:
+            raise HTTPException(400, str(exc)) from None
+    client = LLMClient(provider, model, api_key, use_cache=False)
+    api_key = None
+    actor = Actor(req.actor_id, req.roles)
+    with ws.lock:
+        toolkit = OntologyToolkit(ws.store, ws.executor, actor)
+        agent = OntologyAgent(toolkit, client.complete_messages, max_steps=req.max_steps)
+        try:
+            return agent.run(req.goal).to_dict()
+        except LLMError as exc:
+            raise HTTPException(400, str(exc)) from None
 
 
 def main():

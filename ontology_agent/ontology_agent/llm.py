@@ -8,6 +8,10 @@ import urllib.request
 from pathlib import Path
 
 PROVIDERS = {
+    "aliyun": {
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "thinking": "enable_thinking_false",
+    },
     "bit": {
         "base_url": "https://maas.bit.edu.cn/v1",
         "thinking": "provider-default",
@@ -79,8 +83,11 @@ class LLMClient:
             "temperature": temperature,
             "stream": False,
         }
-        if PROVIDERS[self.provider]["thinking"] == "disabled":
+        thinking_mode = PROVIDERS[self.provider]["thinking"]
+        if thinking_mode == "disabled":
             payload["thinking"] = {"type": "disabled"}
+        elif thinking_mode == "enable_thinking_false":
+            payload["enable_thinking"] = False
 
         meta: dict = {
             "provider": self.provider,
@@ -101,29 +108,7 @@ class LLMClient:
         else:
             cache_file = None
 
-        request = urllib.request.Request(
-            self.base_url + "/chat/completions",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Authorization": "Bearer " + self.api_key,
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with make_opener().open(request, timeout=300) as r:
-                response = json.load(r)
-        except urllib.error.HTTPError as e:
-            raise LLMError(
-                f"API HTTP {e.code}：请核对密钥授权、模型名和配额；"
-                "未打印响应体以避免泄露凭证。"
-            ) from None
-        except urllib.error.URLError as e:
-            raise LLMError(
-                f"无法连接 {self.base_url}（{e.reason}）："
-                "请检查校园网/VPN、DNS 或证书。"
-            ) from None
-
+        response = self._post_chat(payload)
         content = self._answer(response)
         served = response.get("model", self.model)
         self.last_served_model = served
@@ -145,6 +130,65 @@ class LLMClient:
                 encoding="utf-8",
             )
         return content, meta
+
+    def complete_messages(
+        self,
+        messages: list[dict],
+        *,
+        tools: list[dict] | None = None,
+        max_tokens: int = 4096,
+        temperature: float = 0.1,
+    ) -> dict:
+        """Multi-turn chat completion returning the raw assistant message dict (supports tool_calls)."""
+        payload: dict = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "stream": False,
+        }
+        if tools:
+            payload["tools"] = tools
+        thinking_mode = PROVIDERS[self.provider]["thinking"]
+        if thinking_mode == "disabled":
+            payload["thinking"] = {"type": "disabled"}
+        elif thinking_mode == "enable_thinking_false":
+            payload["enable_thinking"] = False
+        response = self._post_chat(payload)
+        if not isinstance(response, dict) or not response.get("choices"):
+            raise LLMError("响应结构异常（无 choices）。")
+        msg = response["choices"][0].get("message") or {}
+        return {
+            "role": msg.get("role", "assistant"),
+            "content": msg.get("content") or "",
+            "tool_calls": msg.get("tool_calls") or [],
+            "usage": response.get("usage", {}),
+            "served_model": response.get("model", self.model),
+        }
+
+    def _post_chat(self, payload: dict) -> dict:
+        request = urllib.request.Request(
+            self.base_url + "/chat/completions",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Authorization": "Bearer " + self.api_key,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with make_opener().open(request, timeout=300) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            raise LLMError(
+                f"API HTTP {e.code}：请核对密钥授权、模型名和配额；"
+                "未打印响应体以避免泄露凭证。"
+            ) from None
+        except urllib.error.URLError as e:
+            raise LLMError(
+                f"无法连接 {self.base_url}（{e.reason}）："
+                "请检查网络/VPN、DNS 或证书。"
+            ) from None
 
     @staticmethod
     def _answer(response: dict) -> str:

@@ -55,7 +55,7 @@
 
   function switchTab(tab) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    ['graph', 'explorer', 'actions', 'governance', 'audit', 'json'].forEach((t) => {
+    ['graph', 'explorer', 'actions', 'agent', 'governance', 'audit', 'json'].forEach((t) => {
       $(`tab-${t}`).hidden = t !== tab;
     });
     if (tab === 'explorer') loadExplorer();
@@ -464,6 +464,42 @@
     }
   }
 
+  async function runAgent() {
+    showError('');
+    const goal = $('agent-goal').value.trim();
+    if (!goal) {
+      showError('请输入 Agent 任务目标');
+      return;
+    }
+    $('btn-agent-run').disabled = true;
+    try {
+      const actor = currentActor();
+      const res = await api(`/api/workspaces/${encodeURIComponent(state.wsId)}/agent`, {
+        goal,
+        actorId: actor.actorId,
+        roles: actor.roles,
+        provider: $('build-provider').value || 'aliyun',
+        model: $('build-model').value.trim() || 'deepseek-v4.1-flash',
+        apiKey: $('build-api-key').value.trim() || null,
+      });
+      $('agent-result').hidden = false;
+      const stepsHtml = (res.steps || [])
+        .map((s) => {
+          const calls = (s.toolCalls || [])
+            .map((c) => `<div class="crit-item"><code>${esc(c.name)}</code>(${esc(JSON.stringify(c.arguments))})<pre>${esc(JSON.stringify(c.result, null, 2))}</pre></div>`)
+            .join('');
+          return `<div><strong>Step ${s.step}</strong>${calls}</div>`;
+        })
+        .join('');
+      $('agent-result').innerHTML = `<div><strong>Agent 回答：</strong>${esc(res.answer)}</div><div class="muted" style="margin-top:6px">工具调用 ${res.toolCallsCount} 次 · 执行 ${res.appliedActions.length} 次 · 拦截 ${res.blockedActions.length} 次 · 提议 ${res.proposals.length} 次</div>${stepsHtml}`;
+      await loadAudit();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      $('btn-agent-run').disabled = false;
+    }
+  }
+
   // Event bindings
   document.querySelectorAll('.side-nav button').forEach((b) =>
     b.addEventListener('click', () => switchPage(b.dataset.page))
@@ -489,6 +525,7 @@
     $('live-key-row').hidden = $('build-mode').value !== 'live';
   });
   $('btn-run-build').addEventListener('click', submitBuild);
+  $('btn-agent-run').addEventListener('click', runAgent);
   $('error-close').addEventListener('click', () => showError(''));
   $('btn-download-json').addEventListener('click', () => {
     if (!state.ws) return;

@@ -18,7 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 validation = ["linkml-runtime>=1.8,<2"]
-dev = ["pytest>=8,<10", "httpx>=0.27,<1", "linkml-runtime>=1.8,<2"]
+agent = ["mcp>=1,<2"]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "linkml-runtime>=1.8,<2", "mcp>=1,<2"]
 
 [project.scripts]
 cq2linkml = "cq2linkml.cli:main"

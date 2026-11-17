@@ -6,11 +6,13 @@ import json
 import sys
 from pathlib import Path
 
+from .agent import OntologyAgent
 from .config import get_api_key, get_paths, read_prefs
 from .eval import evaluate_against_gold
 from .executor import ActionExecutor
 from .io import load_ontology
 from .llm import LLMClient
+from .mcp_server import OntologyToolkit, run_stdio_server
 from .offline import FakeLLM
 from .pipeline import run_build
 from .sources import split_segments
@@ -55,7 +57,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         model = args.model or pref_model
         key = args.api_key
         if not key:
-            key, _ = get_api_key()
+            key, _ = get_api_key(provider)
         api_key_to_redact = key
         client = LLMClient(
             provider, model, key, cache_dir=paths.cache, use_cache=not args.no_cache
@@ -124,6 +126,43 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    roles = [r.strip() for r in args.roles.split(",") if r.strip()]
+    run_stdio_server(
+        Path(args.ontology),
+        db_path=args.db,
+        seed_path=Path(args.seed) if args.seed else None,
+        actor_id=args.actor_id,
+        roles=roles,
+    )
+    return 0
+
+
+def _cmd_agent(args: argparse.Namespace) -> int:
+    ont = load_ontology(Path(args.ontology))
+    store = ObjectStore(ont, args.db)
+    if args.seed:
+        data = json.loads(Path(args.seed).read_text(encoding="utf-8"))
+        store.load_seed(data.get("seed", data))
+    executor = ActionExecutor(store)
+    roles = [r.strip() for r in args.roles.split(",") if r.strip()]
+    actor = Actor(args.actor_id, roles)
+    toolkit = OntologyToolkit(store, executor, actor)
+
+    pref_prov, pref_model = read_prefs()
+    provider = args.provider or pref_prov
+    model = args.model or pref_model
+    key = args.api_key
+    if not key:
+        key, _ = get_api_key(provider)
+    client = LLMClient(provider, model, key, use_cache=False)
+    agent = OntologyAgent(toolkit, client.complete_messages, max_steps=args.max_steps)
+    res = agent.run(args.goal)
+    print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+    store.close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontology-agent", description="Palantir-style three-layer OntologyAgent CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -160,6 +199,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--doc")
     p_eval.add_argument("--output")
     p_eval.set_defaults(func=_cmd_eval)
+
+    p_mcp = sub.add_parser("mcp", help="启动 stdio MCP Server 暴露本体工具")
+    p_mcp.add_argument("--ontology", required=True)
+    p_mcp.add_argument("--seed", help="可选种子数据 JSON")
+    p_mcp.add_argument("--db", default=":memory:")
+    p_mcp.add_argument("--actor-id", default="agent")
+    p_mcp.add_argument("--roles", default="")
+    p_mcp.set_defaults(func=_cmd_mcp)
+
+    p_agent = sub.add_parser("agent", help="运行闭环 OntologyAgent 完成业务目标")
+    p_agent.add_argument("--ontology", required=True)
+    p_agent.add_argument("--goal", required=True)
+    p_agent.add_argument("--seed")
+    p_agent.add_argument("--db", default=":memory:")
+    p_agent.add_argument("--actor-id", default="agent")
+    p_agent.add_argument("--roles", default="")
+    p_agent.add_argument("--provider")
+    p_agent.add_argument("--model")
+    p_agent.add_argument("--api-key")
+    p_agent.add_argument("--max-steps", type=int, default=8)
+    p_agent.set_defaults(func=_cmd_agent)
     return parser
 
 

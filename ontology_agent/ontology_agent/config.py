@@ -11,8 +11,8 @@ from pathlib import Path
 
 from .llm import LLMError
 
-DEFAULT_PROVIDER = "bit"
-DEFAULT_MODEL = "deepseek-v4-flash"
+DEFAULT_PROVIDER = "aliyun"
+DEFAULT_MODEL = "deepseek-v4.1-flash"
 PREFS = Path.home() / "Library/Application Support/OntologyStudio/preferences.json"
 
 
@@ -53,10 +53,14 @@ def read_prefs() -> tuple[str, str]:
     return prefs.get("provider", DEFAULT_PROVIDER), prefs.get("model", DEFAULT_MODEL)
 
 
-def get_api_key() -> tuple[str, str]:
+def get_api_key(provider: str | None = None) -> tuple[str, str]:
     """Resolve env -> macOS Keychain -> interactive prompt without persisting secrets."""
+    if provider == "aliyun" and os.environ.get("DASHSCOPE_API_KEY"):
+        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
     if os.environ.get("ONTOGPT_API_KEY"):
         return os.environ["ONTOGPT_API_KEY"], "环境变量 ONTOGPT_API_KEY"
+    if provider is None and os.environ.get("DASHSCOPE_API_KEY"):
+        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
     service = os.environ.get("ONTOGPT_KEYCHAIN_SERVICE", "local.ontogpt-webapp")
     try:
         result = subprocess.run(

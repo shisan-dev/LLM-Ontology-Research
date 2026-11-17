@@ -75,18 +75,18 @@
             <div>
               <label for="build-provider">Provider</label>
               <select id="build-provider">
-                <option value="">跟随系统偏好</option>
+                <option value="aliyun" selected>阿里云百炼 (DashScope)</option>
                 <option value="bit">bit (BIT MaaS)</option>
-                <option value="deepseek">deepseek</option>
+                <option value="deepseek">deepseek 官方</option>
               </select>
             </div>
             <div>
               <label for="build-model">Model</label>
-              <input id="build-model" type="text" placeholder="留空使用默认模型">
+              <input id="build-model" type="text" value="deepseek-v4.1-flash" placeholder="如 deepseek-v4.1-flash">
             </div>
             <div>
-              <label for="build-api-key">API Key（仅内存传递，不落盘）</label>
-              <input id="build-api-key" type="password" placeholder="留空则读取环境变量/钥匙串">
+              <label for="build-api-key">API Key（留空自动读取环境变量/钥匙串）</label>
+              <input id="build-api-key" type="password" placeholder="阿里云自动读 DASHSCOPE_API_KEY">
             </div>
           </div>
           <label for="build-text">业务规范 / SOP 原文</label>
@@ -132,6 +132,7 @@
                 <button type="button" data-tab="graph" class="active">关系图</button>
                 <button type="button" data-tab="explorer">对象浏览</button>
                 <button type="button" data-tab="actions">动作试跑台</button>
+                <button type="button" data-tab="agent">AI Agent 闭环</button>
                 <button type="button" data-tab="governance">映射与未形式化规则</button>
                 <button type="button" data-tab="audit">审计链</button>
                 <button type="button" data-tab="json">JSON</button>
@@ -166,6 +167,15 @@
                 <h3>待审批 / 历史提议</h3>
                 <div id="act-proposals"></div>
               </div>
+            </div>
+
+            <div id="tab-agent" class="tab-body" hidden>
+              <p class="muted">Agent 以左侧选定的身份与角色运行，只能通过本体工具读对象、Dry-Run 预检及执行受规则保护的 Action。</p>
+              <div class="toolbar" style="margin-top:10px">
+                <input id="agent-goal" type="text" placeholder="例如：帮我查一下客户 C-003 能不能新建一笔 10000 元的订单，如果不行告诉我原因">
+                <button type="button" class="btn primary" id="btn-agent-run">运行 Agent</button>
+              </div>
+              <div id="agent-result" class="action-result" hidden></div>
             </div>
 
             <div id="tab-governance" class="tab-body" hidden>
