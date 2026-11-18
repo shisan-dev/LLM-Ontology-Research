@@ -88,19 +88,22 @@
   function syncCollapseButtons() {
     const sbCollapsed = document.querySelector('.workbench').classList.contains('sidebar-collapsed');
     $('btn-expand-sidebar').hidden = !sbCollapsed;
-    const onInput = !$('page-input').hidden;
+    const onModel = !$('page-model').hidden;
     const inspCollapsed = $('model-layout').classList.contains('inspector-collapsed');
-    $('btn-expand-inspector').hidden = onInput || !inspCollapsed;
+    $('btn-expand-inspector').hidden = !onModel || !inspCollapsed;
   }
 
   function switchPage(page) {
     $('page-model').hidden = page !== 'model';
     $('page-input').hidden = page !== 'input';
+    if ($('page-settings')) $('page-settings').hidden = page !== 'settings';
     document.querySelectorAll('.side-nav button').forEach((b) => {
       b.classList.toggle('active', b.dataset.page === page);
     });
     if (page === 'input') {
       $('ws-title').textContent = '新建本体';
+    } else if (page === 'settings') {
+      $('ws-title').textContent = '模型设置';
     } else if (state.ws) {
       $('ws-title').textContent = state.ws.title;
     }
@@ -655,7 +658,6 @@
       $('build-text').value = GPU_SAMPLE_TEXT;
       $('build-api-name').value = 'gpu-cluster-lab';
       $('build-mode').value = 'live';
-      $('live-key-row').hidden = false;
       return;
     }
     const data = await api(`/api/examples/${encodeURIComponent(domain)}`);
@@ -744,9 +746,8 @@
   $('btn-goto-build').addEventListener('click', () => switchPage('input'));
   $('btn-load-example').addEventListener('click', () => loadBuildExample().catch((e) => showError(e.message)));
   $('build-domain').addEventListener('change', () => loadBuildExample().catch((e) => showError(e.message)));
-  $('build-mode').addEventListener('change', () => {
-    $('live-key-row').hidden = $('build-mode').value !== 'live';
-  });
+  if ($('btn-settings-to-model')) $('btn-settings-to-model').addEventListener('click', () => switchPage('model'));
+  if ($('btn-settings-to-input')) $('btn-settings-to-input').addEventListener('click', () => switchPage('input'));
   $('btn-run-build').addEventListener('click', submitBuild);
   $('build-files').addEventListener('change', (e) => ingestSelectedFiles(e.target.files).catch((err) => showError(err.message)));
   $('btn-clear-files').addEventListener('click', clearIngestedFiles);

@@ -26,6 +26,7 @@
     <nav class="side-nav">
       <button type="button" data-page="model" class="active">本体工作台</button>
       <button type="button" data-page="input">新建本体</button>
+      <button type="button" data-page="settings">模型设置</button>
     </nav>
 
     <div class="role-box">
@@ -82,6 +83,28 @@
               <input id="build-api-name" type="text" value="gpu-cluster-lab">
             </div>
           </div>
+          <div class="upload-row">
+            <label for="build-files" class="btn secondary upload-label">上传多格式文档 / 数据表（.txt / .md / .csv / .json / .docx）</label>
+            <input id="build-files" type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.docx,.pdf,.xlsx" hidden>
+            <button type="button" class="btn secondary" id="btn-clear-files" hidden>清空附件</button>
+            <span id="ingested-summary" class="muted"></span>
+          </div>
+          <label for="build-text">业务规范 / SOP 原文（支持文本粘贴 + 多文件自动合并）</label>
+          <textarea id="build-text" rows="13" placeholder="粘贴业务规则文本或上传多格式文件..."></textarea>
+          <div class="form-actions">
+            <button type="button" class="btn secondary" id="btn-load-example">载入所选示例</button>
+            <button type="button" class="btn primary" id="btn-run-build">开始构建三层本体</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page: Model & API Settings -->
+      <section id="page-settings" hidden>
+        <div class="glass-card build-form">
+          <div class="panel-head">
+            <h2>大模型与接口设置</h2>
+            <p class="muted">用于“新建本体（真实大模型生成）”与“AI Agent 闭环”调用。API Key 仅保存在当前页面内存或读取系统钥匙串/环境变量，不会写入浏览器本地持久化存储。</p>
+          </div>
           <div class="form-row" id="live-key-row">
             <div>
               <label for="build-provider">Provider</label>
@@ -101,17 +124,9 @@
               <input id="build-api-key" type="password" placeholder="已存入 macOS 钥匙串，留空即可">
             </div>
           </div>
-          <div class="upload-row">
-            <label for="build-files" class="btn secondary upload-label">上传多格式文档 / 数据表（.txt / .md / .csv / .json / .docx）</label>
-            <input id="build-files" type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.docx,.pdf,.xlsx" hidden>
-            <button type="button" class="btn secondary" id="btn-clear-files" hidden>清空附件</button>
-            <span id="ingested-summary" class="muted"></span>
-          </div>
-          <label for="build-text">业务规范 / SOP 原文（支持文本粘贴 + 多文件自动合并）</label>
-          <textarea id="build-text" rows="13" placeholder="粘贴业务规则文本或上传多格式文件..."></textarea>
           <div class="form-actions">
-            <button type="button" class="btn secondary" id="btn-load-example">载入所选示例</button>
-            <button type="button" class="btn primary" id="btn-run-build">开始构建三层本体</button>
+            <button type="button" class="btn secondary" id="btn-settings-to-model">返回本体工作台</button>
+            <button type="button" class="btn primary" id="btn-settings-to-input">前往新建本体</button>
           </div>
         </div>
       </section>
