@@ -201,3 +201,14 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 }
 .error-banner button { border: none; background: transparent; font-size: 1.2rem; }
 .proposals-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.ws-card {
+  text-align: left; width: 100%; padding: 14px 16px; border-radius: 14px;
+  background: rgba(255, 255, 255, .86); border: 1px solid #dbe4ec;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.ws-card:hover { border-color: #93b0c4; background: #fff; }
+.ws-card.active { border-color: #243f4f; box-shadow: inset 0 0 0 1px #243f4f; background: #f5f9fb; }
+.ws-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ws-card-title { font-weight: 600; font-size: 0.96rem; color: #233448; }
+.ws-card-meta { font-size: 0.82rem; color: #68798b; }

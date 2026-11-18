@@ -94,13 +94,17 @@
   }
 
   function switchPage(page) {
+    if ($('page-workspaces')) $('page-workspaces').hidden = page !== 'workspaces';
     $('page-model').hidden = page !== 'model';
     $('page-input').hidden = page !== 'input';
     if ($('page-settings')) $('page-settings').hidden = page !== 'settings';
     document.querySelectorAll('.side-nav button').forEach((b) => {
       b.classList.toggle('active', b.dataset.page === page);
     });
-    if (page === 'input') {
+    if (page === 'workspaces') {
+      $('ws-title').textContent = '工作空间';
+      renderWorkspacesGrid();
+    } else if (page === 'input') {
       $('ws-title').textContent = '新建本体';
     } else if (page === 'settings') {
       $('ws-title').textContent = '模型设置';
@@ -108,6 +112,34 @@
       $('ws-title').textContent = state.ws.title;
     }
     syncCollapseButtons();
+  }
+
+  function renderWorkspacesGrid() {
+    const grid = $('ws-grid');
+    if (!grid) return;
+    if (!state.workspaces.length) {
+      grid.innerHTML = '<p class="muted">暂无工作空间，请先新建本体。</p>';
+      return;
+    }
+    grid.innerHTML = state.workspaces
+      .map((w) => {
+        const active = w.id === state.wsId;
+        return `<button type="button" class="ws-card ${active ? 'active' : ''}" data-ws-id="${esc(w.id)}">
+          <div class="ws-card-head">
+            <span class="ws-card-title">${esc(w.title)}</span>
+            <span class="badge-pill">${esc(w.mode)}</span>
+          </div>
+          <div class="ws-card-meta">${w.objectTypes} 对象 · ${w.linkTypes} 关系 · ${w.actionTypes} 动作${active ? ' · 当前已选中' : ''}</div>
+        </button>`;
+      })
+      .join('');
+    grid.querySelectorAll('.ws-card').forEach((btn) =>
+      btn.addEventListener('click', () =>
+        loadWorkspace(btn.dataset.wsId)
+          .then(() => switchPage('model'))
+          .catch((e) => showError(e.message))
+      )
+    );
   }
 
   function switchTab(tab) {
@@ -124,13 +156,9 @@
   async function refreshWorkspaces(selectId) {
     const data = await api('/api/workspaces');
     state.workspaces = data.workspaces;
-    const sel = $('ws-select');
-    sel.innerHTML = state.workspaces
-      .map((w) => `<option value="${esc(w.id)}">${esc(w.title)}</option>`)
-      .join('');
     const target = selectId || state.wsId || state.workspaces[0]?.id;
+    renderWorkspacesGrid();
     if (target) {
-      sel.value = target;
       await loadWorkspace(target);
     }
   }
@@ -138,6 +166,7 @@
   async function loadWorkspace(wsId) {
     showError('');
     state.wsId = wsId;
+    renderWorkspacesGrid();
     state.ws = await api(`/api/workspaces/${encodeURIComponent(wsId)}`);
     const ont = state.ws.ontology;
 
@@ -732,7 +761,7 @@
   document.querySelectorAll('#tabs button').forEach((b) =>
     b.addEventListener('click', () => switchTab(b.dataset.tab))
   );
-  $('ws-select').addEventListener('change', (e) => loadWorkspace(e.target.value));
+  if ($('btn-ws-new')) $('btn-ws-new').addEventListener('click', () => switchPage('input'));
   $('actor-role').addEventListener('change', () => {
     if (!$('tab-explorer').hidden) loadExplorer();
   });

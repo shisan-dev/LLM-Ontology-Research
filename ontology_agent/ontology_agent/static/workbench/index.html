@@ -17,13 +17,9 @@
       <button type="button" class="icon-btn" id="btn-collapse-sidebar" title="收起左侧栏" aria-label="收起左侧栏">«</button>
     </div>
 
-    <div class="workspace-box">
-      <label for="ws-select">当前工作空间</label>
-      <select id="ws-select"></select>
-    </div>
-
     <div class="nav-caption">工作台</div>
     <nav class="side-nav">
+      <button type="button" data-page="workspaces">工作空间</button>
       <button type="button" data-page="model" class="active">本体工作台</button>
       <button type="button" data-page="input">新建本体</button>
       <button type="button" data-page="settings">模型设置</button>
@@ -58,6 +54,20 @@
         <span id="error-text"></span>
         <button type="button" id="error-close" aria-label="关闭错误">×</button>
       </div>
+
+      <!-- Page: Workspaces -->
+      <section id="page-workspaces" hidden>
+        <div class="glass-card">
+          <div class="panel-head panel-head-row">
+            <div>
+              <h2>工作空间</h2>
+              <p class="muted">选择一个本体工作空间进入模型工作台，或新建三层本体。</p>
+            </div>
+            <button type="button" class="btn primary sm" id="btn-ws-new">+ 新建本体</button>
+          </div>
+          <div class="ws-grid" id="ws-grid"></div>
+        </div>
+      </section>
 
       <!-- Page: Build New Ontology -->
       <section id="page-input" hidden>
