@@ -706,6 +706,16 @@
   });
   $('btn-run-build').addEventListener('click', submitBuild);
   $('btn-agent-run').addEventListener('click', runAgent);
+  $('btn-toggle-sidebar').addEventListener('click', () => {
+    document.querySelector('.workbench').classList.toggle('sidebar-collapsed');
+  });
+  function toggleInspector() {
+    const layout = $('model-layout');
+    const collapsed = layout.classList.toggle('inspector-collapsed');
+    $('btn-toggle-inspector-top').textContent = collapsed ? '展开检查器' : '收起检查器';
+  }
+  $('btn-toggle-inspector').addEventListener('click', toggleInspector);
+  $('btn-toggle-inspector-top').addEventListener('click', toggleInspector);
   $('error-close').addEventListener('click', () => showError(''));
   $('btn-download-json').addEventListener('click', () => {
     if (!state.ws) return;

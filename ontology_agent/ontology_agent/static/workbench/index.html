@@ -36,12 +36,14 @@
   <main class="main">
     <header class="topbar">
       <div class="breadcrumb">
+        <button type="button" class="icon-btn" id="btn-toggle-sidebar" title="收起/展开左侧栏" aria-label="收起或展开左侧栏">☰</button>
         <span class="muted">工作空间</span>
         <span class="sep">›</span>
         <strong id="ws-title">加载中...</strong>
         <span class="badge-pill" id="mode-pill">benchmark</span>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="btn secondary sm" id="btn-toggle-inspector-top">收起检查器</button>
         <button type="button" class="btn secondary sm" id="btn-goto-build">新建构建</button>
         <button type="button" class="btn primary sm" id="btn-download-json">导出 JSON</button>
       </div>
@@ -120,99 +122,104 @@
 
       <!-- Page: Ontology Workbench -->
       <section id="page-model">
-        <div class="metrics" id="metrics-bar">
-          <div class="glass-card metric"><span>对象 / 关系</span><strong id="m-sem">—</strong></div>
-          <div class="glass-card metric"><span>动作 / 提交条件</span><strong id="m-kin">—</strong></div>
-          <div class="glass-card metric"><span>未形式化规则</span><strong id="m-unf">—</strong></div>
-          <div class="glass-card metric"><span>模型调用 / 审计条数</span><strong id="m-aud">—</strong></div>
-        </div>
-
-        <div class="model-layout">
-          <section class="glass-card model-panel">
-            <div class="panel-head panel-head-row">
-              <div class="panel-title-wrap">
-                <h2>本体模型</h2>
+        <div class="model-layout" id="model-layout">
+          <div class="model-left">
+            <section class="glass-card model-panel">
+              <div class="panel-head panel-head-row">
+                <div class="panel-title-wrap">
+                  <h2>本体模型</h2>
+                </div>
+                <div class="tabs" id="tabs">
+                  <button type="button" data-tab="graph" class="active">关系图</button>
+                  <button type="button" data-tab="explorer">对象浏览</button>
+                  <button type="button" data-tab="actions">动作执行</button>
+                  <button type="button" data-tab="agent">Agent</button>
+                  <button type="button" data-tab="governance">治理与映射</button>
+                  <button type="button" data-tab="audit">审计</button>
+                  <button type="button" data-tab="json">JSON</button>
+                </div>
               </div>
-              <div class="tabs" id="tabs">
-                <button type="button" data-tab="graph" class="active">关系图</button>
-                <button type="button" data-tab="explorer">对象浏览</button>
-                <button type="button" data-tab="actions">动作执行</button>
-                <button type="button" data-tab="agent">Agent</button>
-                <button type="button" data-tab="governance">治理与映射</button>
-                <button type="button" data-tab="audit">审计</button>
-                <button type="button" data-tab="json">JSON</button>
+
+              <div id="tab-graph" class="tab-body">
+                <div id="graph-canvas" class="graph-wrap"></div>
+                <div class="graph-legend">
+                  <span><i class="dot-obj"></i> ObjectType（含主键）</span>
+                  <span><i class="dot-link"></i> LinkType（带方向与基数）</span>
+                  <span class="muted">点击节点查看属性、可执行 Action 与原文证据</span>
+                </div>
               </div>
-            </div>
 
-            <div id="tab-graph" class="tab-body">
-              <div id="graph-canvas" class="graph-wrap"></div>
-              <div class="graph-legend">
-                <span><i class="dot-obj"></i> ObjectType（含主键）</span>
-                <span><i class="dot-link"></i> LinkType（带方向与基数）</span>
-                <span class="muted">点击节点查看属性、可执行 Action 与原文证据</span>
+              <div id="tab-explorer" class="tab-body" hidden>
+                <div class="toolbar">
+                  <select id="exp-type"></select>
+                  <input id="exp-search" type="search" placeholder="搜索主键值或属性...">
+                  <button type="button" class="btn secondary sm" id="btn-exp-refresh">查询</button>
+                  <span class="muted" id="exp-marking-hint"></span>
+                </div>
+                <div id="exp-table-wrap" class="table-wrap"></div>
+                <div id="exp-links-wrap" class="links-panel" hidden></div>
               </div>
-            </div>
 
-            <div id="tab-explorer" class="tab-body" hidden>
-              <div class="toolbar">
-                <select id="exp-type"></select>
-                <input id="exp-search" type="search" placeholder="搜索主键值或属性...">
-                <button type="button" class="btn secondary sm" id="btn-exp-refresh">查询</button>
-                <span class="muted" id="exp-marking-hint"></span>
+              <div id="tab-actions" class="tab-body" hidden>
+                <div class="toolbar">
+                  <select id="act-select"></select>
+                  <button type="button" class="btn secondary sm" id="btn-act-validate">Dry-Run 预检</button>
+                  <button type="button" class="btn primary sm" id="btn-act-apply">执行 (Apply)</button>
+                  <button type="button" class="btn secondary sm" id="btn-act-propose">提交审批</button>
+                </div>
+                <div id="act-form" class="action-form"></div>
+                <div id="act-result" class="action-result" hidden></div>
+                <div class="proposals-box">
+                  <h3>审批提议队列</h3>
+                  <div id="act-proposals"></div>
+                </div>
               </div>
-              <div id="exp-table-wrap" class="table-wrap"></div>
-              <div id="exp-links-wrap" class="links-panel" hidden></div>
-            </div>
 
-            <div id="tab-actions" class="tab-body" hidden>
-              <div class="toolbar">
-                <select id="act-select"></select>
-                <button type="button" class="btn secondary sm" id="btn-act-validate">Dry-Run 预检</button>
-                <button type="button" class="btn primary sm" id="btn-act-apply">执行 (Apply)</button>
-                <button type="button" class="btn secondary sm" id="btn-act-propose">提交审批</button>
+              <div id="tab-agent" class="tab-body" hidden>
+                <p class="muted">Agent 以左侧当前选定的角色与身份运行，只能通过 10 个受治理保护的本体工具读取、预检或修改状态。</p>
+                <div class="preset-chips" id="agent-presets"></div>
+                <div class="toolbar" style="margin-top:10px">
+                  <input id="agent-goal" type="text" placeholder="输入自然语言任务，例如：检查客户 C-003 能否下单，若不行请为 C-001 创建订单 SO-999">
+                  <button type="button" class="btn primary sm" id="btn-agent-run">运行 Agent</button>
+                </div>
+                <div id="agent-result" class="action-result" hidden></div>
               </div>
-              <div id="act-form" class="action-form"></div>
-              <div id="act-result" class="action-result" hidden></div>
-              <div class="proposals-box">
-                <h3>审批提议队列</h3>
-                <div id="act-proposals"></div>
+
+              <div id="tab-governance" class="tab-body" hidden>
+                <h3>无法形式化的业务规则（诚实保留，不编造谓词）</h3>
+                <div id="gov-unformalized"></div>
+                <h3>数据表映射 (DataSourceBinding)</h3>
+                <div id="gov-mappings" class="table-wrap"></div>
+                <h3>能力问题 (Competency Questions)</h3>
+                <div id="gov-cqs"></div>
               </div>
-            </div>
 
-            <div id="tab-agent" class="tab-body" hidden>
-              <p class="muted">Agent 以左侧当前选定的角色与身份运行，只能通过 10 个受治理保护的本体工具读取、预检或修改状态。</p>
-              <div class="preset-chips" id="agent-presets"></div>
-              <div class="toolbar" style="margin-top:10px">
-                <input id="agent-goal" type="text" placeholder="输入自然语言任务，例如：检查客户 C-003 能否下单，若不行请为 C-001 创建订单 SO-999">
-                <button type="button" class="btn primary sm" id="btn-agent-run">运行 Agent</button>
+              <div id="tab-audit" class="tab-body" hidden>
+                <div class="toolbar">
+                  <span id="audit-chain-badge" class="pill ok">哈希链校验中...</span>
+                  <button type="button" class="btn secondary sm" id="btn-audit-refresh">刷新</button>
+                </div>
+                <div id="audit-list" class="audit-list"></div>
               </div>
-              <div id="agent-result" class="action-result" hidden></div>
-            </div>
 
-            <div id="tab-governance" class="tab-body" hidden>
-              <h3>无法形式化的业务规则（诚实保留，不编造谓词）</h3>
-              <div id="gov-unformalized"></div>
-              <h3>数据表映射 (DataSourceBinding)</h3>
-              <div id="gov-mappings" class="table-wrap"></div>
-              <h3>能力问题 (Competency Questions)</h3>
-              <div id="gov-cqs"></div>
-            </div>
-
-            <div id="tab-audit" class="tab-body" hidden>
-              <div class="toolbar">
-                <span id="audit-chain-badge" class="pill ok">哈希链校验中...</span>
-                <button type="button" class="btn secondary sm" id="btn-audit-refresh">刷新</button>
+              <div id="tab-json" class="tab-body" hidden>
+                <pre id="json-pre" class="json-pre"></pre>
               </div>
-              <div id="audit-list" class="audit-list"></div>
-            </div>
+            </section>
 
-            <div id="tab-json" class="tab-body" hidden>
-              <pre id="json-pre" class="json-pre"></pre>
+            <div class="metrics" id="metrics-bar">
+              <div class="glass-card metric"><span>对象 / 关系</span><strong id="m-sem">—</strong></div>
+              <div class="glass-card metric"><span>动作 / 提交条件</span><strong id="m-kin">—</strong></div>
+              <div class="glass-card metric"><span>未形式化规则</span><strong id="m-unf">—</strong></div>
+              <div class="glass-card metric"><span>模型调用 / 审计条数</span><strong id="m-aud">—</strong></div>
             </div>
-          </section>
+          </div>
 
-          <aside class="glass-card inspector">
-            <div class="panel-head"><h2>证据与结构检查器</h2></div>
+          <aside class="glass-card inspector" id="inspector-panel">
+            <div class="panel-head inspector-head">
+              <h2>证据与结构检查器</h2>
+              <button type="button" class="icon-btn" id="btn-toggle-inspector" title="收起检查器" aria-label="收起检查器">»</button>
+            </div>
             <div id="inspector-body" class="inspector-body">
               <p class="muted">点击关系图节点或选择动作查看详情。</p>
             </div>
