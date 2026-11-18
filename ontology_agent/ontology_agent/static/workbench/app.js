@@ -83,10 +83,17 @@
     };
   }
 
+  function syncCollapseButtons() {
+    const sbCollapsed = document.querySelector('.workbench').classList.contains('sidebar-collapsed');
+    $('btn-expand-sidebar').hidden = !sbCollapsed;
+    const onInput = !$('page-input').hidden;
+    const inspCollapsed = $('model-layout').classList.contains('inspector-collapsed');
+    $('btn-expand-inspector').hidden = onInput || !inspCollapsed;
+  }
+
   function switchPage(page) {
     $('page-model').hidden = page !== 'model';
     $('page-input').hidden = page !== 'input';
-    $('btn-toggle-inspector-top').hidden = page === 'input';
     document.querySelectorAll('.side-nav button').forEach((b) => {
       b.classList.toggle('active', b.dataset.page === page);
     });
@@ -95,6 +102,7 @@
     } else if (state.ws) {
       $('ws-title').textContent = state.ws.title;
     }
+    syncCollapseButtons();
   }
 
   function switchTab(tab) {
@@ -696,16 +704,22 @@
   });
   $('btn-run-build').addEventListener('click', submitBuild);
   $('btn-agent-run').addEventListener('click', runAgent);
-  $('btn-toggle-sidebar').addEventListener('click', () => {
-    document.querySelector('.workbench').classList.toggle('sidebar-collapsed');
+  $('btn-collapse-sidebar').addEventListener('click', () => {
+    document.querySelector('.workbench').classList.add('sidebar-collapsed');
+    syncCollapseButtons();
   });
-  function toggleInspector() {
-    const layout = $('model-layout');
-    const collapsed = layout.classList.toggle('inspector-collapsed');
-    $('btn-toggle-inspector-top').textContent = collapsed ? '展开检查器' : '收起检查器';
-  }
-  $('btn-toggle-inspector').addEventListener('click', toggleInspector);
-  $('btn-toggle-inspector-top').addEventListener('click', toggleInspector);
+  $('btn-expand-sidebar').addEventListener('click', () => {
+    document.querySelector('.workbench').classList.remove('sidebar-collapsed');
+    syncCollapseButtons();
+  });
+  $('btn-toggle-inspector').addEventListener('click', () => {
+    $('model-layout').classList.add('inspector-collapsed');
+    syncCollapseButtons();
+  });
+  $('btn-expand-inspector').addEventListener('click', () => {
+    $('model-layout').classList.remove('inspector-collapsed');
+    syncCollapseButtons();
+  });
   $('error-close').addEventListener('click', () => showError(''));
   $('btn-download-json').addEventListener('click', () => {
     if (!state.ws) return;
