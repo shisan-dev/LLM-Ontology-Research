@@ -339,3 +339,26 @@ def test_workbench_routes_objects_actions_proposals_audit_and_build(tmp_path: Pa
         built_id = built.json()["id"]
         assert built.json()["status"] == "structurally_aligned"
         assert client.get(f"/api/workspaces/{built_id}").status_code == 200
+
+        # Multi-format /api/ingest endpoint
+        ing = client.post(
+            "/api/ingest",
+            data={"baseText": "# 初始说明"},
+            files=[
+                ("files", ("spec.md", b"GPU servers belong to clusters.", "text/markdown")),
+                ("files", ("gpus.csv", b"server_id,hostname,cards\nG1,node-01,8\n", "text/csv")),
+            ],
+        )
+        assert ing.status_code == 200
+        ing_data = ing.json()
+        assert [s["name"] for s in ing_data["sources"]] == ["spec.md", "gpus.csv"]
+        assert "gpus" in ing_data["tables"]
+        assert ing_data["tables"]["gpus"]["columns"] == ["server_id", "hostname", "cards"]
+        assert "GPU servers belong to clusters." in ing_data["text"]
+        assert "## 数据表 gpus（来自 gpus.csv" in ing_data["text"]
+
+        bad_ing = client.post(
+            "/api/ingest",
+            files=[("files", ("image.png", b"\x89PNG", "image/png"))],
+        )
+        assert bad_ing.status_code == 400

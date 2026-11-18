@@ -2,9 +2,15 @@
 from __future__ import annotations
 
 from .agent import OntologyAgent, OntologyToolkit, run_stdio_server
-from .builder import evaluate_against_gold, run_build, split_segments
+from .builder import (
+    evaluate_against_gold,
+    ingest_file_bytes,
+    merge_ingested_inputs,
+    run_build,
+    split_segments,
+)
 from .llm import DEFAULT_MODEL, DEFAULT_PROVIDER, FakeLLM, LLMClient, LLMError, get_api_key, get_paths, read_prefs
-from .runtime import ActionExecutor, Actor, ObjectStore
+from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore
 from .schema import OntologyValidationError, load_ontology, ontology_to_data
 
 # === FastAPI Workbench Server ===
@@ -18,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -151,6 +157,7 @@ class BuildRequest(BaseModel):
     display_name: str = Field(alias="displayName", default="新建本体")
     goal: str = ""
     text: str
+    tables: dict[str, Any] = Field(default_factory=dict)
     mode: str = "offline"  # "offline" or "live"
     benchmark_domain: str = Field(alias="benchmarkDomain", default="trade_orders")
     provider: str | None = None
@@ -158,6 +165,20 @@ class BuildRequest(BaseModel):
     api_key: str | None = Field(alias="apiKey", default=None)
 
     model_config = {"populate_by_name": True}
+
+
+@app.post("/api/ingest")
+async def ingest_files_endpoint(files: list[UploadFile] = File(...)):
+    parsed: list[dict[str, Any]] = []
+    for f in files:
+        raw = await f.read()
+        if len(raw) > 20 * 1024 * 1024:
+            raise HTTPException(400, f"文件 {f.filename} 超过 20 MB 上限")
+        try:
+            parsed.append(ingest_file_bytes(f.filename or "upload.txt", raw))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+    return merge_ingested_inputs(parsed)
 
 
 @app.get("/", include_in_schema=False)
@@ -339,7 +360,7 @@ def build_workspace(req: BuildRequest):
     api_key = req.api_key
     req.api_key = None
 
-    tables: dict[str, Any] = {}
+    tables: dict[str, Any] = dict(req.tables or {})
     if req.mode == "offline":
         domain = req.benchmark_domain
         fdir = BENCHMARKS_DIR / domain / "fake_responses"
@@ -364,6 +385,10 @@ def build_workspace(req: BuildRequest):
     else:
         raise HTTPException(400, f"不支持的构建模式 {req.mode}")
 
+    prompt_tables = {
+        tname: {"columns": tdef.get("columns", []), "sampleRows": (tdef.get("rows") or [])[:3]}
+        for tname, tdef in tables.items()
+    }
     try:
         res = run_build(
             {
@@ -371,7 +396,7 @@ def build_workspace(req: BuildRequest):
                 "displayName": req.display_name,
                 "goal": req.goal,
                 "text": req.text,
-                "tables": tables,
+                "tables": prompt_tables,
             },
             client.complete,
             out_dir,
@@ -389,6 +414,11 @@ def build_workspace(req: BuildRequest):
         cases_file = BENCHMARKS_DIR / req.benchmark_domain / "cases.json"
         if cases_file.is_file():
             store.load_seed(json.loads(cases_file.read_text(encoding="utf-8")).get("seed", {}))
+    else:
+        for m in res.get("mappings", []):
+            tbl = tables.get(m.get("table"))
+            if tbl and tbl.get("rows"):
+                store.import_rows(DataSourceBinding.from_v20(m), tbl["rows"])
     executor = ActionExecutor(store)
     doc = split_segments(req.text)
 

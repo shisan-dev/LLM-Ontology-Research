@@ -101,8 +101,14 @@
               <input id="build-api-key" type="password" placeholder="已存入 macOS 钥匙串，留空即可">
             </div>
           </div>
-          <label for="build-text">业务规范 / SOP 原文</label>
-          <textarea id="build-text" rows="13" placeholder="粘贴业务规则文本..."></textarea>
+          <div class="upload-row">
+            <label for="build-files" class="btn secondary upload-label">上传多格式文档 / 数据表（.txt / .md / .csv / .json / .docx）</label>
+            <input id="build-files" type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.docx,.pdf,.xlsx" hidden>
+            <button type="button" class="btn secondary" id="btn-clear-files" hidden>清空附件</button>
+            <span id="ingested-summary" class="muted"></span>
+          </div>
+          <label for="build-text">业务规范 / SOP 原文（支持文本粘贴 + 多文件自动合并）</label>
+          <textarea id="build-text" rows="13" placeholder="粘贴业务规则文本或上传多格式文件..."></textarea>
           <div class="form-actions">
             <button type="button" class="btn secondary" id="btn-load-example">载入所选示例</button>
             <button type="button" class="btn primary" id="btn-run-build">开始构建三层本体</button>

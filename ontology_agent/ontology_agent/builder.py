@@ -185,6 +185,7 @@ STAGE_INSTRUCTIONS = {
 - emit：必须 evidence_support != uncertain 且 checks 非空。
 - unsupported：原文明示但超出声明式条件 DSL 表达力（如跨属性算术求和、线下纸质签字单、外部系统并发核销），必须 checks=[]，严禁强行凑谓词。
 - unresolved / excluded：必须 checks=[]。
+- link_type 的 ONE_TO_MANY 方向固定为 source="一"的一端 → target="多"的一端（外键属性写在 target 上，例如 Customer -> SalesOrder 或 LabMember -> BorrowOrder）。
 - checks 仅允许 7 种结构：
   {"kind":"object_type","api_name":"PascalCase","primary_key":"camelCase"}
   {"kind":"interface_type","api_name":"PascalCase"}
@@ -195,14 +196,27 @@ STAGE_INSTRUCTIONS = {
   {"kind":"marking","marking_id":"UPPER_SNAKE"}""",
 
     "03-generate": """[STAGE:03-generate]
-严格依据已校验通过的计划生成 Palantir 三层可执行本体 JSON（Foundry camelCase 风格）：
+严格依据已校验通过的计划生成 Palantir 三层可执行本体 JSON（Foundry camelCase 风格）。
+根节点必须包含 apiName(kebab-case)、displayName、objectTypes、interfaceTypes、linkTypes、actionTypes、markings、roles。
+
+关键格式约束与标准示例（必须严格遵守，禁止套用额外包装字段）：
+1. linkTypes：ONE_TO_MANY 时 sourceObjectType 是“一”的一端、targetObjectType 是“多”的一端，外键 foreignKeyProperty 位于 targetObjectType；MANY_TO_MANY 禁止设置 foreignKeyProperty。
+2. submissionCriteria[].condition：直接写条件对象，禁止包在 {"cmp": ...} 中！路径必须以 param.<参数名> / user.id / user.roles / now() 开头；常量必须写成 {"const": 值}！
+   - 比较示例：{"left": "param.order.status", "op": "eq", "right": {"const": "APPROVED"}}
+   - 否定示例：{"not": {"left": "param.server.runStatus", "op": "eq", "right": {"const": "故障停机"}}}
+   - 组合示例：{"all": [{"left": "param.count", "op": "gt", "right": {"const": 0}}, {"left": "param.approver.id", "op": "neq", "right": "user.id"}]}
+   - 判空示例：{"left": "param.reason", "op": "non_empty"}
+   - 禁止使用 $now、$currentUser 或省略 param. 前缀。
+3. rules 中的 target 和 propertyMappings 值也必须使用 "param.<参数名>"、"user.id"、"now()" 或 {"const": 值}：
+   - 创建示例：{"type": "create_object", "objectType": "BorrowOrder", "propertyMappings": {"borrowOrderId": "param.borrowOrderId", "applicantId": "param.applicant", "status": {"const": "待审批"}, "createdAt": "now()"}}
+   - 修改示例：{"type": "modify_object", "target": "param.borrowOrder", "propertyMappings": {"status": {"const": "已批准"}, "approverId": "user.id", "approvedAt": "now()"}}
+4. 字段清单：
 - objectTypes: [{apiName(PascalCase), displayName, primaryKey, titleProperty, properties:{camelCase:{displayName,dataType,required,constraints,markingIds,evidenceIds}}, implementsInterfaces, markingIds, evidenceIds}]
 - interfaceTypes: [{apiName(PascalCase), displayName, properties, evidenceIds}]
-- linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]（Link 本身无属性）
-- actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules:[create_object|modify_object|create_or_modify_object|delete_object|create_link|delete_link], evidenceIds}]
+- linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]
+- actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
-- roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
-条件 DSL 仅支持声明式谓词树（all/any/not/eq/neq/lt/lte/gt/gte/in/not_in/contains/is_null/non_empty/regex/count_eq/count_gt/count_lt），禁止脚本字符串。""",
+- roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]""",
 
     "04-repair": """[STAGE:04-repair]
 仅修补审计问题清单中列出的缺陷，保持未受影响的对象类型、关系、动作、角色与 Marking 原封不动。输出完整本体 JSON。""",
@@ -463,14 +477,89 @@ def _normalize_provenance_node(node: dict[str, Any], doc: SourceDocument) -> Non
         node["evidenceItems"] = fixed
 
 
+def _normalize_path_token(val: str, param_names: set[str]) -> str | None:
+    if val in ("$now", "$currentTime"):
+        return "now()"
+    if val in ("$currentUser", "$userId", "$user.id"):
+        return "user.id"
+    if val == "$user.roles":
+        return "user.roles"
+    if val == "now()" or val.startswith(("param.", "user.", "created.")):
+        return val
+    head = val.split(".", 1)[0]
+    if head in param_names:
+        return f"param.{val}"
+    return None
+
+
+def _normalize_operand(val: Any, param_names: set[str]) -> Any:
+    if val is None or (isinstance(val, dict) and "const" in val):
+        return val
+    if isinstance(val, str):
+        path = _normalize_path_token(val, param_names)
+        return path if path is not None else {"const": val}
+    return {"const": val}
+
+
+def _normalize_condition_tree(node: Any, param_names: set[str] | None = None) -> Any:
+    """Strip ``{"cmp": ...}`` wrappers and normalize shorthand operands."""
+    params = param_names or set()
+    if not isinstance(node, dict):
+        return node
+    if set(node) == {"cmp"} and isinstance(node["cmp"], dict):
+        return _normalize_condition_tree(node["cmp"], params)
+    if "all" in node and isinstance(node["all"], list):
+        return {"all": [_normalize_condition_tree(c, params) for c in node["all"]]}
+    if "any" in node and isinstance(node["any"], list):
+        return {"any": [_normalize_condition_tree(c, params) for c in node["any"]]}
+    if "not" in node:
+        return {"not": _normalize_condition_tree(node["not"], params)}
+    out = dict(node)
+    if isinstance(out.get("left"), str):
+        lp = _normalize_path_token(out["left"], params)
+        if lp is not None:
+            out["left"] = lp
+    if "right" in out:
+        if out.get("op") in ("is_null", "non_empty"):
+            out.pop("right", None)
+        elif out["right"] is not None:
+            out["right"] = _normalize_operand(out["right"], params)
+    return out
+
+
+def _normalize_action_type(at: dict[str, Any]) -> None:
+    params = set((at.get("parameters") or {}).keys())
+    for sc in at.get("submissionCriteria", []):
+        if "condition" in sc:
+            sc["condition"] = _normalize_condition_tree(sc["condition"], params)
+    for rule in at.get("rules", []):
+        if not isinstance(rule, dict):
+            continue
+        for ref_key in ("target", "source"):
+            if isinstance(rule.get(ref_key), str):
+                rp = _normalize_path_token(rule[ref_key], params)
+                if rp is not None:
+                    rule[ref_key] = rp
+        pm = rule.get("propertyMappings")
+        if isinstance(pm, dict):
+            rule["propertyMappings"] = {k: _normalize_operand(v, params) for k, v in pm.items()}
+
+
 def assemble_ontology_data(
     raw_ontology: Any,
     plan: dict[str, Any],
     cqs: dict[str, Any],
     doc: SourceDocument,
+    *,
+    default_api_name: str | None = None,
+    default_display_name: str | None = None,
 ) -> dict[str, Any]:
     _req(isinstance(raw_ontology, dict), "生成的本体必须是 JSON 对象")
     data = copy.deepcopy(raw_ontology)
+    if default_api_name and not data.get("apiName") and not data.get("api_name"):
+        data["apiName"] = default_api_name
+    if default_display_name and not data.get("displayName") and not data.get("display_name"):
+        data["displayName"] = default_display_name
 
     for ot in data.get("objectTypes", []):
         _normalize_provenance_node(ot, doc)
@@ -490,6 +579,7 @@ def assemble_ontology_data(
             _normalize_provenance_node(sc, doc)
         for uc in at.get("unformalizedCriteria", []):
             _normalize_provenance_node(uc, doc)
+        _normalize_action_type(at)
 
     # Inject CQ items from Stage 1
     data["competencyQuestions"] = [
@@ -581,8 +671,15 @@ def assemble_and_validate(
     plan: dict[str, Any],
     cqs: dict[str, Any],
     doc: SourceDocument,
+    *,
+    default_api_name: str | None = None,
+    default_display_name: str | None = None,
 ) -> tuple[Ontology, dict[str, Any]]:
-    assembled = assemble_ontology_data(raw_ontology, plan, cqs, doc)
+    assembled = assemble_ontology_data(
+        raw_ontology, plan, cqs, doc,
+        default_api_name=default_api_name,
+        default_display_name=default_display_name,
+    )
     try:
         ont = ontology_from_data(assembled, check=True)
     except OntologyValidationError as e:
@@ -885,7 +982,11 @@ def run_build(
                 cqs=cqs,
                 plan=plan,
             ),
-            lambda x: assemble_and_validate(x, plan, cqs, doc),
+            lambda x: assemble_and_validate(
+                x, plan, cqs, doc,
+                default_api_name=case["apiName"],
+                default_display_name=case["displayName"],
+            ),
         )
         _save_json(out / "audit-0.json", report)
 
@@ -902,7 +1003,11 @@ def run_build(
                     ontology=ontology_to_data(ont),
                     issues=report["issues"],
                 ),
-                lambda x: assemble_and_validate(x, plan, cqs, doc),
+                lambda x: assemble_and_validate(
+                    x, plan, cqs, doc,
+                    default_api_name=case["apiName"],
+                    default_display_name=case["displayName"],
+                ),
             )
             accepted, preserved = accept_monotonic_repair(
                 ont, report["issues"], cand_ont, cand_report["issues"]
@@ -1196,3 +1301,147 @@ def evaluate_against_gold(
         report["behavioral"] = _evaluate_behavioral(predicted, cases_data)
 
     return report
+
+
+# === Multi-Format Document & Table Ingestion ===
+import csv as _csv
+import io as _io
+
+
+def _decode_text_bytes(raw: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-8", "gb18030"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def ingest_file_bytes(filename: str, raw_bytes: bytes) -> dict[str, Any]:
+    """Parse txt / md / csv / json / docx (and pdf/xlsx if libs installed) into text + tables."""
+    name = Path(filename).name
+    ext = Path(name).suffix.lower()
+    stem = Path(name).stem or "table"
+
+    if ext in (".txt", ".md", ".markdown"):
+        text = _decode_text_bytes(raw_bytes).strip()
+        return {"name": name, "kind": "text", "text": text, "tables": {}}
+
+    if ext == ".csv":
+        decoded = _decode_text_bytes(raw_bytes)
+        reader = _csv.DictReader(_io.StringIO(decoded))
+        cols = [c for c in (reader.fieldnames or []) if c]
+        if not cols:
+            raise ValueError(f"CSV 文件 {name} 缺少表头列名")
+        rows = [dict(r) for r in reader]
+        sample = rows[:5]
+        summary = (
+            f"## 数据表 {stem}（来自 {name}，共 {len(rows)} 条记录）\n\n"
+            f"数据表 `{stem}` 包含字段列：{', '.join(cols)}。"
+        )
+        if sample:
+            summary += f"\n样本行：{json.dumps(sample[:2], ensure_ascii=False)}"
+        return {
+            "name": name,
+            "kind": "table",
+            "text": summary,
+            "tables": {stem: {"columns": cols, "rows": rows}},
+        }
+
+    if ext == ".json":
+        data = json.loads(_decode_text_bytes(raw_bytes))
+        tables: dict[str, Any] = {}
+        if isinstance(data, dict) and isinstance(data.get("tables"), dict):
+            tables = data["tables"]
+            text = f"## 数据表结构（来自 {name}）\n\n" + json.dumps(tables, ensure_ascii=False, indent=2)
+        elif isinstance(data, list) and data and all(isinstance(x, dict) for x in data):
+            cols = list(dict.fromkeys(k for row in data for k in row.keys()))
+            tables = {stem: {"columns": cols, "rows": data}}
+            text = f"## 数据表 {stem}（来自 {name}，共 {len(data)} 条记录）\n\n包含字段：{', '.join(cols)}。"
+        else:
+            text = f"## JSON 资料（来自 {name}）\n\n" + json.dumps(data, ensure_ascii=False, indent=2)
+        return {"name": name, "kind": "json", "text": text, "tables": tables}
+
+    if ext == ".docx":
+        try:
+            import docx as _docx
+        except ImportError:
+            raise ValueError("解析 .docx 需要安装 python-docx") from None
+        doc_obj = _docx.Document(_io.BytesIO(raw_bytes))
+        parts = [p.text.strip() for p in doc_obj.paragraphs if p.text.strip()]
+        for tbl in doc_obj.tables:
+            for row in tbl.rows:
+                cells = [c.text.strip().replace("\n", " ") for c in row.cells]
+                if any(cells):
+                    parts.append(" | ".join(cells))
+        return {"name": name, "kind": "docx", "text": "\n\n".join(parts), "tables": {}}
+
+    if ext == ".pdf":
+        text_parts: list[str] = []
+        try:
+            import pypdf as _pypdf  # type: ignore
+            reader = _pypdf.PdfReader(_io.BytesIO(raw_bytes))
+            text_parts = [(page.extract_text() or "").strip() for page in reader.pages]
+        except ImportError:
+            try:
+                import fitz as _fitz  # type: ignore
+                pdf_doc = _fitz.open(stream=raw_bytes, filetype="pdf")
+                text_parts = [page.get_text().strip() for page in pdf_doc]
+            except ImportError:
+                raise ValueError("当前环境未安装 pypdf / PyMuPDF，请先安装 pypdf 或转为 .txt/.docx") from None
+        return {
+            "name": name,
+            "kind": "pdf",
+            "text": "\n\n".join(p for p in text_parts if p),
+            "tables": {},
+        }
+
+    if ext == ".xlsx":
+        try:
+            import openpyxl as _openpyxl  # type: ignore
+        except ImportError:
+            raise ValueError("当前环境未安装 openpyxl，请先安装 openpyxl 或导出为 .csv") from None
+        wb = _openpyxl.load_workbook(_io.BytesIO(raw_bytes), read_only=True, data_only=True)
+        tables = {}
+        summaries = []
+        for sheet in wb.sheetnames:
+            ws = wb[sheet]
+            rows_iter = list(ws.iter_rows(values_only=True))
+            if not rows_iter:
+                continue
+            cols = [str(c).strip() for c in rows_iter[0] if c is not None and str(c).strip()]
+            if not cols:
+                continue
+            row_dicts = [
+                {cols[i]: (row[i] if i < len(row) else None) for i in range(len(cols))}
+                for row in rows_iter[1:]
+                if any(v is not None for v in row)
+            ]
+            tname = f"{stem}_{sheet}" if len(wb.sheetnames) > 1 else stem
+            tables[tname] = {"columns": cols, "rows": row_dicts}
+            summaries.append(f"## 数据表 {tname}（来自 {name}/{sheet}，共 {len(row_dicts)} 行）\n\n字段：{', '.join(cols)}。")
+        return {"name": name, "kind": "xlsx", "text": "\n\n".join(summaries), "tables": tables}
+
+    raise ValueError(f"不支持的文件格式 {ext or '(无后缀)'}；当前支持 .txt / .md / .csv / .json / .docx / .pdf / .xlsx")
+
+
+def merge_ingested_inputs(items: list[dict[str, Any]], base_text: str = "") -> dict[str, Any]:
+    texts = [base_text.strip()] if base_text.strip() else []
+    tables: dict[str, Any] = {}
+    sources: list[dict[str, Any]] = []
+    for item in items:
+        if item.get("text"):
+            texts.append(item["text"].strip())
+        for tname, tdef in (item.get("tables") or {}).items():
+            tables[tname] = tdef
+        sources.append({
+            "name": item["name"],
+            "kind": item["kind"],
+            "chars": len(item.get("text") or ""),
+            "tables": list((item.get("tables") or {}).keys()),
+        })
+    return {
+        "text": "\n\n".join(texts),
+        "tables": tables,
+        "sources": sources,
+    }

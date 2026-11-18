@@ -8,12 +8,17 @@ from pathlib import Path
 
 import pytest
 
-from ontology_agent.builder import accept_monotonic_repair
-from ontology_agent.builder import evaluate_against_gold
+from ontology_agent.builder import (
+    accept_monotonic_repair,
+    assemble_ontology_data,
+    evaluate_against_gold,
+    ingest_file_bytes,
+    merge_ingested_inputs,
+    run_build,
+    split_segments,
+)
 from ontology_agent.schema import load_ontology, ontology_from_data, ontology_to_data
 from ontology_agent.llm import FakeLLM
-from ontology_agent.builder import run_build
-from ontology_agent.builder import split_segments
 
 BENCHMARKS_DIR = Path(__file__).resolve().parents[1] / "ontology_agent" / "benchmarks"
 
@@ -170,3 +175,73 @@ def test_monotonic_repair_rejects_unaffected_mutation_and_eval_drops():
     metrics = evaluate_against_gold(dropped_ont, gold, cases_data=cases_data)
     assert metrics["kinetic"]["actionTypes"]["recall"] < 1.0
     assert metrics["behavioral"]["behavioralAgreement"] < 1.0
+
+
+def test_ingest_multi_format_and_merge():
+    import io
+    import docx
+
+    txt_item = ingest_file_bytes("sop.md", "每台服务器有唯一编号。\n".encode("utf-8"))
+    csv_item = ingest_file_bytes("servers.csv", "server_id,gpu_count\nGPU-01,8\n".encode("utf-8"))
+    json_item = ingest_file_bytes("rules.json", json.dumps([{"rule": "max_cards", "limit": 4}]).encode("utf-8"))
+
+    buf = io.BytesIO()
+    d = docx.Document()
+    d.add_paragraph("借用单需课题组长审批。")
+    d.save(buf)
+    docx_item = ingest_file_bytes("policy.docx", buf.getvalue())
+
+    assert txt_item["kind"] == "text"
+    assert csv_item["kind"] == "table"
+    assert csv_item["tables"]["servers"]["columns"] == ["server_id", "gpu_count"]
+    assert csv_item["tables"]["servers"]["rows"] == [{"server_id": "GPU-01", "gpu_count": "8"}]
+    assert json_item["kind"] == "json"
+    assert "借用单需课题组长审批" in docx_item["text"]
+
+    merged = merge_ingested_inputs([txt_item, csv_item, docx_item], base_text="# 基础规范")
+    assert [s["name"] for s in merged["sources"]] == ["sop.md", "servers.csv", "policy.docx"]
+    assert "servers" in merged["tables"]
+    assert "## 数据表 servers（来自 servers.csv" in merged["text"]
+    assert "借用单需课题组长审批。" in merged["text"]
+
+
+def test_assemble_normalizes_defaults_cmp_and_dsl_shorthand():
+    bdir = BENCHMARKS_DIR / "trade_orders"
+    doc = split_segments((bdir / "document.md").read_text(encoding="utf-8"))
+    fdir = bdir / "fake_responses"
+    raw = json.loads((fdir / "03-generate.json").read_text(encoding="utf-8"))
+    plan = json.loads((fdir / "02-plan.json").read_text(encoding="utf-8"))
+    cqs_raw = json.loads((fdir / "01-cq.json").read_text(encoding="utf-8"))
+
+    # Simulate common live-LLM quirks: missing root apiName/displayName, cmp wrapper, bare params/constants, $now/$currentUser
+    raw.pop("apiName", None)
+    raw.pop("displayName", None)
+    approve = next(a for a in raw["actionTypes"] if a["apiName"] == "approve-order")
+    approve["submissionCriteria"][0]["condition"] = {
+        "not": {"cmp": {"left": "order.status", "op": "neq", "right": "SUBMITTED"}}
+    }
+    approve["rules"][0]["target"] = "order"
+    approve["rules"][0]["propertyMappings"]["status"] = "APPROVED"
+    approve["rules"][0]["propertyMappings"]["approvedBy"] = "$currentUser"
+    approve["rules"][0]["propertyMappings"]["approvedAt"] = "$now"
+
+    assembled = assemble_ontology_data(
+        raw,
+        plan,
+        cqs_raw,
+        doc,
+        default_api_name="trade-orders",
+        default_display_name="贸易订单",
+    )
+    assert assembled["apiName"] == "trade-orders"
+    assert assembled["displayName"] == "贸易订单"
+    norm_approve = next(a for a in assembled["actionTypes"] if a["apiName"] == "approve-order")
+    cond = norm_approve["submissionCriteria"][0]["condition"]
+    assert cond == {"not": {"left": "param.order.status", "op": "neq", "right": {"const": "SUBMITTED"}}}
+    pm = norm_approve["rules"][0]["propertyMappings"]
+    assert pm["status"] == {"const": "APPROVED"}
+    assert pm["approvedBy"] == "user.id"
+    assert pm["approvedAt"] == "now()"
+    assert norm_approve["rules"][0]["target"] == "param.order"
+    ont = ontology_from_data(assembled)
+    assert ont.api_name == "trade-orders"

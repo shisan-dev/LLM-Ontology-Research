@@ -42,6 +42,8 @@
     selectedType: null,
     selectedAction: null,
     objectsCache: {},
+    ingestedTables: {},
+    ingestedSources: [],
   };
 
   const $ = (id) => document.getElementById(id);
@@ -605,7 +607,49 @@
       : '<p class="muted">尚未执行过动作，暂无审计记录。</p>';
   }
 
+  function renderIngestedSummary() {
+    const names = state.ingestedSources || [];
+    const tableKeys = Object.keys(state.ingestedTables || {});
+    $('btn-clear-files').hidden = !names.length && !tableKeys.length;
+    if (!names.length && !tableKeys.length) {
+      $('ingested-summary').textContent = '';
+      return;
+    }
+    const tblPart = tableKeys.length ? ` · 识别数据表 ${tableKeys.length} 张（${tableKeys.join(', ')}）` : '';
+    $('ingested-summary').textContent = `已解析 ${names.length} 个文件：${names.join(', ')}${tblPart}`;
+  }
+
+  function clearIngestedFiles() {
+    state.ingestedTables = {};
+    state.ingestedSources = [];
+    if ($('build-files')) $('build-files').value = '';
+    renderIngestedSummary();
+  }
+
+  async function ingestSelectedFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    showError('');
+    const form = new FormData();
+    Array.from(fileList).forEach((f) => form.append('files', f));
+    form.append('baseText', $('build-text').value || '');
+    const res = await fetch('/api/ingest', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+    }
+    const cur = $('build-text').value.trim();
+    const added = (data.text || '').trim();
+    $('build-text').value = cur && added ? `${cur}\n\n${added}` : (added || cur);
+    state.ingestedTables = { ...state.ingestedTables, ...(data.tables || {}) };
+    const seen = new Set(state.ingestedSources || []);
+    (data.sources || []).forEach((s) => seen.add(typeof s === 'string' ? s : s.name));
+    state.ingestedSources = Array.from(seen);
+    if ($('build-files')) $('build-files').value = '';
+    renderIngestedSummary();
+  }
+
   async function loadBuildExample() {
+    clearIngestedFiles();
     const domain = $('build-domain').value;
     if (domain === 'gpu_lab') {
       $('build-text').value = GPU_SAMPLE_TEXT;
@@ -627,6 +671,7 @@
         apiName: $('build-api-name').value.trim() || 'custom-ontology',
         displayName: $('build-api-name').value.trim() || '新建本体',
         text: $('build-text').value,
+        tables: state.ingestedTables || {},
         mode: $('build-mode').value,
         benchmarkDomain: $('build-domain').value === 'gpu_lab' ? 'trade_orders' : $('build-domain').value,
         provider: $('build-provider').value || null,
@@ -703,6 +748,8 @@
     $('live-key-row').hidden = $('build-mode').value !== 'live';
   });
   $('btn-run-build').addEventListener('click', submitBuild);
+  $('build-files').addEventListener('change', (e) => ingestSelectedFiles(e.target.files).catch((err) => showError(err.message)));
+  $('btn-clear-files').addEventListener('click', clearIngestedFiles);
   $('btn-agent-run').addEventListener('click', runAgent);
   $('btn-collapse-sidebar').addEventListener('click', () => {
     document.querySelector('.workbench').classList.add('sidebar-collapsed');

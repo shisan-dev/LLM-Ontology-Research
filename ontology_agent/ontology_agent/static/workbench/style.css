@@ -193,6 +193,8 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 .metric span { display: block; font-size: 0.78rem; color: #68798b; white-space: nowrap; }
 .metric strong { display: block; font-size: 1.18rem; color: #243f4f; margin-top: 2px; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.upload-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.upload-label { display: inline-flex; align-items: center; margin: 0; font-weight: 500; cursor: pointer; }
 .error-banner {
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px; border-radius: 12px; background: #fee2e2; color: #991b1b;
