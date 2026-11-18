@@ -270,26 +270,89 @@ def read_prefs() -> tuple[str, str]:
     return prefs.get("provider", DEFAULT_PROVIDER), prefs.get("model", DEFAULT_MODEL)
 
 
-def get_api_key(provider: str | None = None) -> tuple[str, str]:
-    """Resolve env -> macOS Keychain -> interactive prompt without persisting secrets."""
-    if provider in ("aliyun", "qianwen") and os.environ.get("DASHSCOPE_API_KEY"):
-        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
-    if os.environ.get("ONTOGPT_API_KEY"):
-        return os.environ["ONTOGPT_API_KEY"], "环境变量 ONTOGPT_API_KEY"
-    if provider is None and os.environ.get("DASHSCOPE_API_KEY"):
-        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
-    service = os.environ.get("ONTOGPT_KEYCHAIN_SERVICE", "local.ontogpt-webapp")
+def _macos_keychain_read(service: str, account: str = "default") -> str:
+    if sys.platform != "darwin":
+        return ""
     try:
         result = subprocess.run(
-            ["security", "find-generic-password", "-s", service, "-a", "default", "-w"],
+            ["security", "find-generic-password", "-s", service, "-a", account, "-w"],
             capture_output=True,
             text=True,
             timeout=20,
         )
         if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip(), f"macOS 钥匙串（{service}）"
+            return result.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         pass
+    return ""
+
+
+def store_provider_key(provider: str, api_key: str, account: str = "default") -> str:
+    """Save an API key in macOS Keychain in memory (never in source, argv, or Git)."""
+    if sys.platform != "darwin":
+        raise LLMError("当前仅支持通过 macOS 钥匙串本地安全保存密钥。")
+    import ctypes as C
+
+    service = f"local.ontology-agent.{provider}".encode("utf-8")
+    acct = account.encode("utf-8")
+    value = api_key.strip().encode("utf-8")
+    if not value:
+        raise LLMError("密钥不能为空。")
+
+    s = C.CDLL("/System/Library/Frameworks/Security.framework/Security")
+    cf = C.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    s.SecKeychainFindGenericPassword.argtypes = [
+        C.c_void_p, C.c_uint32, C.c_char_p, C.c_uint32, C.c_char_p,
+        C.POINTER(C.c_uint32), C.POINTER(C.c_void_p), C.POINTER(C.c_void_p),
+    ]
+    s.SecKeychainFindGenericPassword.restype = C.c_int32
+    s.SecKeychainAddGenericPassword.argtypes = [
+        C.c_void_p, C.c_uint32, C.c_char_p, C.c_uint32, C.c_char_p,
+        C.c_uint32, C.c_void_p, C.POINTER(C.c_void_p),
+    ]
+    s.SecKeychainAddGenericPassword.restype = C.c_int32
+    s.SecKeychainItemModifyAttributesAndData.argtypes = [
+        C.c_void_p, C.c_void_p, C.c_uint32, C.c_void_p,
+    ]
+    s.SecKeychainItemModifyAttributesAndData.restype = C.c_int32
+    cf.CFRelease.argtypes = [C.c_void_p]
+    cf.CFRelease.restype = None
+
+    item = C.c_void_p()
+    status = s.SecKeychainFindGenericPassword(
+        None, len(service), service, len(acct), acct, None, None, C.byref(item)
+    )
+    if status == -25300:
+        res = s.SecKeychainAddGenericPassword(
+            None, len(service), service, len(acct), acct, len(value), value, None
+        )
+    else:
+        if status != 0:
+            raise LLMError(f"读取钥匙串条目失败（{status}）")
+        try:
+            res = s.SecKeychainItemModifyAttributesAndData(item, None, len(value), value)
+        finally:
+            cf.CFRelease(item)
+    if res != 0:
+        raise LLMError(f"写入 macOS 钥匙串失败（{res}）")
+    return service.decode("utf-8")
+
+
+def get_api_key(provider: str | None = None) -> tuple[str, str]:
+    """Resolve env -> macOS Keychain -> interactive prompt without persisting secrets."""
+    if os.environ.get("ONTOGPT_API_KEY"):
+        return os.environ["ONTOGPT_API_KEY"], "环境变量 ONTOGPT_API_KEY"
+    if provider:
+        prov_svc = f"local.ontology-agent.{provider}"
+        saved = _macos_keychain_read(prov_svc)
+        if saved:
+            return saved, f"macOS 钥匙串（{prov_svc}）"
+    if provider in ("aliyun", "qianwen", None) and os.environ.get("DASHSCOPE_API_KEY"):
+        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
+    service = os.environ.get("ONTOGPT_KEYCHAIN_SERVICE", "local.ontogpt-webapp")
+    saved = _macos_keychain_read(service)
+    if saved:
+        return saved, f"macOS 钥匙串（{service}）"
     if not sys.stdin.isatty():
         raise LLMError("没有可用密钥（环境变量/钥匙串都没读到），且当前不是交互式终端无法输入。")
     key = getpass.getpass("请输入 API Key（不显示、不保存）：").strip()
