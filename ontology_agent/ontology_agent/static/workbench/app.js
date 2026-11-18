@@ -1,5 +1,40 @@
-/* OntologyAgent Workbench client (Palantir Objects / Links / Actions / Audit / Evidence). */
+/* Ontology Workbench client: graph, object explorer, actions, AI agent, governance & audit. */
 (() => {
+  const GPU_SAMPLE_TEXT = `# 智算实验室 GPU 服务器借用管理规范
+
+本规范适用于实验室内部 GPU 计算节点、课题组用户、算力借用单与运维工单的全流程管理。
+
+## 一、节点与用户
+
+每台 GPU 服务器由服务器编号唯一标识，登记主机名、显卡型号、显存容量（GB）、当前可用卡数和运行状态。运行状态分为空闲、部分占用、满载和故障停机四类。服务器的带外管理密码属于系统管理员保密信息，只有持有系统管理员授权的人员才能查看。
+
+每位实验室成员由学工号唯一标识，登记姓名、所属课题组和当前有效借用上限（最多可同时占用的 GPU 卡数）。系统设置三个角色：普通研究员负责提交和归还借用单；课题组长负责审批借用单；机房管理员负责设备报修与恢复上线。
+
+## 二、GPU 借用与审批
+
+成员借用 GPU 时创建借用单，借用单由借用单号唯一标识，归属唯一一位申请人，并指向唯一一台 GPU 服务器。借用单记录申请卡数、借用用途、单据状态、创建时间、审批人和审批时间。单据状态依次为待审批、已批准、使用中、已归还和已驳回。
+
+创建借用单时，服务器不能处于故障停机状态，申请卡数必须大于零且不得超过该服务器当前可用卡数。
+
+待审批的借用单由课题组长审批，审批人只能以本人身份审批，且申请人本人不得审批自己的借用单。如果申请卡数超过 4 张，借用单还必须事先取得机房线下签署的供电安全确认表，方可批准。
+
+## 三、上机与归还
+
+只有已批准的借用单可以确认上机，状态变为使用中。使用中的借用单在任务完成后执行归还操作，状态变为已归还，并记录归还时间。`;
+
+  const PRESETS_BY_ONTOLOGY = {
+    'trade-orders': [
+      { label: '冻结客户拦截 & 改单', goal: '尝试给客户 C-003 创建一笔 5000 元订单 SO-AG-1，如果被规则拦截，请改给正常客户 C-001 创建订单 SO-AG-2 并说明原因。' },
+      { label: '大额订单越权拦截', goal: '尝试审批大额订单 SO-SUB-LARGE，看看当前角色是否允许，如果不允许请解释具体拦截条件。' },
+      { label: '多跳查询客户订单', goal: '帮我查一下客户 C-001 的基本状态以及名下已经有哪些订单。' },
+    ],
+    'energy-maintenance': [
+      { label: '查看设备与告警', goal: '查看场站 ST-01 下有哪些能源设备，以及设备 AST-WT01 当前有哪些未确认告警。' },
+      { label: '试跑抢修工单派发', goal: '预检能否把抢修工单 WO-OPEN-EMERG 派发给初级运维人员 T-L1，并说明原因。' },
+      { label: '高危工单提交审批', goal: '为已派发工单 WO-ASSIGNED-1 发起开工提议（需关注高危设备线下双人复核规则）。' },
+    ],
+  };
+
   const state = {
     workspaces: [],
     wsId: null,
@@ -16,6 +51,10 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+
+  function formatCard(c) {
+    return { ONE_TO_ONE: '1:1', ONE_TO_MANY: '1:N', MANY_TO_MANY: 'N:M' }[c] || c;
+  }
 
   function showError(msg) {
     $('error-text').textContent = msg;
@@ -50,7 +89,11 @@
     document.querySelectorAll('.side-nav button').forEach((b) => {
       b.classList.toggle('active', b.dataset.page === page);
     });
-    $('topbar-title').textContent = page === 'model' ? '本体运行工作台' : '文档构建新本体';
+    if (page === 'input') {
+      $('ws-title').textContent = '新建本体';
+    } else if (state.ws) {
+      $('ws-title').textContent = state.ws.title;
+    }
   }
 
   function switchTab(tab) {
@@ -60,6 +103,8 @@
     });
     if (tab === 'explorer') loadExplorer();
     if (tab === 'audit') loadAudit();
+    if (tab === 'actions' && state.selectedAction) inspectActionType(state.selectedAction);
+    if (tab === 'graph' && state.selectedType) inspectObjectType(state.selectedType);
   }
 
   async function refreshWorkspaces(selectId) {
@@ -67,7 +112,7 @@
     state.workspaces = data.workspaces;
     const sel = $('ws-select');
     sel.innerHTML = state.workspaces
-      .map((w) => `<option value="${esc(w.id)}">${esc(w.title)} (${w.objectTypes}类 / ${w.actionTypes}动作)</option>`)
+      .map((w) => `<option value="${esc(w.id)}">${esc(w.title)}</option>`)
       .join('');
     const target = selectId || state.wsId || state.workspaces[0]?.id;
     if (target) {
@@ -83,10 +128,10 @@
     const ont = state.ws.ontology;
 
     $('ws-title').textContent = state.ws.title;
-    $('ws-subtitle').textContent = `${ont.description || ''} · apiName: ${ont.apiName} · v${ont.version}`;
-    $('mode-pill').textContent = state.ws.mode;
+    $('mode-pill').textContent = `${state.ws.mode} · v${ont.version}`;
+    $('model-summary-pill').textContent =
+      `${(ont.objectTypes || []).length} 对象 · ${(ont.linkTypes || []).length} 关系 · ${(ont.actionTypes || []).length} 动作`;
 
-    // Populate roles selector
     const roleSel = $('actor-role');
     roleSel.innerHTML =
       '<option value="">（无角色 / 全部只读预览）</option>' +
@@ -98,14 +143,12 @@
       $('actor-id').value = ont.apiName === 'energy-maintenance' ? 'DISP-1' : 'E-SR1';
     }
 
-    // Metrics bar
     const totalCrit = (ont.actionTypes || []).reduce((n, a) => n + (a.submissionCriteria || []).length, 0);
     $('m-sem').textContent = `${(ont.objectTypes || []).length} / ${(ont.linkTypes || []).length}`;
     $('m-kin').textContent = `${(ont.actionTypes || []).length} / ${totalCrit}`;
     $('m-unf').textContent = String((state.ws.unformalizedCriteria || []).length);
     $('m-aud').textContent = `${state.ws.metrics?.calls ?? 0} 次`;
 
-    // Pre-cache object PKs for Action form objectReference dropdowns
     state.objectsCache = {};
     await Promise.all(
       (ont.objectTypes || []).map(async (ot) => {
@@ -120,6 +163,7 @@
     renderGraph();
     renderExplorerTypes();
     renderActionsTab();
+    renderAgentPresets();
     renderGovernanceTab();
     $('json-pre').textContent = JSON.stringify(ont, null, 2);
     if (state.selectedType) inspectObjectType(state.selectedType);
@@ -130,28 +174,60 @@
     const ont = state.ws.ontology;
     const ots = ont.objectTypes || [];
     const lts = ont.linkTypes || [];
-    const cols = 3;
-    const w = 820;
-    const rows = Math.max(1, Math.ceil(ots.length / cols));
-    const h = Math.max(440, rows * 145 + 70);
+    const n = ots.length;
+    const w = 960;
+    const h = n <= 6 ? 500 : 580;
     const pos = {};
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const rx = n <= 4 ? 260 : 340;
+    const ry = n <= 4 ? 140 : 195;
     ots.forEach((ot, i) => {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      pos[ot.apiName] = { x: 145 + col * 265, y: 85 + row * 145 };
+      if (n === 1) {
+        pos[ot.apiName] = { x: cx, y: cy };
+      } else {
+        const angle = (2 * Math.PI * i) / n - Math.PI / 2;
+        pos[ot.apiName] = {
+          x: Math.round(cx + Math.cos(angle) * rx),
+          y: Math.round(cy + Math.sin(angle) * ry),
+        };
+      }
     });
 
+    const pairCount = {};
     const edgesSvg = lts
       .map((lt) => {
         const a = pos[lt.sourceObjectType];
         const b = pos[lt.targetObjectType];
         if (!a || !b) return '';
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
+        const pairKey = [lt.sourceObjectType, lt.targetObjectType].sort().join('::');
+        const idx = pairCount[pairKey] || 0;
+        pairCount[pairKey] = idx + 1;
+        const curveOffset = (idx % 2 === 0 ? 1 : -1) * Math.ceil(idx / 2) * 34;
+
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const mx = (a.x + b.x) / 2 + nx * curveOffset;
+        const my = (a.y + b.y) / 2 + ny * curveOffset;
+
+        const pad = 42;
+        const ex = b.x - (dx / dist) * pad;
+        const ey = b.y - (dy / dist) * (pad * 0.72);
+        const hi =
+          state.selectedType === lt.sourceObjectType || state.selectedType === lt.targetObjectType
+            ? 'highlighted'
+            : '';
+        const txt = `${lt.forwardName} (${formatCard(lt.cardinality)})`;
+        const boxW = Math.max(88, txt.length * 6.8 + 16);
+
         return `<g>
-          <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#9db5c0" stroke-width="1.5"/>
-          <rect x="${mx - 58}" y="${my - 11}" width="116" height="22" rx="6" fill="#f2f7f5" stroke="#d5e2df"/>
-          <text x="${mx}" y="${my + 4}" text-anchor="middle" class="edge-label">${esc(lt.forwardName)} (${esc(lt.cardinality.replace(/_/g, ':').replace('ONE', '1').replace('MANY', 'N'))})</text>
+          <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${ex} ${ey}" class="edge-line ${hi}" marker-end="url(#arrow)"/>
+          <rect x="${mx - boxW / 2}" y="${my - 11}" width="${boxW}" height="22" rx="6" class="edge-pill"/>
+          <text x="${mx}" y="${my + 4}" text-anchor="middle" class="edge-label">${esc(txt)}</text>
         </g>`;
       })
       .join('');
@@ -161,14 +237,28 @@
         const p = pos[ot.apiName];
         const sel = state.selectedType === ot.apiName ? 'selected' : '';
         return `<g class="graph-node ${sel}" data-ot="${esc(ot.apiName)}" tabindex="0">
-          <rect x="${p.x - 95}" y="${p.y - 34}" width="190" height="68" rx="14"/>
-          <text x="${p.x - 80}" y="${p.y - 6}" class="node-title">${esc(ot.displayName)}</text>
-          <text x="${p.x - 80}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · PK: ${esc(ot.primaryKey)}</text>
+          <rect x="${p.x - 88}" y="${p.y - 31}" width="176" height="62" rx="13"/>
+          <circle cx="${p.x - 70}" cy="${p.y - 8}" r="4.5" class="node-dot"/>
+          <text x="${p.x - 58}" y="${p.y - 4}" class="node-title">${esc(ot.displayName)}</text>
+          <text x="${p.x - 70}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · ${esc(ot.primaryKey)}</text>
         </g>`;
       })
       .join('');
 
-    $('graph-canvas').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Palantir 本体关系图">${edgesSvg}${nodesSvg}</svg>`;
+    $('graph-canvas').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="本体概念关系图">
+      <defs>
+        <pattern id="dotgrid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="0.9" fill="#d3ddd9"/>
+        </pattern>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <path d="M0,1 L7,4 L0,7" fill="none" stroke="#6d8a96" stroke-width="1.3"/>
+        </marker>
+      </defs>
+      <rect width="${w}" height="${h}" fill="url(#dotgrid)"/>
+      ${edgesSvg}
+      ${nodesSvg}
+    </svg>`;
+
     $('graph-canvas').querySelectorAll('.graph-node').forEach((g) => {
       g.addEventListener('click', () => {
         state.selectedType = g.dataset.ot;
@@ -178,9 +268,20 @@
     });
   }
 
+  function relatedActionsForType(apiName) {
+    return (state.ws.ontology.actionTypes || []).filter((at) => {
+      const paramRefs = Object.values(at.parameters || {}).some((p) =>
+        String(p.dataType).includes(`<${apiName}>`)
+      );
+      const ruleRefs = (at.rules || []).some((r) => r.objectType === apiName);
+      return paramRefs || ruleRefs;
+    });
+  }
+
   function inspectObjectType(apiName) {
     const ot = (state.ws.ontology.objectTypes || []).find((o) => o.apiName === apiName);
     if (!ot) return;
+    const relActions = relatedActionsForType(apiName);
     const propsHtml = Object.entries(ot.properties || {})
       .map(([k, p]) => {
         const badges = [
@@ -193,12 +294,32 @@
     const evHtml = (ot.evidenceItems || [])
       .map((ei) => `<blockquote class="quote-box"><strong>${esc((ei.evidenceIds || []).join(','))}</strong>：${esc(ei.quote)}</blockquote>`)
       .join('');
+    const actionBtns = relActions
+      .map((a) => `<button type="button" class="chip-btn jump-action" data-act="${esc(a.apiName)}">⚡ ${esc(a.displayName)}</button>`)
+      .join('');
+
     $('inspector-body').innerHTML = `
-      <div><h3>${esc(ot.displayName)}</h3><code>${esc(ot.apiName)}</code><p class="muted">${esc(ot.rid || '')}</p></div>
+      <div><h3>${esc(ot.displayName)}</h3><code>${esc(ot.apiName)}</code></div>
       <div class="muted">主键：<code>${esc(ot.primaryKey)}</code> · 接口：<code>${esc((ot.implementsInterfaces || []).join(', ') || '无')}</code></div>
+      <div class="inspector-actions">
+        <button type="button" class="btn secondary sm" id="insp-browse-btn">查看实例数据 →</button>
+      </div>
+      ${actionBtns ? `<h4>关联可执行动作</h4><div class="preset-chips">${actionBtns}</div>` : ''}
       <h4>来源证据</h4>${evHtml || '<p class="muted">无显式段落引用</p>'}
       <h4>属性列表</h4><div>${propsHtml}</div>
     `;
+
+    $('insp-browse-btn').addEventListener('click', () => {
+      $('exp-type').value = apiName;
+      switchTab('explorer');
+    });
+    $('inspector-body').querySelectorAll('.jump-action').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('act-select').value = btn.dataset.act;
+        renderActionForm();
+        switchTab('actions');
+      });
+    });
   }
 
   function inspectActionType(apiName) {
@@ -214,7 +335,7 @@
       .map((u) => `<div class="crit-item fail"><strong>[未形式化]</strong> ${esc(u.text)}<br><small class="muted">${esc(u.reason)}</small></div>`)
       .join('');
     $('inspector-body').innerHTML = `
-      <div><h3>${esc(at.displayName)}</h3><code>${esc(at.apiName)}</code><p class="muted">${esc(at.rid || '')}</p></div>
+      <div><h3>${esc(at.displayName)}</h3><code>${esc(at.apiName)}</code></div>
       <h4>提交条件 (Submission Criteria)</h4>${critHtml || '<p class="muted">无</p>'}
       ${unfHtml ? `<h4>无法形式化规则</h4>${unfHtml}` : ''}
     `;
@@ -261,7 +382,7 @@
           })
           .join('');
         const navBtns = (data.navigations || [])
-          .map((nav) => `<button type="button" class="btn secondary nav-btn" data-pk="${esc(obj.pk)}" data-nav="${esc(nav)}">${esc(nav)}</button>`)
+          .map((nav) => `<button type="button" class="btn secondary sm nav-btn" data-pk="${esc(obj.pk)}" data-nav="${esc(nav)}">${esc(nav)}</button>`)
           .join(' ');
         return `<tr><td><code>${esc(obj.pk)}</code><br><small class="muted">v${obj.version}</small></td>${cells}<td>${navBtns}</td></tr>`;
       })
@@ -294,7 +415,7 @@
     state.selectedAction = apiName;
     const at = (state.ws.ontology.actionTypes || []).find((a) => a.apiName === apiName);
     if (!at) return;
-    inspectActionType(apiName);
+    if (!$('tab-actions').hidden) inspectActionType(apiName);
     $('act-result').hidden = true;
 
     const fields = Object.entries(at.parameters || {}).map(([pid, p]) => {
@@ -347,7 +468,6 @@
     } else {
       renderActionResult(res);
       if (endpoint === 'apply' && res.allowed) {
-        // Refresh cached objects & audit log
         for (const ot of state.ws.ontology.objectTypes || []) {
           const objRes = await api(`/api/workspaces/${encodeURIComponent(state.wsId)}/objects?object_type=${encodeURIComponent(ot.apiName)}`);
           state.objectsCache[ot.apiName] = objRes.objects;
@@ -376,7 +496,7 @@
     }
     $('act-proposals').innerHTML = data.proposals
       .map((p) => `<div class="crit-item"><strong>${esc(p.proposalId)}</strong> · <code>${esc(p.actionApiName)}</code> · 状态：<span class="pill">${esc(p.status)}</span>
-        ${p.status === 'PENDING' ? `<button type="button" class="btn primary approve-btn" data-id="${esc(p.proposalId)}">批准执行</button>` : ''}
+        ${p.status === 'PENDING' ? `<button type="button" class="btn primary sm approve-btn" data-id="${esc(p.proposalId)}">批准执行</button>` : ''}
         <pre>${esc(JSON.stringify(p.parameters))}</pre></div>`)
       .join('');
     $('act-proposals').querySelectorAll('.approve-btn').forEach((btn) => {
@@ -392,18 +512,33 @@
     });
   }
 
+  function renderAgentPresets() {
+    const ontName = state.ws.ontology.apiName;
+    const presets = PRESETS_BY_ONTOLOGY[ontName] || [
+      { label: '概览当前本体', goal: '列出当前本体里有哪些对象类型和可执行动作。' },
+    ];
+    $('agent-presets').innerHTML = presets
+      .map((p, i) => `<button type="button" class="chip-btn preset-btn" data-idx="${i}">${esc(p.label)}</button>`)
+      .join('');
+    $('agent-presets').querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('agent-goal').value = presets[Number(btn.dataset.idx)].goal;
+      });
+    });
+  }
+
   function renderGovernanceTab() {
+    const unf = state.ws.unformalizedCriteria || [];
+    $('gov-unformalized').innerHTML = unf.length
+      ? unf.map((u) => `<div class="crit-item fail"><strong>${esc(u.actionDisplayName)} (${esc(u.actionApiName)})</strong>：${esc(u.text)}<br><small class="muted">原因：${esc(u.reason)}</small></div>`).join('')
+      : '<p class="muted">无未形式化规则。</p>';
+
     const mappings = state.ws.mappings || [];
     $('gov-mappings').innerHTML = mappings.length
       ? `<table><thead><tr><th>ObjectType</th><th>源表</th><th>主键列</th><th>字段映射</th></tr></thead><tbody>${mappings
           .map((m) => `<tr><td><code>${esc(m.objectType)}</code></td><td><code>${esc(m.table)}</code></td><td><code>${esc(m.primaryKeyColumn)}</code></td><td><code>${esc(JSON.stringify(m.propertyMappings))}</code></td></tr>`)
           .join('')}</tbody></table>`
       : '<p class="muted">当前工作空间未提供数据表映射。</p>';
-
-    const unf = state.ws.unformalizedCriteria || [];
-    $('gov-unformalized').innerHTML = unf.length
-      ? unf.map((u) => `<div class="crit-item fail"><strong>${esc(u.actionDisplayName)} (${esc(u.actionApiName)})</strong>：${esc(u.text)}<br><small class="muted">原因：${esc(u.reason)}</small></div>`).join('')
-      : '<p class="muted">无未形式化规则。</p>';
 
     const cqs = state.ws.cqs || [];
     $('gov-cqs').innerHTML = cqs.length
@@ -435,29 +570,47 @@
 
   async function loadBuildExample() {
     const domain = $('build-domain').value;
+    if (domain === 'gpu_lab') {
+      $('build-text').value = GPU_SAMPLE_TEXT;
+      $('build-api-name').value = 'gpu-cluster-lab';
+      $('build-mode').value = 'live';
+      $('live-key-row').hidden = false;
+      return;
+    }
     const data = await api(`/api/examples/${encodeURIComponent(domain)}`);
     $('build-text').value = data.text;
     $('build-api-name').value = `${domain.replace(/_/g, '-')}-demo`;
   }
 
+  function setBuildStages(stateName) {
+    document.querySelectorAll('#build-pipeline .stage').forEach((el) => {
+      el.classList.remove('active', 'done');
+      if (stateName === 'done') el.classList.add('done');
+      if (stateName === 'running') el.classList.add('active');
+    });
+  }
+
   async function submitBuild() {
     showError('');
     $('btn-run-build').disabled = true;
+    setBuildStages('running');
     try {
       const res = await api('/api/build', {
         apiName: $('build-api-name').value.trim() || 'custom-ontology',
         displayName: $('build-api-name').value.trim() || '新建本体',
         text: $('build-text').value,
         mode: $('build-mode').value,
-        benchmarkDomain: $('build-domain').value,
+        benchmarkDomain: $('build-domain').value === 'gpu_lab' ? 'trade_orders' : $('build-domain').value,
         provider: $('build-provider').value || null,
         model: $('build-model').value.trim() || null,
         apiKey: $('build-api-key').value.trim() || null,
       });
       $('build-api-key').value = '';
+      setBuildStages('done');
       await refreshWorkspaces(res.id);
       switchPage('model');
     } catch (e) {
+      setBuildStages('idle');
       showError(e.message);
     } finally {
       $('btn-run-build').disabled = false;
@@ -500,7 +653,6 @@
     }
   }
 
-  // Event bindings
   document.querySelectorAll('.side-nav button').forEach((b) =>
     b.addEventListener('click', () => switchPage(b.dataset.page))
   );
@@ -537,6 +689,5 @@
     URL.revokeObjectURL(a.href);
   });
 
-  // Initial load
   refreshWorkspaces().then(loadBuildExample).catch((e) => showError(e.message));
 })();
