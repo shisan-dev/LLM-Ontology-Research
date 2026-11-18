@@ -86,6 +86,7 @@
   function switchPage(page) {
     $('page-model').hidden = page !== 'model';
     $('page-input').hidden = page !== 'input';
+    $('btn-toggle-inspector-top').hidden = page === 'input';
     document.querySelectorAll('.side-nav button').forEach((b) => {
       b.classList.toggle('active', b.dataset.page === page);
     });
@@ -610,18 +611,9 @@
     $('build-api-name').value = `${domain.replace(/_/g, '-')}-demo`;
   }
 
-  function setBuildStages(stateName) {
-    document.querySelectorAll('#build-pipeline .stage').forEach((el) => {
-      el.classList.remove('active', 'done');
-      if (stateName === 'done') el.classList.add('done');
-      if (stateName === 'running') el.classList.add('active');
-    });
-  }
-
   async function submitBuild() {
     showError('');
     $('btn-run-build').disabled = true;
-    setBuildStages('running');
     try {
       const res = await api('/api/build', {
         apiName: $('build-api-name').value.trim() || 'custom-ontology',
@@ -634,11 +626,9 @@
         apiKey: $('build-api-key').value.trim() || null,
       });
       $('build-api-key').value = '';
-      setBuildStages('done');
       await refreshWorkspaces(res.id);
       switchPage('model');
     } catch (e) {
-      setBuildStages('idle');
       showError(e.message);
     } finally {
       $('btn-run-build').disabled = false;

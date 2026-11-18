@@ -98,19 +98,6 @@ select, input[type="text"], input[type="password"], input[type="search"], textar
 .form-actions, .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .form-actions { margin-top: 12px; }
 
-.stage-track { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-x: auto; }
-.stage { display: flex; align-items: center; gap: 8px; opacity: .72; }
-.stage.done, .stage.active { opacity: 1; }
-.stage-num {
-  width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
-  background: #e2ecf3; color: #243f4f; font-weight: 700; font-size: 0.78rem;
-}
-.stage.done .stage-num { background: #d8ebe3; color: #1b5e43; }
-.stage.active .stage-num { background: #243f4f; color: #fff; }
-.stage strong { display: block; font-size: 0.88rem; }
-.stage small { color: #68798b; font-size: 0.75rem; }
-.stage-arrow { color: #94a3b8; font-size: 1.1rem; }
-
 .icon-btn {
   width: 30px; height: 30px; border-radius: 8px; border: 1px solid #d5e0ea;
   background: rgba(255, 255, 255, .9); color: #243f4f; font-weight: 700;
