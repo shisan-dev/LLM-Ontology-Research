@@ -493,7 +493,13 @@ def _normalize_path_token(val: str, param_names: set[str]) -> str | None:
 
 
 def _normalize_operand(val: Any, param_names: set[str]) -> Any:
-    if val is None or (isinstance(val, dict) and "const" in val):
+    if val is None or (isinstance(val, dict) and ("const" in val or "agg" in val or "fn" in val)):
+        if isinstance(val, dict) and "agg" in val and isinstance(val.get("path"), str):
+            out = dict(val)
+            np = _normalize_path_token(out["path"], param_names)
+            if np is not None:
+                out["path"] = np
+            return out
         return val
     if isinstance(val, str):
         path = _normalize_path_token(val, param_names)
@@ -519,6 +525,8 @@ def _normalize_condition_tree(node: Any, param_names: set[str] | None = None) ->
         lp = _normalize_path_token(out["left"], params)
         if lp is not None:
             out["left"] = lp
+    elif isinstance(out.get("left"), dict) and "agg" in out["left"]:
+        out["left"] = _normalize_operand(out["left"], params)
     if "right" in out:
         if out.get("op") in ("is_null", "non_empty"):
             out.pop("right", None)

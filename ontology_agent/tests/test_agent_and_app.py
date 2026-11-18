@@ -69,6 +69,7 @@ def test_fastmcp_tools_redaction_and_anti_spoofing():
             "search_objects",
             "get_object",
             "get_linked_objects",
+            "aggregate_objects",
             "validate_action",
             "apply_action",
             "propose_action",
@@ -286,6 +287,23 @@ def test_workbench_routes_objects_actions_proposals_audit_and_build(tmp_path: Pa
             "/api/workspaces/trade-orders/objects/Employee/E-MGR1/links/managedCustomers"
         ).json()["objects"]
         assert {o["pk"] for o in linked} == {"C-001", "C-003"}
+
+        # Object Set Aggregation endpoint
+        agg = client.post(
+            "/api/workspaces/trade-orders/aggregate",
+            json={
+                "objectType": "Employee",
+                "filters": {"employeeId": "E-MGR1"},
+                "navigation": "managedCustomers",
+                "groupBy": ["status"],
+                "metrics": [{"fn": "count", "alias": "cnt"}],
+                "actorId": "E-SR1",
+                "roles": ["sales-rep"],
+            },
+        )
+        assert agg.status_code == 200
+        agg_groups = {g["status"]: g["cnt"] for g in agg.json()["groups"]}
+        assert agg_groups == {"ACTIVE": 1, "FROZEN": 1}
 
         # Action validate (blocked) & apply (allowed)
         bad = client.post(

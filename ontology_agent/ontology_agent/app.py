@@ -273,6 +273,34 @@ def query_objects(
         }
 
 
+class AggregateRequest(BaseModel):
+    object_type: str = Field(alias="objectType")
+    actor_id: str = Field(alias="actorId", default="viewer")
+    roles: list[str] = Field(default_factory=list)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    navigation: str | None = None
+    group_by: list[str] = Field(alias="groupBy", default_factory=list)
+    metrics: list[dict[str, Any]] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}
+
+
+@app.post("/api/workspaces/{ws_id}/aggregate")
+def aggregate_objects_endpoint(ws_id: str, req: AggregateRequest):
+    ws = registry.get(ws_id)
+    actor = Actor(req.actor_id, req.roles) if req.roles else None
+    with ws.lock:
+        try:
+            q = ws.store.query(req.object_type, actor=actor)
+            if req.filters:
+                q = q.filter(**req.filters)
+            if req.navigation:
+                q = q.navigate(req.navigation)
+            return q.aggregate(metrics=req.metrics or None, group_by=req.group_by or None)
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from None
+
+
 @app.get("/api/workspaces/{ws_id}/objects/{object_type}/{pk}/links/{navigation}")
 def get_object_links(
     ws_id: str,
@@ -409,7 +437,7 @@ def build_workspace(req: BuildRequest):
         api_key = None
 
     ont = load_ontology(out_dir / "ontology.json")
-    store = ObjectStore(ont)
+    store = ObjectStore(ont, out_dir / "workspace.sqlite")
     if req.mode == "offline":
         cases_file = BENCHMARKS_DIR / req.benchmark_domain / "cases.json"
         if cases_file.is_file():

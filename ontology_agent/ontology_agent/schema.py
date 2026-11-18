@@ -334,9 +334,40 @@ class Const(IRModel):
         return v
 
 
-Operand = Union[str, Const]
+AggFn = Literal["count", "sum", "avg", "min", "max"]
+
+
+class AggExpr(IRModel):
+    """Declarative aggregation over an object-list navigation path (zero-eval)."""
+    agg: AggFn
+    path: str
+    property: str | None = None
+    where: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check_prop(self):
+        if self.agg != "count" and not self.property:
+            raise ValueError(f"聚合 {self.agg} 需要指定 property")
+        return self
+
+
+class FnCallExpr(IRModel):
+    """Reference to an audited Function-on-Objects registered in the runtime."""
+    fn: str = Field(pattern=CAMEL)
+    args: list[Union[str, Const]] = Field(default_factory=list)
+    return_type: str = "string"
+
+    @field_validator("return_type")
+    @classmethod
+    def _rt(cls, v):
+        parse_property_type(v)
+        return v
+
+
+LeftExpr = Union[str, AggExpr, FnCallExpr]
+Operand = Union[str, Const, AggExpr, FnCallExpr]
 """A path (``param.order.customer.creditLimit``, ``user.id``, ``user.roles``,
-``now()``, ``created.<ref>``) or ``{"const": value}``."""
+``now()``, ``created.<ref>``), ``{"const": value}``, ``{"agg": ...}``, or ``{"fn": ...}``."""
 
 ComparisonOp = Literal[
     "eq", "neq", "lt", "lte", "gt", "gte", "in", "not_in", "contains",
@@ -346,7 +377,7 @@ UNARY_OPS = frozenset({"is_null", "non_empty"})
 
 
 class Comparison(IRModel):
-    left: str
+    left: LeftExpr
     op: ComparisonOp
     right: Operand | None = None
 
@@ -691,6 +722,47 @@ def _const_type_ok(value, t: TypeRef) -> bool:
     return False
 
 
+def resolve_expr_type(
+    idx: OntologyIndex,
+    expr: Any,
+    params: dict[str, TypeRef],
+    created: dict[str, str] | None = None,
+) -> TypeRef:
+    """Resolve the TypeRef of a path string, AggExpr, or FnCallExpr."""
+    if isinstance(expr, str):
+        return resolve_path(idx, expr, params, created).type
+    if isinstance(expr, AggExpr):
+        target = resolve_path(idx, expr.path, params, created).type
+        if target.kind != "object_list":
+            raise PathError(f"聚合路径 {expr.path!r} 必须是多值对象集合，实际为 {target}")
+        props = idx.properties.get(target.name, {})
+        for wk, wv in (expr.where or {}).items():
+            if wk not in props:
+                raise PathError(f"聚合过滤字段 {target.name}.{wk} 不存在")
+            if wv is not None and not value_matches(wv, props[wk]):
+                raise PathError(f"聚合过滤值 {wv!r} 与 {target.name}.{wk}({props[wk]}) 不兼容")
+        if expr.agg == "count":
+            if expr.property and expr.property not in props:
+                raise PathError(f"聚合目标 {target.name} 没有属性 {expr.property!r}")
+            return TypeRef("scalar", "integer")
+        pt = props.get(expr.property or "")
+        if pt is None:
+            raise PathError(f"聚合目标 {target.name} 没有属性 {expr.property!r}")
+        if expr.agg in ("sum", "avg"):
+            if pt.kind != "scalar" or pt.name not in NUMERIC:
+                raise PathError(f"聚合 {expr.agg} 只适用于数值属性，{target.name}.{expr.property} 为 {pt}")
+            return TypeRef("scalar", "decimal")
+        if pt.kind != "scalar" or pt.name not in ORDERED:
+            raise PathError(f"聚合 {expr.agg} 只适用于可排序标量属性，{target.name}.{expr.property} 为 {pt}")
+        return pt
+    if isinstance(expr, FnCallExpr):
+        for a in expr.args:
+            if isinstance(a, str):
+                resolve_path(idx, a, params, created)
+        return parse_property_type(expr.return_type)
+    raise PathError(f"不支持的表达式 {expr!r}")
+
+
 def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
                     where: str) -> list[str]:
     """Return type errors for a condition tree (empty if well-typed)."""
@@ -702,7 +774,7 @@ def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
         return check_condition(idx, cond.not_, params, where)
     assert isinstance(cond, Comparison)
     try:
-        left = resolve_path(idx, cond.left, params).type
+        left = resolve_expr_type(idx, cond.left, params)
     except PathError as e:
         return [f"{where}：{e}"]
     right_t: TypeRef | None = None
@@ -710,9 +782,9 @@ def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
     is_const = isinstance(cond.right, Const)
     if is_const:
         right_const = cond.right.const
-    elif isinstance(cond.right, str):
+    elif cond.right is not None:
         try:
-            right_t = resolve_path(idx, cond.right, params).type
+            right_t = resolve_expr_type(idx, cond.right, params)
         except PathError as e:
             return [f"{where}：{e}"]
     op = cond.op
@@ -1068,11 +1140,11 @@ def _mapping_errors(ont, idx, ot, mappings, params, created, rw, *,
                 errors.append(f"{rw}：常量 {src.const!r} 与 {prop} 的类型 {target} 不符")
             continue
         try:
-            st = resolve_path(idx, src, params, created).type
+            st = resolve_expr_type(idx, src, params, created)
         except PathError as e:
             errors.append(f"{rw}：{prop} ← {e}")
             continue
-        if pdef.required and param_defs and src.startswith("param."):
+        if pdef.required and param_defs and isinstance(src, str) and src.startswith("param."):
             segs = src.split(".")
             if len(segs) == 2:
                 pd = param_defs.get(segs[1])

@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 from .schema import (
-    ActionTypeDef, AllCondition, AnyCondition, Comparison, Condition, Const,
+    ActionTypeDef, AggExpr, AllCondition, AnyCondition, Comparison, Condition, Const,
     CreateLinkRule, CreateObjectRule, CreateOrModifyObjectRule, DeleteLinkRule,
-    DeleteObjectRule, ModifyObjectRule, NotCondition, ObjectTypeDef, Ontology,
+    DeleteObjectRule, FnCallExpr, ModifyObjectRule, NotCondition, ObjectTypeDef, Ontology,
     OntologyIndex, PropertyDef, TypeRef, check_ontology, coerce_value,
     ontology_from_data, ontology_to_data, parse_parameter_type, parse_property_type,
 )
 
 # === SQLite ObjectStore, DataSourceBinding & Role/Marking Governance ===
 import csv
+import hashlib
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -19,6 +21,10 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+_SAFE_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SQL_CHUNK = 500
+_NO_VIEW = object()
 
 
 
@@ -170,12 +176,68 @@ class ObjectStore:
         self.conn = sqlite3.connect(self.db_path, isolation_level=None, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self._tx_depth = 0
+        self._vis_cache: dict[tuple[str, tuple[str, ...]], Any] = {}
+        self.indexed_properties: dict[str, set[str]] = {}
+        self.functions: dict[str, Any] = {}
         self._init_schema()
+        self._ensure_default_indexes()
+
+    def register_function(self, name: str, fn: Any) -> None:
+        """Register an audited deterministic Python function (Functions on Objects)."""
+        if not callable(fn):
+            raise StorageError(f"注册函数 {name!r} 必须是可调用对象")
+        self.functions[name] = fn
+
+    def call_function(self, name: str, *args: Any, **kwargs: Any) -> Any:
+        fn = self.functions.get(name)
+        if fn is None:
+            raise StorageError(f"未注册的本体函数 {name!r}")
+        return fn(*args, **kwargs)
 
     def close(self) -> None:
         self.conn.close()
 
+    # ------------------------------------------------------------------
+    # Property indexes (Object Set Service-style push-down support)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def json_path_expr(prop: str) -> str:
+        """SQL expression extracting a property; names are validated before inlining."""
+        if not _SAFE_IDENT.fullmatch(prop):
+            raise StorageError(f"非法属性名 {prop!r}")
+        return f"json_extract(properties_json, '$.{prop}')"
+
+    def ensure_property_index(self, object_type: str, prop: str) -> None:
+        ot = self._require_object_type(object_type)
+        if prop not in ot.properties:
+            raise StorageError(f"{object_type} 没有属性 {prop}")
+        expr = self.json_path_expr(prop)
+        name = "idx_obj_" + hashlib.sha1(f"{object_type}.{prop}".encode("utf-8")).hexdigest()[:16]
+        self.conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON objects(object_type, {expr})")
+        self.indexed_properties.setdefault(object_type, set()).add(prop)
+
+    def _ensure_default_indexes(self) -> None:
+        """Index FK properties (used by Search Around) and enum-constrained status-like fields."""
+        wanted: dict[str, set[str]] = {}
+        for lt in self.ontology.link_types:
+            if lt.foreign_key_property:
+                wanted.setdefault(lt.target_object_type, set()).add(lt.foreign_key_property)
+        for ot in self.ontology.object_types:
+            for pname, pdef in ot.properties.items():
+                if pdef.constraints is not None and pdef.constraints.enum:
+                    wanted.setdefault(ot.api_name, set()).add(pname)
+        for ot_name, props in wanted.items():
+            ot = self.ontology.object_type(ot_name)
+            if ot is None:
+                continue
+            for p in sorted(props):
+                if p in ot.properties and _SAFE_IDENT.fullmatch(p):
+                    self.ensure_property_index(ot_name, p)
+
     def _init_schema(self) -> None:
+        if self.db_path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS ontology_meta (
@@ -325,19 +387,29 @@ class ObjectStore:
                 return True
         return False
 
+    def _visible_props(self, object_type: str, actor: Actor) -> Any:
+        """Cached readable-property set for (type, roles); ``_NO_VIEW`` if type is hidden."""
+        key = (object_type, tuple(actor.roles))
+        cached = self._vis_cache.get(key)
+        if cached is None:
+            if not self.can_view_object_type(actor, object_type):
+                cached = _NO_VIEW
+            else:
+                ot = self.ontology.object_type(object_type)
+                held = self.actor_markings(actor)
+                cached = frozenset(
+                    k for k, p in ot.properties.items() if set(p.marking_ids) <= held
+                )
+            self._vis_cache[key] = cached
+        return cached
+
     def _redact_instance(self, inst: ObjectInstance, actor: Actor | None) -> ObjectInstance | None:
         if actor is None:
             return inst
-        if not self.can_view_object_type(actor, inst.object_type):
+        visible = self._visible_props(inst.object_type, actor)
+        if visible is _NO_VIEW:
             return None
-        ot = self.ontology.object_type(inst.object_type)
-        assert ot is not None
-        held = self.actor_markings(actor)
-        visible_props = {
-            k: v
-            for k, v in inst.properties.items()
-            if k in ot.properties and set(ot.properties[k].marking_ids) <= held
-        }
+        visible_props = {k: v for k, v in inst.properties.items() if k in visible}
         return ObjectInstance(
             object_type=inst.object_type,
             pk=inst.pk,
@@ -571,6 +643,128 @@ class ObjectStore:
                 (link_type, str(source_pk), str(target_pk)),
             )
 
+    def _coerce_fk_param(self, object_type: str, fk_prop: str, raw_pk: str) -> Any:
+        t = self.index.properties.get(object_type, {}).get(fk_prop)
+        if t is not None and t.kind == "scalar":
+            try:
+                return coerce_value(raw_pk, t)
+            except ValueError:
+                return raw_pk
+        return raw_pk
+
+    def get_linked_objects_batch(
+        self,
+        object_type: str,
+        pks: list[Any],
+        navigation_name: str,
+        *,
+        actor: Actor | None = None,
+        source_instances: list[ObjectInstance] | None = None,
+    ) -> list[ObjectInstance]:
+        nav = self.index.navigations.get(object_type, {}).get(navigation_name)
+        if nav is None:
+            raise StorageError(f"{object_type} 没有关系导航 {navigation_name}")
+        lt = self.ontology.link_type(nav.link_api_name)
+        assert lt is not None
+        if not pks:
+            return []
+        if actor is not None and not self.can_view_object_type(actor, nav.target_type):
+            return []
+
+        unique_pks = list(dict.fromkeys(str(p) for p in pks))
+        results: list[ObjectInstance] = []
+        seen_target_pks: set[str] = set()
+
+        if lt.foreign_key_property:
+            fk = lt.foreign_key_property
+            if nav.forward:
+                if (
+                    self._tx_depth == 0
+                    and fk not in self.indexed_properties.get(lt.target_object_type, ())
+                    and _SAFE_IDENT.fullmatch(fk)
+                ):
+                    self.ensure_property_index(lt.target_object_type, fk)
+                fk_expr = self.json_path_expr(fk)
+                coerced_pks = [self._coerce_fk_param(lt.target_object_type, fk, p) for p in unique_pks]
+                for i in range(0, len(coerced_pks), _SQL_CHUNK):
+                    chunk = coerced_pks[i : i + _SQL_CHUNK]
+                    placeholders = ",".join("?" for _ in chunk)
+                    rows = self.conn.execute(
+                        f"SELECT * FROM objects WHERE object_type = ? AND {fk_expr} IN ({placeholders}) ORDER BY rowid ASC",
+                        (lt.target_object_type, *chunk),
+                    ).fetchall()
+                    for r in rows:
+                        if r["pk"] in seen_target_pks:
+                            continue
+                        redacted = self._redact_instance(self._row_to_instance(r), actor)
+                        if redacted is not None:
+                            seen_target_pks.add(redacted.pk)
+                            results.append(redacted)
+            else:
+                fk_vals: list[str] = []
+                seen_fk: set[str] = set()
+                if source_instances is not None:
+                    for inst in source_instances:
+                        v = inst.properties.get(fk)
+                        if v is not None and str(v) not in seen_fk:
+                            seen_fk.add(str(v))
+                            fk_vals.append(str(v))
+                else:
+                    fk_expr = self.json_path_expr(fk)
+                    for i in range(0, len(unique_pks), _SQL_CHUNK):
+                        chunk = unique_pks[i : i + _SQL_CHUNK]
+                        placeholders = ",".join("?" for _ in chunk)
+                        rows = self.conn.execute(
+                            f"SELECT {fk_expr} AS fk_val FROM objects WHERE object_type = ? AND pk IN ({placeholders}) ORDER BY rowid ASC",
+                            (object_type, *chunk),
+                        ).fetchall()
+                        for r in rows:
+                            v = r["fk_val"]
+                            if v is not None and str(v) not in seen_fk:
+                                seen_fk.add(str(v))
+                                fk_vals.append(str(v))
+                if fk_vals:
+                    by_pk: dict[str, ObjectInstance] = {}
+                    for i in range(0, len(fk_vals), _SQL_CHUNK):
+                        chunk = fk_vals[i : i + _SQL_CHUNK]
+                        placeholders = ",".join("?" for _ in chunk)
+                        rows = self.conn.execute(
+                            f"SELECT * FROM objects WHERE object_type = ? AND pk IN ({placeholders})",
+                            (lt.source_object_type, *chunk),
+                        ).fetchall()
+                        for r in rows:
+                            redacted = self._redact_instance(self._row_to_instance(r), actor)
+                            if redacted is not None:
+                                by_pk[redacted.pk] = redacted
+                    for fv in fk_vals:
+                        if fv in by_pk and fv not in seen_target_pks:
+                            seen_target_pks.add(fv)
+                            results.append(by_pk[fv])
+            return results
+
+        if nav.forward:
+            join_col, filter_col = "target_pk", "source_pk"
+        else:
+            join_col, filter_col = "source_pk", "target_pk"
+        for i in range(0, len(unique_pks), _SQL_CHUNK):
+            chunk = unique_pks[i : i + _SQL_CHUNK]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self.conn.execute(
+                f"SELECT o.* FROM links l "
+                f"JOIN objects o ON o.object_type = ? AND o.pk = l.{join_col} "
+                f"WHERE l.link_type = ? AND l.{filter_col} IN ({placeholders}) "
+                f"ORDER BY l.rowid ASC",
+                (nav.target_type, lt.api_name, *chunk),
+            ).fetchall()
+            for r in rows:
+                if r["pk"] in seen_target_pks:
+                    continue
+                redacted = self._redact_instance(self._row_to_instance(r), actor)
+                if redacted is not None:
+                    seen_target_pks.add(redacted.pk)
+                    results.append(redacted)
+        return results
+
     def get_linked_objects(
         self,
         object_type: str,
@@ -579,51 +773,9 @@ class ObjectStore:
         *,
         actor: Actor | None = None,
     ) -> list[ObjectInstance]:
-        nav = self.index.navigations.get(object_type, {}).get(navigation_name)
-        if nav is None:
-            raise StorageError(f"{object_type} 没有关系导航 {navigation_name}")
-        lt = self.ontology.link_type(nav.link_api_name)
-        assert lt is not None
-        pk_str = str(pk)
-
-        if actor is not None and not self.can_view_object_type(actor, nav.target_type):
-            return []
-
-        results: list[ObjectInstance] = []
-        if lt.foreign_key_property:
-            fk = lt.foreign_key_property
-            if nav.forward:
-                for inst in self.list_objects(lt.target_object_type):
-                    val = inst.properties.get(fk)
-                    if val is not None and str(val) == pk_str:
-                        redacted = self._redact_instance(inst, actor)
-                        if redacted is not None:
-                            results.append(redacted)
-            else:
-                src_inst = self.get_object(object_type, pk_str)
-                if src_inst is not None:
-                    fk_val = src_inst.properties.get(fk)
-                    if fk_val is not None:
-                        tgt = self.get_object(lt.source_object_type, str(fk_val), actor=actor)
-                        if tgt is not None:
-                            results.append(tgt)
-            return results
-
-        if nav.forward:
-            rows = self.conn.execute(
-                "SELECT target_pk AS other_pk FROM links WHERE link_type = ? AND source_pk = ? ORDER BY rowid ASC",
-                (lt.api_name, pk_str),
-            ).fetchall()
-        else:
-            rows = self.conn.execute(
-                "SELECT source_pk AS other_pk FROM links WHERE link_type = ? AND target_pk = ? ORDER BY rowid ASC",
-                (lt.api_name, pk_str),
-            ).fetchall()
-        for r in rows:
-            tgt = self.get_object(nav.target_type, r["other_pk"], actor=actor)
-            if tgt is not None:
-                results.append(tgt)
-        return results
+        return self.get_linked_objects_batch(
+            object_type, [str(pk)], navigation_name, actor=actor
+        )
 
     # ------------------------------------------------------------------
     # Seed loading & DataSourceBinding ingestion
@@ -793,17 +945,136 @@ class OntologyQuery:
         if self._actor is not None and not self._store.can_view_property(self._actor, self._object_type, prop):
             raise PermissionDeniedError(f"当前身份无权按受限属性 {self._object_type}.{prop} 过滤")
 
-    def _resolve_current(self) -> list[ObjectInstance]:
+    def _compile_sql_predicates(
+        self,
+    ) -> tuple[list[str], list[Any], list[tuple[str, str, Any]]]:
+        """Compile push-downable predicates to SQLite WHERE fragments + residual Python predicates."""
+        sql_clauses: list[str] = ["object_type = ?"]
+        sql_params: list[Any] = [self._object_type]
+        residual: list[tuple[str, str, Any]] = []
+        prop_types = self._store.index.properties.get(self._object_type, {})
+
+        for prop, op, val in self._predicates:
+            if op not in (
+                "is_null", "non_empty", "eq", "neq", "lt", "lte", "gt", "gte",
+                "in", "not_in", "contains", "regex",
+            ):
+                raise StorageError(f"不支持的查询操作符 {op!r}")
+            t = prop_types.get(prop)
+            if t is None or t.kind != "scalar" or not _SAFE_IDENT.fullmatch(prop):
+                residual.append((prop, op, val))
+                continue
+            expr = self._store.json_path_expr(prop)
+            if op == "is_null":
+                sql_clauses.append(f"{expr} IS NULL")
+                continue
+            if (
+                op in ("eq", "in", "lt", "lte", "gt", "gte")
+                and self._store._tx_depth == 0
+                and prop not in self._store.indexed_properties.get(self._object_type, ())
+            ):
+                self._store.ensure_property_index(self._object_type, prop)
+
+            if t.name in ("string", "date", "timestamp"):
+                if op == "eq" and isinstance(val, str) and _num(val) is None:
+                    sql_clauses.append(f"{expr} = ?")
+                    sql_params.append(val)
+                    continue
+                if op == "neq" and isinstance(val, str) and _num(val) is None:
+                    sql_clauses.append(f"({expr} IS NOT NULL AND {expr} != ?)")
+                    sql_params.append(val)
+                    continue
+                if op in ("lt", "lte", "gt", "gte") and isinstance(val, str) and _num(val) is None:
+                    sql_op = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">="}[op]
+                    sql_clauses.append(f"{expr} {sql_op} ?")
+                    sql_params.append(val)
+                    continue
+                if (
+                    op in ("in", "not_in")
+                    and isinstance(val, (list, tuple, set))
+                    and all(isinstance(x, str) and _num(x) is None for x in val)
+                ):
+                    seq = list(val)
+                    if not seq:
+                        sql_clauses.append("0 = 1" if op == "in" else f"{expr} IS NOT NULL")
+                    else:
+                        ph = ",".join("?" for _ in seq)
+                        if op == "in":
+                            sql_clauses.append(f"{expr} IN ({ph})")
+                        else:
+                            sql_clauses.append(f"({expr} IS NOT NULL AND {expr} NOT IN ({ph}))")
+                        sql_params.extend(seq)
+                    continue
+            elif t.name in ("integer", "long") and isinstance(val, int) and not isinstance(val, bool):
+                if op == "eq":
+                    sql_clauses.append(f"{expr} = ?")
+                    sql_params.append(val)
+                    continue
+                if op == "neq":
+                    sql_clauses.append(f"({expr} IS NOT NULL AND {expr} != ?)")
+                    sql_params.append(val)
+                    continue
+                if op in ("lt", "lte", "gt", "gte"):
+                    sql_op = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">="}[op]
+                    sql_clauses.append(f"{expr} {sql_op} ?")
+                    sql_params.append(val)
+                    continue
+            elif t.name == "boolean" and isinstance(val, bool) and op in ("eq", "neq"):
+                bval = 1 if val else 0
+                if op == "eq":
+                    sql_clauses.append(f"{expr} = ?")
+                else:
+                    sql_clauses.append(f"({expr} IS NOT NULL AND {expr} != ?)")
+                sql_params.append(bval)
+                continue
+
+            residual.append((prop, op, val))
+
+        if self._search_term:
+            like_pat = f"%{self._search_term}%"
+            sql_clauses.append("(LOWER(pk) LIKE ? OR LOWER(properties_json) LIKE ?)")
+            sql_params.extend([like_pat, like_pat])
+
+        return sql_clauses, sql_params, residual
+
+    def _resolve_current(self, *, apply_limit: bool = False) -> list[ObjectInstance]:
+        if self._actor is not None and not self._store.can_view_object_type(self._actor, self._object_type):
+            return []
+
         if self._instances is None:
-            items = self._store.list_objects(self._object_type, actor=self._actor)
+            sql_clauses, sql_params, residual = self._compile_sql_predicates()
+            where_sql = " AND ".join(sql_clauses)
+            can_push_limit = (
+                apply_limit
+                and self._limit is not None
+                and not residual
+                and not self._search_term
+            )
+            limit_sql = f" LIMIT {int(self._limit)}" if can_push_limit else ""
+            rows = self._store.conn.execute(
+                f"SELECT * FROM objects WHERE {where_sql} ORDER BY rowid ASC{limit_sql}",
+                sql_params,
+            ).fetchall()
+            items: list[ObjectInstance] = []
+            for r in rows:
+                redacted = self._store._redact_instance(self._store._row_to_instance(r), self._actor)
+                if redacted is not None:
+                    items.append(redacted)
         else:
             items = list(self._instances)
+            residual = list(self._predicates)
+            for _, op, _ in residual:
+                if op not in (
+                    "is_null", "non_empty", "eq", "neq", "lt", "lte", "gt", "gte",
+                    "in", "not_in", "contains", "regex",
+                ):
+                    raise StorageError(f"不支持的查询操作符 {op!r}")
 
-        if self._predicates:
+        if residual:
             items = [
                 inst
                 for inst in items
-                if all(_matches_op(inst.properties.get(p), op, val) for p, op, val in self._predicates)
+                if all(_matches_op(inst.properties.get(p), op, val) for p, op, val in residual)
             ]
 
         if self._search_term:
@@ -821,16 +1092,14 @@ class OntologyQuery:
         nav = self._store.index.navigations.get(self._object_type, {}).get(navigation_name)
         if nav is None:
             raise StorageError(f"{self._object_type} 没有关系导航 {navigation_name}")
-        current = self._resolve_current()
-        seen_pks: set[str] = set()
-        next_items: list[ObjectInstance] = []
-        for inst in current:
-            for tgt in self._store.get_linked_objects(
-                self._object_type, inst.pk, navigation_name, actor=self._actor
-            ):
-                if tgt.pk not in seen_pks:
-                    seen_pks.add(tgt.pk)
-                    next_items.append(tgt)
+        current = self._resolve_current(apply_limit=True)
+        next_items = self._store.get_linked_objects_batch(
+            self._object_type,
+            [inst.pk for inst in current],
+            navigation_name,
+            actor=self._actor,
+            source_instances=current,
+        )
         return OntologyQuery(
             self._store,
             nav.target_type,
@@ -839,7 +1108,7 @@ class OntologyQuery:
         )
 
     def all(self) -> list[ObjectInstance]:
-        items = self._resolve_current()
+        items = self._resolve_current(apply_limit=True)
         if self._limit is not None:
             items = items[: self._limit]
         return items
@@ -849,10 +1118,152 @@ class OntologyQuery:
         return items[0] if items else None
 
     def count(self) -> int:
+        if self._actor is not None and not self._store.can_view_object_type(self._actor, self._object_type):
+            return 0
+        if self._instances is None and not self._search_term:
+            sql_clauses, sql_params, residual = self._compile_sql_predicates()
+            if not residual:
+                where_sql = " AND ".join(sql_clauses)
+                n = self._store.conn.execute(
+                    f"SELECT COUNT(*) AS c FROM objects WHERE {where_sql}",
+                    sql_params,
+                ).fetchone()["c"]
+                if self._limit is not None:
+                    return min(int(n), self._limit)
+                return int(n)
         return len(self.all())
 
     def pks(self) -> list[str]:
+        if self._actor is not None and not self._store.can_view_object_type(self._actor, self._object_type):
+            return []
+        if self._instances is None and not self._search_term:
+            sql_clauses, sql_params, residual = self._compile_sql_predicates()
+            if not residual:
+                where_sql = " AND ".join(sql_clauses)
+                limit_sql = f" LIMIT {int(self._limit)}" if self._limit is not None else ""
+                rows = self._store.conn.execute(
+                    f"SELECT pk FROM objects WHERE {where_sql} ORDER BY rowid ASC{limit_sql}",
+                    sql_params,
+                ).fetchall()
+                return [r["pk"] for r in rows]
         return [inst.pk for inst in self.all()]
+
+    def aggregate(
+        self,
+        *,
+        metrics: list[dict[str, Any]] | None = None,
+        group_by: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Compute Palantir-style Object Set aggregations (count/sum/avg/min/max + groupBy)."""
+        if self._actor is not None and not self._store.can_view_object_type(self._actor, self._object_type):
+            return {"objectType": self._object_type, "groups": []}
+        groups_cols = list(group_by or [])
+        for g in groups_cols:
+            self._check_readable_prop(g)
+        metric_specs = list(metrics or [{"fn": "count", "alias": "count"}])
+        normalized_metrics: list[tuple[str, str | None, str]] = []
+        for m in metric_specs:
+            fn = str(m.get("fn") or m.get("agg") or "count").lower()
+            if fn not in ("count", "sum", "avg", "min", "max"):
+                raise StorageError(f"不支持的聚合函数 {fn!r}")
+            prop = m.get("property")
+            if fn != "count" and not prop:
+                raise StorageError(f"聚合 {fn} 必须指定 property")
+            if prop:
+                self._check_readable_prop(prop)
+            alias = str(m.get("alias") or (f"{prop}_{fn}" if prop else "count"))
+            normalized_metrics.append((fn, prop, alias))
+
+        # Fast SQLite count shortcut when only count() with no group_by
+        if not groups_cols and normalized_metrics == [("count", None, normalized_metrics[0][2])]:
+            return {
+                "objectType": self._object_type,
+                "groups": [{normalized_metrics[0][2]: self.count()}],
+            }
+
+        needed_props = list(
+            dict.fromkeys([*groups_cols, *(p for _, p, _ in normalized_metrics if p)])
+        )
+        # Fast SQLite JSON-column projection when querying base table without residual Python predicates
+        if (
+            self._instances is None
+            and not self._search_term
+            and all(_SAFE_IDENT.fullmatch(p) for p in needed_props)
+        ):
+            sql_clauses, sql_params, residual = self._compile_sql_predicates()
+            if not residual:
+                where_sql = " AND ".join(sql_clauses)
+                limit_sql = f" LIMIT {int(self._limit)}" if self._limit is not None else ""
+                proj = (
+                    ", ".join(f"{self._store.json_path_expr(p)} AS p_{i}" for i, p in enumerate(needed_props))
+                    if needed_props
+                    else "1 AS p_0"
+                )
+                rows = self._store.conn.execute(
+                    f"SELECT {proj} FROM objects WHERE {where_sql} ORDER BY rowid ASC{limit_sql}",
+                    sql_params,
+                ).fetchall()
+                records = [
+                    {p: r[f"p_{i}"] for i, p in enumerate(needed_props)}
+                    for r in rows
+                ]
+                return {
+                    "objectType": self._object_type,
+                    "groups": _compute_groups(records, groups_cols, normalized_metrics),
+                }
+
+        items = self.all()
+        records = [inst.properties for inst in items]
+        return {
+            "objectType": self._object_type,
+            "groups": _compute_groups(records, groups_cols, normalized_metrics),
+        }
+
+
+def _compute_groups(
+    records: list[dict[str, Any]],
+    groups_cols: list[str],
+    normalized_metrics: list[tuple[str, str | None, str]],
+) -> list[dict[str, Any]]:
+    buckets: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    if not groups_cols:
+        buckets[()] = records
+    else:
+        for rec in records:
+            key = tuple(rec.get(g) for g in groups_cols)
+            buckets.setdefault(key, []).append(rec)
+    out: list[dict[str, Any]] = []
+    for key, rows in buckets.items():
+        row_dict: dict[str, Any] = {g: key[i] for i, g in enumerate(groups_cols)}
+        for fn, prop, alias in normalized_metrics:
+            row_dict[alias] = _eval_agg_metric(fn, prop, rows)
+        out.append(row_dict)
+    return out
+
+
+def _eval_agg_metric(fn: str, prop: str | None, rows: list[dict[str, Any]]) -> Any:
+    if fn == "count":
+        if not prop:
+            return len(rows)
+        return sum(1 for r in rows if r.get(prop) is not None)
+    vals = [r.get(prop) for r in rows if prop and r.get(prop) is not None]
+    if not vals:
+        return "0" if fn == "sum" else None
+    if fn in ("sum", "avg"):
+        nums = [_to_decimal(v) for v in vals]
+        clean = [d for d in nums if d is not None]
+        if not clean:
+            return "0" if fn == "sum" else None
+        total = sum(clean, Decimal("0"))
+        res = total if fn == "sum" else (total / Decimal(len(clean)))
+        return format(res.normalize(), "f") if res != 0 else "0"
+    # min / max
+    best = vals[0]
+    for v in vals[1:]:
+        cmp = _compare_ordered(v, best)
+        if (fn == "min" and cmp < 0) or (fn == "max" and cmp > 0):
+            best = v
+    return best
 
 
 # === Zero-eval Declarative RuleEvaluator ===
@@ -959,11 +1370,45 @@ def eval_path(path: str, ctx: EvalContext) -> Any:
     return current
 
 
+def _expr_label(expr: Any) -> str:
+    if isinstance(expr, str):
+        return expr
+    if isinstance(expr, AggExpr):
+        return f"{expr.agg}({expr.path}{'.' + expr.property if expr.property else ''})"
+    if isinstance(expr, FnCallExpr):
+        return f"fn:{expr.fn}()"
+    if isinstance(expr, dict):
+        if "agg" in expr:
+            return f"{expr['agg']}({expr.get('path', '')})"
+        if "fn" in expr:
+            return f"fn:{expr['fn']}()"
+    return str(expr)
+
+
 def resolve_operand(operand: Any, ctx: EvalContext) -> Any:
     if isinstance(operand, Const):
         return operand.const
-    if isinstance(operand, dict) and "const" in operand:
-        return operand["const"]
+    if isinstance(operand, AggExpr):
+        items = eval_path(operand.path, ctx) or []
+        if not isinstance(items, list):
+            items = [items]
+        recs = [
+            inst.properties
+            for inst in items
+            if isinstance(inst, ObjectInstance)
+            and all(_matches_op(inst.properties.get(k), "eq", v) for k, v in (operand.where or {}).items())
+        ]
+        return _eval_agg_metric(operand.agg, operand.property, recs)
+    if isinstance(operand, FnCallExpr):
+        resolved_args = [resolve_operand(a, ctx) for a in operand.args]
+        return ctx.store.call_function(operand.fn, *resolved_args)
+    if isinstance(operand, dict):
+        if "const" in operand:
+            return operand["const"]
+        if "agg" in operand:
+            return resolve_operand(AggExpr.model_validate(operand), ctx)
+        if "fn" in operand:
+            return resolve_operand(FnCallExpr.model_validate(operand), ctx)
     return eval_path(operand, ctx)
 
 
@@ -1048,15 +1493,16 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
         )
 
     assert isinstance(cond, Comparison)
-    left_val = eval_path(cond.left, ctx)
+    left_label = _expr_label(cond.left)
+    left_val = resolve_operand(cond.left, ctx)
     right_val = None if cond.right is None else resolve_operand(cond.right, ctx)
     op = cond.op
 
     if op == "is_null":
         passed = left_val is None
         return EvaluationNode(
-            passed, "comparison", f"{cond.left} {'为空' if passed else '不为空'}",
-            cond.left, left_val, op, None,
+            passed, "comparison", f"{left_label} {'为空' if passed else '不为空'}",
+            left_label, left_val, op, None,
         )
     if op == "non_empty":
         if left_val is None:
@@ -1068,14 +1514,14 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
         else:
             passed = True
         return EvaluationNode(
-            passed, "comparison", f"{cond.left} {'非空' if passed else '为空或缺失'}",
-            cond.left, left_val, op, None,
+            passed, "comparison", f"{left_label} {'非空' if passed else '为空或缺失'}",
+            left_label, left_val, op, None,
         )
 
     if left_val is None or right_val is None:
         return EvaluationNode(
-            False, "comparison", f"值缺失：{cond.left}={_serialize_value(left_val)!r}",
-            cond.left, left_val, op, right_val,
+            False, "comparison", f"值缺失：{left_label}={_serialize_value(left_val)!r}",
+            left_label, left_val, op, right_val,
         )
 
     if op in ("count_eq", "count_gt", "count_lt"):
@@ -1083,8 +1529,8 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
         target = int(right_val)
         passed = {"count_eq": n == target, "count_gt": n > target, "count_lt": n < target}[op]
         return EvaluationNode(
-            passed, "comparison", f"{cond.left} 数量={n} ({op} {target}) -> {passed}",
-            cond.left, n, op, target,
+            passed, "comparison", f"{left_label} 数量={n} ({op} {target}) -> {passed}",
+            left_label, n, op, target,
         )
     if op == "eq":
         passed = _equal_values(left_val, right_val)
@@ -1109,8 +1555,8 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
     return EvaluationNode(
         passed,
         "comparison",
-        f"{cond.left}({_serialize_value(left_val)!r}) {op} {_serialize_value(right_val)!r} -> {passed}",
-        cond.left,
+        f"{left_label}({_serialize_value(left_val)!r}) {op} {_serialize_value(right_val)!r} -> {passed}",
+        left_label,
         left_val,
         op,
         right_val,

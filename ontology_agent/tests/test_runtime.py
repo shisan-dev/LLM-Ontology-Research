@@ -273,3 +273,90 @@ def test_idempotency_proposals_locking_evolution_and_audit_tamper(tmp_path: Path
     ont_bad_req = ontology_from_data(raw_bad_req)
     with pytest.raises(SchemaEvolutionError):
         ObjectStore(ont_bad_req, db_file)
+
+
+def test_aggregations_declarative_agg_dsl_and_functions_on_objects():
+    from decimal import Decimal
+
+    ont, data = _load_cases("trade_orders")
+    raw = copy.deepcopy(ontology_to_data(ont))
+    # Add an action that uses declarative {"agg": "sum"} in submissionCriteria and {"fn": ...} in propertyMappings
+    raw["actionTypes"].append(
+        {
+            "apiName": "upgrade-customer-vip",
+            "displayName": "客户升级 VIP",
+            "parameters": {
+                "customer": {"displayName": "客户", "dataType": "objectReference<Customer>", "required": True},
+            },
+            "submissionCriteria": [
+                {
+                    "criterionId": "approvedOrdersSumAtLeast1000",
+                    "condition": {
+                        "left": {
+                            "agg": "sum",
+                            "path": "param.customer.orders",
+                            "property": "totalAmount",
+                            "where": {"status": "APPROVED"},
+                        },
+                        "op": "gte",
+                        "right": {"const": "1000"},
+                    },
+                    "failureMessage": "客户已批准订单累计金额不足 1000 元，无法升级 VIP",
+                }
+            ],
+            "rules": [
+                {
+                    "type": "modify_object",
+                    "target": "param.customer",
+                    "propertyMappings": {
+                        "level": {
+                            "fn": "computeNextLevel",
+                            "args": ["param.customer.level"],
+                            "returnType": "string",
+                        }
+                    },
+                }
+            ],
+        }
+    )
+    for r in raw["roles"]:
+        if r["roleId"] == "sales-manager":
+            r["applicableActionTypes"].append("upgrade-customer-vip")
+
+    upgraded_ont = ontology_from_data(raw)
+    store = ObjectStore(upgraded_ont)
+    store.load_seed(data["seed"])
+    store.register_function("computeNextLevel", lambda _cur: "VIP")
+    executor = ActionExecutor(store)
+
+    # 1. Object Set Service-style aggregation (with group_by & Marking redaction check)
+    mgr = Actor("E-MGR1", ["sales-manager"])
+    rep = Actor("E-SR1", ["sales-rep"])
+    agg_res = store.query("SalesOrder", actor=mgr).aggregate(
+        group_by=["status"],
+        metrics=[
+            {"fn": "count", "alias": "orderCount"},
+            {"fn": "sum", "property": "totalAmount", "alias": "amountSum"},
+        ],
+    )
+    by_status = {g["status"]: g for g in agg_res["groups"]}
+    assert by_status["APPROVED"]["orderCount"] >= 1
+    assert Decimal(by_status["APPROVED"]["amountSum"]) > 0
+
+    # sales-rep does not hold FINANCIAL marking -> aggregating Customer.creditLimit is denied
+    with pytest.raises(PermissionDeniedError):
+        store.query("Customer", actor=rep).aggregate(
+            metrics=[{"fn": "sum", "property": "creditLimit"}]
+        )
+
+    # 2. Declarative AggExpr + FnCallExpr execution
+    # C-001 has an APPROVED order >= 1000 and starts as NORMAL
+    assert store.get_object("Customer", "C-001").properties["level"] == "NORMAL"
+    res_ok = executor.apply_action("upgrade-customer-vip", {"customer": "C-001"}, mgr)
+    assert res_ok.allowed is True
+    assert store.get_object("Customer", "C-001").properties["level"] == "VIP"
+
+    # C-003 has no APPROVED orders -> sum is 0 < 1000 -> blocked by AggExpr criterion
+    res_blocked = executor.validate_action("upgrade-customer-vip", {"customer": "C-003"}, mgr)
+    assert res_blocked.allowed is False
+    assert res_blocked.failure_kind == "criterion"

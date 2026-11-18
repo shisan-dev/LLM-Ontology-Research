@@ -144,6 +144,25 @@ class OntologyToolkit:
         except StorageError as e:
             return [{"error": str(e)}]
 
+    def aggregate_objects(
+        self,
+        object_type: str,
+        *,
+        metrics: list[dict[str, Any]] | None = None,
+        group_by: list[str] | None = None,
+        filters: dict[str, Any] | None = None,
+        navigation: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            q = self.store.query(object_type, actor=self.actor)
+            if filters:
+                q = q.filter(**filters)
+            if navigation:
+                q = q.navigate(navigation)
+            return q.aggregate(metrics=metrics, group_by=group_by)
+        except (StorageError, PermissionError) as e:
+            return {"error": str(e)}
+
     def validate_action(
         self, action_api_name: str, parameters: dict[str, Any]
     ) -> dict[str, Any]:
@@ -249,6 +268,34 @@ class OntologyToolkit:
             {
                 "type": "function",
                 "function": {
+                    "name": "aggregate_objects",
+                    "description": "对 ObjectType（或经 navigation 关联跳转后的对象集）执行 count/sum/avg/min/max 与 group_by 聚合分析（受 Marking 权限保护）。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "object_type": {"type": "string"},
+                            "filters": {"type": "object", "description": "可选精确过滤 {属性: 值}"},
+                            "navigation": {"type": "string", "description": "可选先沿该关系导航到关联对象集再聚合"},
+                            "group_by": {"type": "array", "items": {"type": "string"}},
+                            "metrics": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "fn": {"type": "string", "enum": ["count", "sum", "avg", "min", "max"]},
+                                        "property": {"type": "string"},
+                                        "alias": {"type": "string"},
+                                    },
+                                },
+                            },
+                        },
+                        "required": ["object_type"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
                     "name": "validate_action",
                     "description": "Dry-Run 预检某个 Action，返回参数校验与每条提交条件的通过/拦截原因，不改数据库。",
                     "parameters": {
@@ -326,6 +373,13 @@ class OntologyToolkit:
             "get_linked_objects": lambda: self.get_linked_objects(
                 args["object_type"], str(args["pk"]), args["navigation"]
             ),
+            "aggregate_objects": lambda: self.aggregate_objects(
+                args["object_type"],
+                metrics=args.get("metrics"),
+                group_by=args.get("group_by"),
+                filters=args.get("filters"),
+                navigation=args.get("navigation"),
+            ),
             "validate_action": lambda: self.validate_action(
                 args["action_api_name"], args.get("parameters") or {}
             ),
@@ -391,6 +445,23 @@ def create_mcp_server(
     def get_linked_objects(object_type: str, pk: str, navigation: str) -> list[dict[str, Any]]:
         """Navigate along a LinkType from an ObjectInstance."""
         return toolkit.get_linked_objects(object_type, pk, navigation)
+
+    @mcp.tool()
+    def aggregate_objects(
+        object_type: str,
+        metrics: list[dict[str, Any]] | None = None,
+        group_by: list[str] | None = None,
+        filters: dict[str, Any] | None = None,
+        navigation: str | None = None,
+    ) -> dict[str, Any]:
+        """Compute count/sum/avg/min/max and groupBy over an ObjectSet (with optional Search Around navigation)."""
+        return toolkit.aggregate_objects(
+            object_type,
+            metrics=metrics,
+            group_by=group_by,
+            filters=filters,
+            navigation=navigation,
+        )
 
     @mcp.tool()
     def validate_action(action_api_name: str, parameters: dict[str, Any]) -> dict[str, Any]:
