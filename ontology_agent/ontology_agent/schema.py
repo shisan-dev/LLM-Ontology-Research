@@ -1,13 +1,201 @@
-"""Canonical Palantir-style IR (Pydantic v2).
-
-Python fields are snake_case; JSON uses camelCase aliases (``by_alias=True``),
-mirroring the Foundry Ontology v2 field style. Structural checks live in the
-models; cross-reference checks live in :mod:`ontology_agent.validate` so that
-partial fragments (e.g. during LLM extraction) can still be constructed and
-all reference errors can be reported at once for retry feedback.
-"""
+"""Layer 1 — Canonical Palantir-style IR, Type System, Declarative DSL, Validator, and JSON I/O."""
 from __future__ import annotations
 
+# === Type System ===
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any, Literal
+
+SCALARS = frozenset({"string", "integer", "long", "double", "decimal",
+                     "boolean", "date", "timestamp"})
+NUMERIC = frozenset({"integer", "long", "double", "decimal"})
+INTEGRAL = frozenset({"integer", "long"})
+ORDERED = NUMERIC | {"date", "timestamp"}
+PRIMARY_KEY_TYPES = frozenset({"string", "integer", "long"})
+
+_ARRAY = re.compile(r"^array<(.+)>$")
+_OBJREF = re.compile(r"^objectReference<([A-Z][A-Za-z0-9]*)>$")
+
+
+class TypeSyntaxError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class TypeRef:
+    """Resolved type.
+
+    kind: ``scalar`` (name = scalar), ``array`` (name = element scalar),
+    ``object`` (name = ObjectType apiName), ``object_list`` (many objects).
+    """
+    kind: Literal["scalar", "array", "object", "object_list"]
+    name: str
+
+    def __str__(self) -> str:
+        return {
+            "scalar": self.name,
+            "array": f"array<{self.name}>",
+            "object": f"objectReference<{self.name}>",
+            "object_list": f"array<objectReference<{self.name}>>",
+        }[self.kind]
+
+    @property
+    def many(self) -> bool:
+        return self.kind in ("array", "object_list")
+
+
+def parse_property_type(text: str) -> TypeRef:
+    text = (text or "").strip()
+    if text in SCALARS:
+        return TypeRef("scalar", text)
+    m = _ARRAY.match(text)
+    if m and m.group(1) in SCALARS:
+        return TypeRef("array", m.group(1))
+    raise TypeSyntaxError(
+        f"非法属性类型 {text!r}；可用：{', '.join(sorted(SCALARS))} 或 array<标量>。")
+
+
+def parse_parameter_type(text: str) -> TypeRef:
+    text = (text or "").strip()
+    m = _OBJREF.match(text)
+    if m:
+        return TypeRef("object", m.group(1))
+    m = _ARRAY.match(text)
+    if m:
+        inner = _OBJREF.match(m.group(1))
+        if inner:
+            return TypeRef("object_list", inner.group(1))
+    try:
+        return parse_property_type(text)
+    except TypeSyntaxError:
+        raise TypeSyntaxError(
+            f"非法参数类型 {text!r}；可用：标量、array<标量>、"
+            "objectReference<对象类型> 或 array<objectReference<对象类型>>。") from None
+
+
+# ---------------------------------------------------------------------------
+# Value checks and coercion (used for constants, data import and parameters)
+# ---------------------------------------------------------------------------
+def coerce_scalar(value: Any, scalar: str) -> Any:
+    """Return the canonical Python value for ``scalar`` or raise ValueError.
+
+    Canonical forms: int, float, str (decimal kept as str to stay exact in
+    JSON), bool, ISO ``YYYY-MM-DD`` for date, ISO datetime string for timestamp.
+    """
+    if value is None:
+        raise ValueError("值为空")
+    if scalar == "string":
+        if isinstance(value, str):
+            return value
+        raise ValueError(f"期望字符串，得到 {type(value).__name__}")
+    if scalar in INTEGRAL:
+        if isinstance(value, bool):
+            raise ValueError("期望整数，得到布尔值")
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str) and re.fullmatch(r"-?\d+", value.strip()):
+            return int(value.strip())
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        raise ValueError(f"期望整数，得到 {value!r}")
+    if scalar == "double":
+        if isinstance(value, bool):
+            raise ValueError("期望数值，得到布尔值")
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            try:
+                return float(value.strip())
+            except ValueError:
+                pass
+        raise ValueError(f"期望数值，得到 {value!r}")
+    if scalar == "decimal":
+        if isinstance(value, bool):
+            raise ValueError("期望十进制数，得到布尔值")
+        try:
+            d = Decimal(str(value).strip())
+        except InvalidOperation:
+            raise ValueError(f"期望十进制数，得到 {value!r}") from None
+        if not d.is_finite():
+            raise ValueError("十进制数必须有限")
+        return format(d, "f")
+    if scalar == "boolean":
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        raise ValueError(f"期望布尔值，得到 {value!r}")
+    if scalar == "date":
+        if isinstance(value, datetime):
+            return value.date().isoformat()
+        if isinstance(value, date):
+            return value.isoformat()
+        if isinstance(value, str):
+            try:
+                return date.fromisoformat(value.strip()).isoformat()
+            except ValueError:
+                pass
+        raise ValueError(f"期望日期 YYYY-MM-DD，得到 {value!r}")
+    if scalar == "timestamp":
+        if isinstance(value, datetime):
+            return value.isoformat()
+        if isinstance(value, str):
+            try:
+                return datetime.fromisoformat(value.strip()).isoformat()
+            except ValueError:
+                pass
+        raise ValueError(f"期望 ISO 时间戳，得到 {value!r}")
+    raise ValueError(f"未知标量类型 {scalar}")
+
+
+def coerce_value(value: Any, t: TypeRef) -> Any:
+    if t.kind == "scalar":
+        return coerce_scalar(value, t.name)
+    if t.kind == "array":
+        if not isinstance(value, list):
+            raise ValueError(f"期望数组，得到 {type(value).__name__}")
+        return [coerce_scalar(v, t.name) for v in value]
+    raise ValueError(f"{t} 不是可直接存储的值类型")
+
+
+def value_matches(value: Any, t: TypeRef) -> bool:
+    try:
+        coerce_value(value, t)
+        return True
+    except ValueError:
+        return False
+
+
+def comparable(a: TypeRef, b: TypeRef) -> bool:
+    """Whether two single-valued types may be compared with eq/neq."""
+    if a.kind != b.kind:
+        return False
+    if a.kind == "object":
+        return a.name == b.name
+    if a.kind == "scalar":
+        if a.name in NUMERIC and b.name in NUMERIC:
+            return True
+        return a.name == b.name
+    return False
+
+
+def assignable(source: TypeRef, target: TypeRef) -> bool:
+    """Whether a value of ``source`` type may be written into ``target``."""
+    if source == target:
+        return True
+    if source.kind == "scalar" and target.kind == "scalar":
+        if source.name in INTEGRAL and target.name in NUMERIC:
+            return True
+        if source.name == "timestamp" and target.name == "date":
+            return True
+        if source.name in NUMERIC and target.name == "decimal":
+            return True
+    return False
+
+
+# === Canonical IR (Pydantic v2) ===
 import uuid
 from typing import Annotated, Any, Literal, Union
 
@@ -15,7 +203,6 @@ from pydantic import (BaseModel, ConfigDict, Discriminator, Field, Tag,
                       field_validator, model_validator)
 from pydantic.alias_generators import to_camel
 
-from .types import TypeSyntaxError, parse_parameter_type, parse_property_type
 
 # Naming conventions (Foundry style)
 PASCAL = r"^[A-Z][A-Za-z0-9]*$"          # ObjectType / Interface
@@ -378,4 +565,611 @@ class Ontology(IRModel):
         return next((r for r in self.roles if r.role_id == role_id), None)
 
 
-__all__ = [n for n in dir() if not n.startswith("_")] + ["TypeSyntaxError"]
+# === Declarative Condition DSL & Path Resolution ===
+import re
+from dataclasses import dataclass, field
+
+
+MAX_HOPS = 3
+MAX_REGEX = 200
+
+
+class PathError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Navigation:
+    link_api_name: str
+    target_type: str
+    many: bool
+    forward: bool        # True: source -> target
+
+
+@dataclass
+class OntologyIndex:
+    """Name lookups built once per ontology (first definition wins)."""
+    ontology: Ontology
+    properties: dict[str, dict[str, TypeRef]] = field(default_factory=dict)
+    navigations: dict[str, dict[str, Navigation]] = field(default_factory=dict)
+
+    @classmethod
+    def build(cls, ont: Ontology) -> "OntologyIndex":
+        idx = cls(ont)
+        for ot in ont.object_types:
+            if ot.api_name in idx.properties:
+                continue
+            props = {}
+            for name, p in ot.properties.items():
+                try:
+                    props[name] = parse_property_type(p.data_type)
+                except TypeSyntaxError:
+                    pass
+            idx.properties[ot.api_name] = props
+            idx.navigations[ot.api_name] = {}
+        for lt in ont.link_types:
+            src, tgt = lt.source_object_type, lt.target_object_type
+            if src in idx.navigations:
+                idx.navigations[src].setdefault(lt.forward_name, Navigation(
+                    lt.api_name, tgt, lt.cardinality in ("ONE_TO_MANY", "MANY_TO_MANY"), True))
+            if tgt in idx.navigations:
+                idx.navigations[tgt].setdefault(lt.reverse_name, Navigation(
+                    lt.api_name, src, lt.cardinality == "MANY_TO_MANY", False))
+        return idx
+
+    def primary_key_type(self, object_type: str) -> TypeRef | None:
+        ot = self.ontology.object_type(object_type)
+        if ot is None:
+            return None
+        return self.properties.get(object_type, {}).get(ot.primary_key)
+
+
+@dataclass(frozen=True)
+class ResolvedPath:
+    type: TypeRef
+    root: str                 # param / user / now / created
+    segments: tuple[str, ...]
+
+
+def resolve_path(idx: OntologyIndex, path: str, params: dict[str, TypeRef],
+                 created: dict[str, str] | None = None) -> ResolvedPath:
+    if not isinstance(path, str) or not path:
+        raise PathError("路径必须是非空字符串")
+    if path == "now()":
+        return ResolvedPath(TypeRef("scalar", "timestamp"), "now", ())
+    segs = path.split(".")
+    if any(not s for s in segs):
+        raise PathError(f"路径 {path!r} 含空段")
+    root = segs[0]
+    if root == "user":
+        if segs[1:] == ["id"]:
+            return ResolvedPath(TypeRef("scalar", "string"), "user", ("id",))
+        if segs[1:] == ["roles"]:
+            return ResolvedPath(TypeRef("array", "string"), "user", ("roles",))
+        raise PathError(f"路径 {path!r}：user 只支持 user.id / user.roles")
+    if root == "param":
+        if len(segs) < 2:
+            raise PathError(f"路径 {path!r} 缺少参数名")
+        if segs[1] not in params:
+            raise PathError(f"路径 {path!r}：参数 {segs[1]} 未定义")
+        current = params[segs[1]]
+        rest = segs[2:]
+    elif root == "created":
+        created = created or {}
+        if len(segs) < 2 or segs[1] not in created:
+            raise PathError(f"路径 {path!r}：created 引用未在之前的规则中定义")
+        current = TypeRef("object", created[segs[1]])
+        rest = segs[2:]
+    else:
+        raise PathError(f"路径 {path!r}：根必须是 param / user / now() / created")
+
+    hops = 0
+    for i, seg in enumerate(rest):
+        if current.kind != "object":
+            raise PathError(f"路径 {path!r}：{seg!r} 之前的值不是单个对象（{current}），不能继续导航")
+        props = idx.properties.get(current.name)
+        if props is None:
+            raise PathError(f"路径 {path!r}：对象类型 {current.name} 不存在")
+        if seg in props:
+            current = props[seg]
+            if i != len(rest) - 1:
+                raise PathError(f"路径 {path!r}：属性 {seg} 之后不能再有路径段")
+            continue
+        nav = idx.navigations.get(current.name, {}).get(seg)
+        if nav is None:
+            raise PathError(f"路径 {path!r}：{current.name} 没有属性或导航 {seg!r}")
+        hops += 1
+        if hops > MAX_HOPS:
+            raise PathError(f"路径 {path!r}：关系导航超过 {MAX_HOPS} 跳")
+        current = TypeRef("object_list" if nav.many else "object", nav.target_type)
+    return ResolvedPath(current, root, tuple(segs[1:]))
+
+
+def _const_type_ok(value, t: TypeRef) -> bool:
+    if t.kind in ("scalar", "array"):
+        return value_matches(value, t)
+    return False
+
+
+def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
+                    where: str) -> list[str]:
+    """Return type errors for a condition tree (empty if well-typed)."""
+    if isinstance(cond, AllCondition):
+        return [e for c in cond.all for e in check_condition(idx, c, params, where)]
+    if isinstance(cond, AnyCondition):
+        return [e for c in cond.any for e in check_condition(idx, c, params, where)]
+    if isinstance(cond, NotCondition):
+        return check_condition(idx, cond.not_, params, where)
+    assert isinstance(cond, Comparison)
+    try:
+        left = resolve_path(idx, cond.left, params).type
+    except PathError as e:
+        return [f"{where}：{e}"]
+    right_t: TypeRef | None = None
+    right_const = None
+    is_const = isinstance(cond.right, Const)
+    if is_const:
+        right_const = cond.right.const
+    elif isinstance(cond.right, str):
+        try:
+            right_t = resolve_path(idx, cond.right, params).type
+        except PathError as e:
+            return [f"{where}：{e}"]
+    op = cond.op
+    err = f"{where}：{cond.left} {op}"
+
+    if op in ("is_null", "non_empty"):
+        return []
+    if op in ("count_eq", "count_gt", "count_lt"):
+        if left.kind not in ("object_list", "array"):
+            return [f"{err} 需要多值路径（沿“多”端关系或数组属性），实际为 {left}"]
+        if not (is_const and isinstance(right_const, int) and not isinstance(right_const, bool)
+                and right_const >= 0):
+            return [f"{err} 的 right 必须是非负整数常量"]
+        return []
+    if left.many:
+        return [f"{err}：左侧是多值类型 {left}，只能用 count_* / contains / non_empty / is_null"] \
+            if op != "contains" else _check_contains(left, right_t, right_const, is_const, err)
+    if op == "contains":
+        return [f"{err}：contains 的左侧必须是数组，实际为 {left}"]
+    if op in ("eq", "neq"):
+        if is_const:
+            if left.kind == "object":
+                return [f"{err}：对象引用不能与常量比较，请比较其属性"]
+            return [] if _const_type_ok(right_const, left) else \
+                [f"{err}：常量 {right_const!r} 与类型 {left} 不兼容"]
+        return [] if comparable(left, right_t) else \
+            [f"{err}：{left} 与 {right_t} 类型不可比较"]
+    if op in ("lt", "lte", "gt", "gte"):
+        if left.kind != "scalar" or left.name not in ORDERED:
+            return [f"{err}：{left} 不支持大小比较"]
+        if is_const:
+            return [] if _const_type_ok(right_const, left) else \
+                [f"{err}：常量 {right_const!r} 与类型 {left} 不兼容"]
+        ok = right_t.kind == "scalar" and (
+            right_t.name == left.name or (left.name in NUMERIC and right_t.name in NUMERIC))
+        return [] if ok else [f"{err}：{left} 与 {right_t} 不能比较大小"]
+    if op in ("in", "not_in"):
+        if left.kind != "scalar":
+            return [f"{err}：in 的左侧必须是标量，实际为 {left}"]
+        if is_const:
+            if not isinstance(right_const, list) or not right_const:
+                return [f"{err}：right 必须是非空常量列表"]
+            bad = [v for v in right_const if not _const_type_ok(v, left)]
+            return [f"{err}：列表元素 {bad!r} 与类型 {left} 不兼容"] if bad else []
+        ok = right_t.kind == "array" and comparable(left, TypeRef("scalar", right_t.name))
+        return [] if ok else [f"{err}：right 必须是与 {left} 同类型的数组"]
+    if op == "regex":
+        if left != TypeRef("scalar", "string"):
+            return [f"{err}：regex 只用于字符串，实际为 {left}"]
+        if not (is_const and isinstance(right_const, str)):
+            return [f"{err}：regex 的 right 必须是字符串常量"]
+        if len(right_const) > MAX_REGEX:
+            return [f"{err}：正则过长（>{MAX_REGEX}）"]
+        try:
+            re.compile(right_const)
+        except re.error as e:
+            return [f"{err}：正则无效（{e}）"]
+        return []
+    return [f"{err}：未知操作符"]
+
+
+def _check_contains(left, right_t, right_const, is_const, err) -> list[str]:
+    if left.kind == "array":
+        elem = TypeRef("scalar", left.name)
+        if is_const:
+            return [] if _const_type_ok(right_const, elem) else \
+                [f"{err}：常量 {right_const!r} 与元素类型 {left.name} 不兼容"]
+        return [] if comparable(elem, right_t) else [f"{err}：{right_t} 与元素类型 {left.name} 不兼容"]
+    # object_list contains object
+    if is_const:
+        return [f"{err}：对象列表只能与对象引用比较"]
+    return [] if right_t == TypeRef("object", left.name) else \
+        [f"{err}：{right_t} 不是 {left.name} 对象引用"]
+
+
+# === Cross-Reference & Integrity Validator ===
+from collections import Counter
+
+
+
+class OntologyValidationError(ValueError):
+    def __init__(self, errors: list[str]):
+        self.errors = errors
+        super().__init__("本体校验失败：\n" + "\n".join(f"- {e}" for e in errors))
+
+
+def _dupes(names, what: str) -> list[str]:
+    return [f"{what}身份重复：{n}（必须解决，不能静默覆盖）"
+            for n, c in Counter(names).items() if c > 1]
+
+
+def ontology_errors(ont: Ontology) -> list[str]:
+    errors: list[str] = []
+    errors += _dupes([o.api_name for o in ont.object_types], "对象类型")
+    errors += _dupes([i.api_name for i in ont.interface_types], "接口")
+    errors += _dupes([l.api_name for l in ont.link_types], "关系")
+    errors += _dupes([a.api_name for a in ont.action_types], "动作")
+    errors += _dupes([m.marking_id for m in ont.markings], "Marking")
+    errors += _dupes([r.role_id for r in ont.roles], "角色")
+    errors += _dupes([q.cq_id for q in ont.competency_questions], "CQ")
+    shared = {o.api_name for o in ont.object_types} & {i.api_name for i in ont.interface_types}
+    errors += [f"名称 {n} 同时被对象类型和接口使用" for n in sorted(shared)]
+
+    markings = {m.marking_id for m in ont.markings}
+    idx = OntologyIndex.build(ont)
+
+    errors += _interface_errors(ont)
+    errors += _object_type_errors(ont, markings)
+    errors += _link_errors(ont, idx)
+    for at in ont.action_types:
+        errors += _action_errors(ont, idx, at)
+    errors += _role_errors(ont, markings)
+    return errors
+
+
+def check_ontology(ont: Ontology) -> Ontology:
+    errors = ontology_errors(ont)
+    if errors:
+        raise OntologyValidationError(errors)
+    return ont
+
+
+# ---------------------------------------------------------------------------
+def _interface_props(ont: Ontology, name: str, seen: set[str] | None = None) -> dict:
+    """All properties of an interface including inherited ones."""
+    seen = seen or set()
+    if name in seen:
+        return {}
+    seen.add(name)
+    it = ont.interface_type(name)
+    if it is None:
+        return {}
+    props = {}
+    for parent in it.extends_interfaces:
+        props.update(_interface_props(ont, parent, seen))
+    props.update(it.properties)
+    return props
+
+
+def _interface_errors(ont: Ontology) -> list[str]:
+    errors = []
+    names = {i.api_name for i in ont.interface_types}
+    for it in ont.interface_types:
+        for parent in it.extends_interfaces:
+            if parent not in names:
+                errors.append(f"接口 {it.api_name} 继承的接口 {parent} 不存在")
+    # cycle detection
+    graph = {i.api_name: list(i.extends_interfaces) for i in ont.interface_types}
+    state: dict[str, int] = {}
+
+    def visit(n, stack):
+        state[n] = 1
+        for p in graph.get(n, []):
+            if state.get(p) == 1:
+                errors.append(f"接口继承存在环：{' -> '.join(stack + [p])}")
+            elif p in graph and state.get(p) is None:
+                visit(p, stack + [p])
+        state[n] = 2
+
+    for n in graph:
+        if state.get(n) is None:
+            visit(n, [n])
+    return errors
+
+
+def _object_type_errors(ont: Ontology, markings: set[str]) -> list[str]:
+    errors = []
+    for ot in ont.object_types:
+        where = f"对象类型 {ot.api_name}"
+        pk = ot.properties.get(ot.primary_key)
+        if pk is None:
+            errors.append(f"{where}：主键 {ot.primary_key} 不在 properties 中")
+        else:
+            if pk.data_type not in PRIMARY_KEY_TYPES:
+                errors.append(f"{where}：主键 {ot.primary_key} 的类型 {pk.data_type} 不可作主键"
+                              f"（只允许 {'/'.join(sorted(PRIMARY_KEY_TYPES))}）")
+            if not pk.required:
+                errors.append(f"{where}：主键 {ot.primary_key} 必须 required=true")
+        if ot.title_property not in ot.properties:
+            errors.append(f"{where}：title_property {ot.title_property} 不在 properties 中")
+        for m in ot.marking_ids:
+            if m not in markings:
+                errors.append(f"{where}：Marking {m} 未定义")
+        for name, p in ot.properties.items():
+            for m in p.marking_ids:
+                if m not in markings:
+                    errors.append(f"{where}.{name}：Marking {m} 未定义")
+            if p.constraints:
+                t = parse_property_type(p.data_type)
+                if p.constraints.enum is not None:
+                    bad = [v for v in p.constraints.enum
+                           if not value_matches(v, TypeRef("scalar", t.name))]
+                    if bad:
+                        errors.append(f"{where}.{name}：enum 值 {bad!r} 与类型 {p.data_type} 不符")
+                if (p.constraints.min is not None or p.constraints.max is not None) \
+                        and t.name not in ("integer", "long", "double", "decimal"):
+                    errors.append(f"{where}.{name}：min/max 只适用于数值属性")
+                if (p.constraints.min is not None and p.constraints.max is not None
+                        and p.constraints.min > p.constraints.max):
+                    errors.append(f"{where}.{name}：min({p.constraints.min}) 不能大于 max({p.constraints.max})")
+                if p.constraints.pattern is not None and t.name != "string":
+                    errors.append(f"{where}.{name}：pattern 只适用于字符串属性")
+        for iname in ot.implements_interfaces:
+            if ont.interface_type(iname) is None:
+                errors.append(f"{where}：实现的接口 {iname} 不存在")
+                continue
+            for pname, ip in _interface_props(ont, iname).items():
+                op = ot.properties.get(pname)
+                if op is None:
+                    errors.append(f"{where}：实现接口 {iname} 但缺少属性 {pname}")
+                elif op.data_type != ip.data_type:
+                    errors.append(f"{where}：属性 {pname} 类型 {op.data_type} 与接口 {iname} 要求的 "
+                                  f"{ip.data_type} 不一致")
+                elif ip.required and not op.required:
+                    errors.append(f"{where}：属性 {pname} 在接口 {iname} 中必填，实现中也必须必填")
+    return errors
+
+
+def _link_errors(ont: Ontology, idx: OntologyIndex) -> list[str]:
+    errors = []
+    nav_names: dict[str, list[str]] = {}
+    for lt in ont.link_types:
+        where = f"关系 {lt.api_name}"
+        src = ont.object_type(lt.source_object_type)
+        tgt = ont.object_type(lt.target_object_type)
+        if src is None:
+            errors.append(f"{where}：源对象类型 {lt.source_object_type} 不存在")
+        if tgt is None:
+            errors.append(f"{where}：目标对象类型 {lt.target_object_type} 不存在")
+        if lt.source_object_type == lt.target_object_type and lt.forward_name == lt.reverse_name:
+            errors.append(f"{where}：自关联的 forward_name 与 reverse_name 不能相同")
+        if src is not None:
+            nav_names.setdefault(src.api_name, []).append(lt.forward_name)
+            if lt.forward_name in src.properties:
+                errors.append(f"{where}：forward_name {lt.forward_name} 与 {src.api_name} 的属性重名")
+        if tgt is not None:
+            nav_names.setdefault(tgt.api_name, []).append(lt.reverse_name)
+            if lt.reverse_name in tgt.properties:
+                errors.append(f"{where}：reverse_name {lt.reverse_name} 与 {tgt.api_name} 的属性重名")
+        if lt.foreign_key_property is not None:
+            if lt.cardinality == "MANY_TO_MANY":
+                errors.append(f"{where}：多对多关系不能使用 foreign_key_property")
+            elif tgt is not None and src is not None:
+                fk = tgt.properties.get(lt.foreign_key_property)
+                spk = src.properties.get(src.primary_key)
+                if fk is None:
+                    errors.append(f"{where}：外键属性 {lt.foreign_key_property} 不在目标类型 "
+                                  f"{tgt.api_name} 中")
+                elif spk is not None and fk.data_type != spk.data_type:
+                    errors.append(f"{where}：外键 {lt.foreign_key_property} 类型 {fk.data_type} 与 "
+                                  f"{src.api_name} 主键类型 {spk.data_type} 不一致")
+    for type_name, names in nav_names.items():
+        for n, c in Counter(names).items():
+            if c > 1:
+                errors.append(f"对象类型 {type_name} 上的导航名 {n} 重复")
+    return errors
+
+
+def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
+    errors = []
+    where = f"动作 {at.api_name}"
+    params: dict[str, TypeRef] = {}
+    for pid, p in at.parameters.items():
+        t = parse_parameter_type(p.data_type)
+        if t.kind in ("object", "object_list") and ont.object_type(t.name) is None:
+            errors.append(f"{where}：参数 {pid} 引用的对象类型 {t.name} 不存在")
+            continue
+        params[pid] = t
+        if t.kind in ("scalar", "array"):
+            for label, values in (("default", [p.default] if p.default is not None else []),
+                                  ("allowed_values", p.allowed_values or [])):
+                for v in values:
+                    if not value_matches(v, t):
+                        errors.append(f"{where}：参数 {pid} 的 {label} 值 {v!r} 与类型 {t} 不符")
+        elif p.default is not None or p.allowed_values:
+            errors.append(f"{where}：对象引用参数 {pid} 不支持 default / allowed_values")
+
+    for c in at.submission_criteria:
+        errors += check_condition(idx, c.condition, params, f"{where} 条件 {c.criterion_id}")
+    errors += _dupes([c.criterion_id for c in at.submission_criteria], f"{where} 条件")
+
+    created: dict[str, str] = {}
+    for i, rule in enumerate(at.rules, 1):
+        rw = f"{where} 规则#{i}({rule.type})"
+        if isinstance(rule, (CreateObjectRule, CreateOrModifyObjectRule)):
+            ot = ont.object_type(rule.object_type)
+            if ot is None:
+                errors.append(f"{rw}：对象类型 {rule.object_type} 不存在")
+                continue
+            errors += _mapping_errors(ont, idx, ot, rule.property_mappings, params, created, rw,
+                                      param_defs=at.parameters)
+            missing = [n for n, p in ot.properties.items()
+                       if p.required and n not in rule.property_mappings]
+            if missing:
+                errors.append(f"{rw}：未映射 {ot.api_name} 的必填属性 {', '.join(missing)}")
+            if rule.ref:
+                if rule.ref in created:
+                    errors.append(f"{rw}：ref {rule.ref} 重复")
+                created[rule.ref] = ot.api_name
+        elif isinstance(rule, (ModifyObjectRule, DeleteObjectRule)):
+            t = _resolve_object(idx, rule.target, params, created, rw, errors)
+            if t is None:
+                continue
+            if isinstance(rule, ModifyObjectRule):
+                ot = ont.object_type(t)
+                if ot.primary_key in rule.property_mappings:
+                    errors.append(f"{rw}：modify 不能修改主键 {ot.primary_key}")
+                errors += _mapping_errors(ont, idx, ot, rule.property_mappings, params, created, rw,
+                                      param_defs=at.parameters)
+        elif isinstance(rule, (CreateLinkRule, DeleteLinkRule)):
+            lt = ont.link_type(rule.link_type)
+            if lt is None:
+                errors.append(f"{rw}：关系 {rule.link_type} 不存在")
+                continue
+            s = _resolve_object(idx, rule.source, params, created, rw, errors)
+            t = _resolve_object(idx, rule.target, params, created, rw, errors)
+            if s is not None and s != lt.source_object_type:
+                errors.append(f"{rw}：source 类型 {s} 与关系源类型 {lt.source_object_type} 不符")
+            if t is not None and t != lt.target_object_type:
+                errors.append(f"{rw}：target 类型 {t} 与关系目标类型 {lt.target_object_type} 不符")
+            if lt.foreign_key_property:
+                errors.append(f"{rw}：关系 {lt.api_name} 由外键 {lt.foreign_key_property} 派生，"
+                              f"请改为修改该外键属性")
+    return errors
+
+
+def _resolve_object(idx, path, params, created, rw, errors) -> str | None:
+    try:
+        t = resolve_path(idx, path, params, created).type
+    except PathError as e:
+        errors.append(f"{rw}：{e}")
+        return None
+    if t.kind != "object":
+        errors.append(f"{rw}：{path} 必须解析为单个对象引用，实际为 {t}")
+        return None
+    return t.name
+
+
+def _mapping_errors(ont, idx, ot, mappings, params, created, rw, *,
+                    param_defs: dict | None = None) -> list[str]:
+    errors = []
+    for prop, src in mappings.items():
+        pdef = ot.properties.get(prop)
+        if pdef is None:
+            errors.append(f"{rw}：{ot.api_name} 没有属性 {prop}")
+            continue
+        target = parse_property_type(pdef.data_type)
+        if isinstance(src, Const):
+            if src.const is None:
+                if pdef.required:
+                    errors.append(f"{rw}：必填属性 {prop} 不能映射为 null")
+            elif not value_matches(src.const, target):
+                errors.append(f"{rw}：常量 {src.const!r} 与 {prop} 的类型 {target} 不符")
+            continue
+        try:
+            st = resolve_path(idx, src, params, created).type
+        except PathError as e:
+            errors.append(f"{rw}：{prop} ← {e}")
+            continue
+        if pdef.required and param_defs and src.startswith("param."):
+            segs = src.split(".")
+            if len(segs) == 2:
+                pd = param_defs.get(segs[1])
+                if pd is not None and not pd.required and pd.default is None:
+                    errors.append(f"{rw}：必填属性 {prop} 不能直接映射自无默认值的可选参数 {segs[1]}")
+        if st.kind == "object":
+            pk = idx.primary_key_type(st.name)
+            if pk is None or not assignable(pk, target):
+                errors.append(f"{rw}：{prop}({target}) 不能接收 {st} 的主键")
+        elif not assignable(st, target):
+            errors.append(f"{rw}：{prop}({target}) 不能接收 {src}({st})")
+    return errors
+
+
+def _role_errors(ont: Ontology, markings: set[str]) -> list[str]:
+    errors = []
+    types = {o.api_name for o in ont.object_types}
+    actions = {a.api_name for a in ont.action_types}
+    for r in ont.roles:
+        for m in r.markings:
+            if m not in markings:
+                errors.append(f"角色 {r.role_id}：Marking {m} 未定义")
+        for t in r.viewable_object_types:
+            if t != "*" and t not in types:
+                errors.append(f"角色 {r.role_id}：可查看的对象类型 {t} 不存在")
+        for a in r.applicable_action_types:
+            if a != "*" and a not in actions:
+                errors.append(f"角色 {r.role_id}：可执行的动作 {a} 不存在")
+    return errors
+
+
+# === Strict JSON Loader & Serializer ===
+import json
+from pathlib import Path
+
+from pydantic import ValidationError
+
+
+
+class DuplicateKeyError(ValueError):
+    pass
+
+
+def _no_duplicate_keys(pairs):
+    seen = {}
+    for k, v in pairs:
+        if k in seen:
+            raise DuplicateKeyError(f"JSON 对象中键 {k!r} 重复（不能静默覆盖）")
+        seen[k] = v
+    return seen
+
+
+def parse_json_strict(text: str):
+    return json.loads(text, object_pairs_hook=_no_duplicate_keys)
+
+
+def pydantic_errors(e: ValidationError) -> list[str]:
+    out = []
+    for err in e.errors():
+        loc = ".".join(str(x) for x in err["loc"])
+        out.append(f"{loc}：{err['msg']}")
+    return out
+
+
+def ontology_from_data(data, *, check: bool = True) -> Ontology:
+    try:
+        ont = Ontology.model_validate(data)
+    except ValidationError as e:
+        raise OntologyValidationError(pydantic_errors(e)) from None
+    if check:
+        errors = ontology_errors(ont)
+        if errors:
+            raise OntologyValidationError(errors)
+    return ont
+
+
+def load_ontology(source: str | Path, *, check: bool = True) -> Ontology:
+    """Load from a path or a JSON string; raise OntologyValidationError on problems."""
+    if isinstance(source, Path) or (isinstance(source, str) and not source.lstrip().startswith("{")):
+        text = Path(source).read_text(encoding="utf-8")
+    else:
+        text = source
+    try:
+        data = parse_json_strict(text)
+    except (json.JSONDecodeError, DuplicateKeyError) as e:
+        raise OntologyValidationError([f"JSON 解析失败：{e}"]) from None
+    return ontology_from_data(data, check=check)
+
+
+def ontology_to_data(ont: Ontology) -> dict:
+    return ont.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
+def dump_ontology(ont: Ontology) -> str:
+    return json.dumps(ontology_to_data(ont), ensure_ascii=False, indent=2) + "\n"
+
+
+def save_ontology(ont: Ontology, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump_ontology(ont), encoding="utf-8")

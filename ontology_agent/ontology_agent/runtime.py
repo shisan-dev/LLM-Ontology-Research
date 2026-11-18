@@ -1,0 +1,1760 @@
+"""Layer 2 — Runtime & Governance Engine: ObjectStore, OntologyQuery, RuleEvaluator, ActionExecutor, AuditLog."""
+from __future__ import annotations
+
+from .schema import (
+    ActionTypeDef, AllCondition, AnyCondition, Comparison, Condition, Const,
+    CreateLinkRule, CreateObjectRule, CreateOrModifyObjectRule, DeleteLinkRule,
+    DeleteObjectRule, ModifyObjectRule, NotCondition, ObjectTypeDef, Ontology,
+    OntologyIndex, PropertyDef, TypeRef, check_ontology, coerce_value,
+    ontology_from_data, ontology_to_data, parse_parameter_type, parse_property_type,
+)
+
+# === SQLite ObjectStore, DataSourceBinding & Role/Marking Governance ===
+import csv
+import json
+import sqlite3
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+
+
+class StorageError(ValueError):
+    pass
+
+
+class ConflictError(StorageError):
+    pass
+
+
+class NotFoundError(StorageError):
+    pass
+
+
+class SchemaEvolutionError(StorageError):
+    pass
+
+
+class PermissionDeniedError(PermissionError):
+    pass
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Caller identity and assigned role IDs."""
+    id: str
+    roles: tuple[str, ...] | list[str] = field(default_factory=tuple)
+
+    def __post_init__(self):
+        object.__setattr__(self, "roles", tuple(self.roles))
+
+
+@dataclass(frozen=True)
+class ObjectInstance:
+    object_type: str
+    pk: str
+    properties: dict[str, Any]
+    version: int = 1
+    created_at: str = ""
+    updated_at: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "objectType": self.object_type,
+            "pk": self.pk,
+            "properties": dict(self.properties),
+            "version": self.version,
+            "createdAt": self.created_at,
+            "updatedAt": self.updated_at,
+        }
+
+
+@dataclass(frozen=True)
+class DataSourceBinding:
+    """Maps a source table / CSV columns into an ObjectType's properties."""
+    object_type: str
+    table: str
+    primary_key_column: str
+    property_mappings: dict[str, str]  # property_api_name -> column_name
+
+    @classmethod
+    def from_v20(cls, payload: dict[str, Any]) -> "DataSourceBinding":
+        """Accept either native format or V2.0 mapper payload {class_id, table, key, fields}."""
+        if "object_type" in payload or "objectType" in payload:
+            return cls(
+                object_type=payload.get("object_type") or payload["objectType"],
+                table=payload["table"],
+                primary_key_column=payload.get("primary_key_column") or payload["primaryKeyColumn"],
+                property_mappings=dict(
+                    payload.get("property_mappings") or payload.get("propertyMappings") or {}
+                ),
+            )
+        return cls(
+            object_type=payload["class_id"],
+            table=payload["table"],
+            primary_key_column=payload["key"],
+            property_mappings=dict(payload.get("fields") or {}),
+        )
+
+
+def _check_property_constraints(ot_name: str, pname: str, pdef: PropertyDef, value: Any) -> None:
+    c = pdef.constraints
+    if c is None or value is None:
+        return
+    if c.enum is not None and value not in c.enum:
+        # Handle decimal normalization like "10" vs "10.0" by numeric match if needed
+        if pdef.data_type == "decimal":
+            dec_val = Decimal(str(value))
+            if not any(Decimal(str(e)) == dec_val for e in c.enum):
+                raise StorageError(f"{ot_name}.{pname} 值 {value!r} 不在允许枚举 {c.enum!r} 中")
+        else:
+            raise StorageError(f"{ot_name}.{pname} 值 {value!r} 不在允许枚举 {c.enum!r} 中")
+    if c.min is not None or c.max is not None:
+        num = Decimal(str(value))
+        if c.min is not None and num < Decimal(str(c.min)):
+            raise StorageError(f"{ot_name}.{pname} 值 {value} 小于最小值 {c.min}")
+        if c.max is not None and num > Decimal(str(c.max)):
+            raise StorageError(f"{ot_name}.{pname} 值 {value} 大于最大值 {c.max}")
+    if c.pattern is not None:
+        import re
+        if not isinstance(value, str) or re.fullmatch(c.pattern, value) is None:
+            raise StorageError(f"{ot_name}.{pname} 值 {value!r} 不匹配模式 {c.pattern!r}")
+
+
+def validate_and_coerce_properties(
+    ot: ObjectTypeDef, props: dict[str, Any], *, partial: bool = False
+) -> dict[str, Any]:
+    """Validate property names, requiredness, data types and constraints."""
+    cleaned: dict[str, Any] = {}
+    for k, v in props.items():
+        pdef = ot.properties.get(k)
+        if pdef is None:
+            raise StorageError(f"对象类型 {ot.api_name} 没有属性 {k}")
+        if v is None:
+            if pdef.required:
+                raise StorageError(f"对象类型 {ot.api_name} 的必填属性 {k} 不能为空")
+            continue
+        t = parse_property_type(pdef.data_type)
+        try:
+            coerced = coerce_value(v, t)
+        except ValueError as e:
+            raise StorageError(f"{ot.api_name}.{k}：{e}") from None
+        if k == ot.primary_key and isinstance(coerced, str) and not coerced.strip():
+            raise StorageError(f"{ot.api_name} 主键 {k} 不能为空白字符串")
+        _check_property_constraints(ot.api_name, k, pdef, coerced)
+        cleaned[k] = coerced
+
+    if not partial:
+        for pname, pdef in ot.properties.items():
+            if pdef.required and pname not in cleaned:
+                raise StorageError(f"对象类型 {ot.api_name} 缺少必填属性 {pname}")
+    return cleaned
+
+
+class ObjectStore:
+    """SQLite-backed runtime store for Palantir-style Objects, Links and Audit."""
+
+    def __init__(self, ontology: Ontology, db_path: str | Path = ":memory:"):
+        self.ontology = check_ontology(ontology)
+        self.index = OntologyIndex.build(self.ontology)
+        self.db_path = str(db_path)
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.db_path, isolation_level=None, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self._tx_depth = 0
+        self._init_schema()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def _init_schema(self) -> None:
+        self.conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS ontology_meta (
+                api_name TEXT PRIMARY KEY,
+                version INTEGER NOT NULL,
+                schema_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS objects (
+                object_type TEXT NOT NULL,
+                pk TEXT NOT NULL,
+                properties_json TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (object_type, pk)
+            );
+            CREATE TABLE IF NOT EXISTS links (
+                link_type TEXT NOT NULL,
+                source_pk TEXT NOT NULL,
+                target_pk TEXT NOT NULL,
+                PRIMARY KEY (link_type, source_pk, target_pk)
+            );
+            CREATE INDEX IF NOT EXISTS idx_links_source ON links(link_type, source_pk);
+            CREATE INDEX IF NOT EXISTS idx_links_target ON links(link_type, target_pk);
+            CREATE TABLE IF NOT EXISTS audit_log (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                audit_id TEXT UNIQUE NOT NULL,
+                record_json TEXT NOT NULL,
+                prev_hash TEXT NOT NULL,
+                hash TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS idempotency_keys (
+                request_id TEXT PRIMARY KEY,
+                action_api_name TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                result_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS action_proposals (
+                proposal_id TEXT PRIMARY KEY,
+                proposal_json TEXT NOT NULL,
+                status TEXT NOT NULL
+            );
+            """
+        )
+        rows = self.conn.execute("SELECT api_name, version, schema_json FROM ontology_meta").fetchall()
+        if rows:
+            existing_names = {r["api_name"] for r in rows}
+            if self.ontology.api_name not in existing_names:
+                raise SchemaEvolutionError(
+                    f"数据库已绑定本体 {sorted(existing_names)}，无法加载 {self.ontology.api_name}"
+                )
+            row = next(r for r in rows if r["api_name"] == self.ontology.api_name)
+            old_ont = ontology_from_data(json.loads(row["schema_json"]), check=False)
+            self._check_evolution(old_ont, self.ontology)
+        self.conn.execute(
+            "INSERT OR REPLACE INTO ontology_meta(api_name, version, schema_json) VALUES (?, ?, ?)",
+            (
+                self.ontology.api_name,
+                self.ontology.version,
+                json.dumps(ontology_to_data(self.ontology), ensure_ascii=False),
+            ),
+        )
+
+    @staticmethod
+    def _check_evolution(old_ont: Ontology, new_ont: Ontology) -> None:
+        for old_ot in old_ont.object_types:
+            new_ot = new_ont.object_type(old_ot.api_name)
+            if new_ot is None:
+                raise SchemaEvolutionError(f"破坏性变更：对象类型 {old_ot.api_name} 被移除")
+            if new_ot.primary_key != old_ot.primary_key:
+                raise SchemaEvolutionError(
+                    f"破坏性变更：{old_ot.api_name} 主键从 {old_ot.primary_key} 改为 {new_ot.primary_key}"
+                )
+            for pname, old_p in old_ot.properties.items():
+                new_p = new_ot.properties.get(pname)
+                if new_p is None:
+                    raise SchemaEvolutionError(f"破坏性变更：{old_ot.api_name}.{pname} 被移除")
+                if new_p.data_type != old_p.data_type:
+                    raise SchemaEvolutionError(
+                        f"破坏性变更：{old_ot.api_name}.{pname} 类型从 {old_p.data_type} 改为 {new_p.data_type}"
+                    )
+            for pname, new_p in new_ot.properties.items():
+                if pname not in old_ot.properties and new_p.required:
+                    raise SchemaEvolutionError(
+                        f"破坏性变更：向已有对象类型 {old_ot.api_name} 新增必填属性 {pname}"
+                    )
+
+    @contextmanager
+    def transaction(self):
+        outer = self._tx_depth == 0
+        if outer:
+            self.conn.execute("BEGIN IMMEDIATE")
+        self._tx_depth += 1
+        try:
+            yield
+        except Exception:
+            self._tx_depth -= 1
+            if outer:
+                self.conn.execute("ROLLBACK")
+            raise
+        else:
+            self._tx_depth -= 1
+            if outer:
+                self.conn.execute("COMMIT")
+
+    # ------------------------------------------------------------------
+    # Role & Marking helpers
+    # ------------------------------------------------------------------
+    def actor_markings(self, actor: Actor) -> set[str]:
+        held: set[str] = set()
+        for rid in actor.roles:
+            r = self.ontology.role(rid)
+            if r is not None:
+                held.update(r.markings)
+        return held
+
+    def can_view_object_type(self, actor: Actor, object_type: str) -> bool:
+        ot = self.ontology.object_type(object_type)
+        if ot is None:
+            return False
+        if self.ontology.roles:
+            allowed_view = False
+            for rid in actor.roles:
+                r = self.ontology.role(rid)
+                if r and ("*" in r.viewable_object_types or object_type in r.viewable_object_types):
+                    allowed_view = True
+                    break
+            if not allowed_view:
+                return False
+        return set(ot.marking_ids) <= self.actor_markings(actor)
+
+    def can_view_property(self, actor: Actor, object_type: str, prop_name: str) -> bool:
+        if not self.can_view_object_type(actor, object_type):
+            return False
+        ot = self.ontology.object_type(object_type)
+        pdef = ot.properties.get(prop_name) if ot else None
+        if pdef is None:
+            return False
+        return set(pdef.marking_ids) <= self.actor_markings(actor)
+
+    def can_apply_action(self, actor: Actor, action_api_name: str) -> bool:
+        if not self.ontology.roles:
+            return True
+        for rid in actor.roles:
+            r = self.ontology.role(rid)
+            if r and ("*" in r.applicable_action_types or action_api_name in r.applicable_action_types):
+                return True
+        return False
+
+    def _redact_instance(self, inst: ObjectInstance, actor: Actor | None) -> ObjectInstance | None:
+        if actor is None:
+            return inst
+        if not self.can_view_object_type(actor, inst.object_type):
+            return None
+        ot = self.ontology.object_type(inst.object_type)
+        assert ot is not None
+        held = self.actor_markings(actor)
+        visible_props = {
+            k: v
+            for k, v in inst.properties.items()
+            if k in ot.properties and set(ot.properties[k].marking_ids) <= held
+        }
+        return ObjectInstance(
+            object_type=inst.object_type,
+            pk=inst.pk,
+            properties=visible_props,
+            version=inst.version,
+            created_at=inst.created_at,
+            updated_at=inst.updated_at,
+        )
+
+    def _require_object_type(self, object_type: str) -> ObjectTypeDef:
+        ot = self.ontology.object_type(object_type)
+        if ot is None:
+            raise StorageError(f"未知对象类型 {object_type}")
+        return ot
+
+    def _row_to_instance(self, row: sqlite3.Row) -> ObjectInstance:
+        return ObjectInstance(
+            object_type=row["object_type"],
+            pk=row["pk"],
+            properties=json.loads(row["properties_json"]),
+            version=row["version"],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    # ------------------------------------------------------------------
+    # Object CRUD
+    # ------------------------------------------------------------------
+    def get_object(
+        self, object_type: str, pk: Any, *, actor: Actor | None = None
+    ) -> ObjectInstance | None:
+        self._require_object_type(object_type)
+        row = self.conn.execute(
+            "SELECT * FROM objects WHERE object_type = ? AND pk = ?",
+            (object_type, str(pk)),
+        ).fetchone()
+        if row is None:
+            return None
+        return self._redact_instance(self._row_to_instance(row), actor)
+
+    def list_objects(
+        self, object_type: str, *, actor: Actor | None = None
+    ) -> list[ObjectInstance]:
+        self._require_object_type(object_type)
+        if actor is not None and not self.can_view_object_type(actor, object_type):
+            return []
+        rows = self.conn.execute(
+            "SELECT * FROM objects WHERE object_type = ? ORDER BY rowid ASC",
+            (object_type,),
+        ).fetchall()
+        out = []
+        for r in rows:
+            inst = self._redact_instance(self._row_to_instance(r), actor)
+            if inst is not None:
+                out.append(inst)
+        return out
+
+    def create_object(self, object_type: str, properties: dict[str, Any]) -> ObjectInstance:
+        ot = self._require_object_type(object_type)
+        cleaned = validate_and_coerce_properties(ot, properties, partial=False)
+        pk_str = str(cleaned[ot.primary_key])
+        now = _utc_now_iso()
+        with self.transaction():
+            exists = self.conn.execute(
+                "SELECT 1 FROM objects WHERE object_type = ? AND pk = ?",
+                (object_type, pk_str),
+            ).fetchone()
+            if exists is not None:
+                raise ConflictError(f"{object_type}({pk_str}) 已存在")
+            self.conn.execute(
+                "INSERT INTO objects(object_type, pk, properties_json, version, created_at, updated_at) "
+                "VALUES (?, ?, ?, 1, ?, ?)",
+                (object_type, pk_str, json.dumps(cleaned, ensure_ascii=False), now, now),
+            )
+        return ObjectInstance(object_type, pk_str, cleaned, 1, now, now)
+
+    def put_object(
+        self,
+        object_type: str,
+        properties: dict[str, Any],
+        *,
+        expected_version: int | None = None,
+    ) -> ObjectInstance:
+        ot = self._require_object_type(object_type)
+        cleaned = validate_and_coerce_properties(ot, properties, partial=False)
+        pk_str = str(cleaned[ot.primary_key])
+        now = _utc_now_iso()
+        with self.transaction():
+            existing = self.get_object(object_type, pk_str)
+            if existing is None:
+                if expected_version is not None:
+                    raise ConflictError(f"{object_type}({pk_str}) 不存在，无法匹配版本 {expected_version}")
+                self.conn.execute(
+                    "INSERT INTO objects(object_type, pk, properties_json, version, created_at, updated_at) "
+                    "VALUES (?, ?, ?, 1, ?, ?)",
+                    (object_type, pk_str, json.dumps(cleaned, ensure_ascii=False), now, now),
+                )
+                return ObjectInstance(object_type, pk_str, cleaned, 1, now, now)
+            if expected_version is not None and existing.version != expected_version:
+                raise ConflictError(
+                    f"{object_type}({pk_str}) 版本冲突：期望 {expected_version}，实际 {existing.version}"
+                )
+            new_ver = existing.version + 1
+            self.conn.execute(
+                "UPDATE objects SET properties_json = ?, version = ?, updated_at = ? "
+                "WHERE object_type = ? AND pk = ?",
+                (json.dumps(cleaned, ensure_ascii=False), new_ver, now, object_type, pk_str),
+            )
+            return ObjectInstance(object_type, pk_str, cleaned, new_ver, existing.created_at, now)
+
+    def modify_object(
+        self,
+        object_type: str,
+        pk: Any,
+        changes: dict[str, Any],
+        *,
+        expected_version: int | None = None,
+    ) -> ObjectInstance:
+        ot = self._require_object_type(object_type)
+        if ot.primary_key in changes:
+            raise StorageError(f"禁止修改 {object_type} 的主键 {ot.primary_key}")
+        pk_str = str(pk)
+        with self.transaction():
+            existing = self.get_object(object_type, pk_str)
+            if existing is None:
+                raise NotFoundError(f"未找到 {object_type}({pk_str})")
+            if expected_version is not None and existing.version != expected_version:
+                raise ConflictError(
+                    f"{object_type}({pk_str}) 版本冲突：期望 {expected_version}，实际 {existing.version}"
+                )
+            coerced_changes = validate_and_coerce_properties(ot, changes, partial=True)
+            merged = dict(existing.properties)
+            for k, v in changes.items():
+                if v is None:
+                    merged.pop(k, None)
+            merged.update(coerced_changes)
+            merged = validate_and_coerce_properties(ot, merged, partial=False)
+            now = _utc_now_iso()
+            new_ver = existing.version + 1
+            self.conn.execute(
+                "UPDATE objects SET properties_json = ?, version = ?, updated_at = ? "
+                "WHERE object_type = ? AND pk = ?",
+                (json.dumps(merged, ensure_ascii=False), new_ver, now, object_type, pk_str),
+            )
+        return ObjectInstance(object_type, pk_str, merged, new_ver, existing.created_at, now)
+
+    def delete_object(self, object_type: str, pk: Any) -> ObjectInstance:
+        self._require_object_type(object_type)
+        pk_str = str(pk)
+        with self.transaction():
+            existing = self.get_object(object_type, pk_str)
+            if existing is None:
+                raise NotFoundError(f"未找到 {object_type}({pk_str})")
+            self.conn.execute(
+                "DELETE FROM objects WHERE object_type = ? AND pk = ?",
+                (object_type, pk_str),
+            )
+            for lt in self.ontology.link_types:
+                if lt.foreign_key_property is None:
+                    if lt.source_object_type == object_type:
+                        self.conn.execute(
+                            "DELETE FROM links WHERE link_type = ? AND source_pk = ?",
+                            (lt.api_name, pk_str),
+                        )
+                    if lt.target_object_type == object_type:
+                        self.conn.execute(
+                            "DELETE FROM links WHERE link_type = ? AND target_pk = ?",
+                            (lt.api_name, pk_str),
+                        )
+        return existing
+
+    # ------------------------------------------------------------------
+    # Links & Navigation
+    # ------------------------------------------------------------------
+    def create_link(self, link_type: str, source_pk: Any, target_pk: Any) -> None:
+        lt = self.ontology.link_type(link_type)
+        if lt is None:
+            raise StorageError(f"未知关系 {link_type}")
+        if lt.foreign_key_property:
+            raise StorageError(
+                f"关系 {link_type} 由外键 {lt.foreign_key_property} 派生，请修改目标对象外键"
+            )
+        spk, tpk = str(source_pk), str(target_pk)
+        with self.transaction():
+            if self.get_object(lt.source_object_type, spk) is None:
+                raise NotFoundError(f"源对象 {lt.source_object_type}({spk}) 不存在")
+            if self.get_object(lt.target_object_type, tpk) is None:
+                raise NotFoundError(f"目标对象 {lt.target_object_type}({tpk}) 不存在")
+            dup = self.conn.execute(
+                "SELECT 1 FROM links WHERE link_type = ? AND source_pk = ? AND target_pk = ?",
+                (link_type, spk, tpk),
+            ).fetchone()
+            if dup is not None:
+                return
+            if lt.cardinality == "ONE_TO_ONE":
+                s_used = self.conn.execute(
+                    "SELECT target_pk FROM links WHERE link_type = ? AND source_pk = ?",
+                    (link_type, spk),
+                ).fetchone()
+                t_used = self.conn.execute(
+                    "SELECT source_pk FROM links WHERE link_type = ? AND target_pk = ?",
+                    (link_type, tpk),
+                ).fetchone()
+                if s_used or t_used:
+                    raise ConflictError(f"一对一关系 {link_type} 不允许重复关联")
+            elif lt.cardinality == "ONE_TO_MANY":
+                t_used = self.conn.execute(
+                    "SELECT source_pk FROM links WHERE link_type = ? AND target_pk = ?",
+                    (link_type, tpk),
+                ).fetchone()
+                if t_used:
+                    raise ConflictError(
+                        f"一对多关系 {link_type} 中目标 {tpk} 已关联到 {t_used['source_pk']}"
+                    )
+            self.conn.execute(
+                "INSERT INTO links(link_type, source_pk, target_pk) VALUES (?, ?, ?)",
+                (link_type, spk, tpk),
+            )
+
+    def delete_link(self, link_type: str, source_pk: Any, target_pk: Any) -> None:
+        lt = self.ontology.link_type(link_type)
+        if lt is None:
+            raise StorageError(f"未知关系 {link_type}")
+        if lt.foreign_key_property:
+            raise StorageError(
+                f"关系 {link_type} 由外键 {lt.foreign_key_property} 派生，请修改目标对象外键"
+            )
+        with self.transaction():
+            self.conn.execute(
+                "DELETE FROM links WHERE link_type = ? AND source_pk = ? AND target_pk = ?",
+                (link_type, str(source_pk), str(target_pk)),
+            )
+
+    def get_linked_objects(
+        self,
+        object_type: str,
+        pk: Any,
+        navigation_name: str,
+        *,
+        actor: Actor | None = None,
+    ) -> list[ObjectInstance]:
+        nav = self.index.navigations.get(object_type, {}).get(navigation_name)
+        if nav is None:
+            raise StorageError(f"{object_type} 没有关系导航 {navigation_name}")
+        lt = self.ontology.link_type(nav.link_api_name)
+        assert lt is not None
+        pk_str = str(pk)
+
+        if actor is not None and not self.can_view_object_type(actor, nav.target_type):
+            return []
+
+        results: list[ObjectInstance] = []
+        if lt.foreign_key_property:
+            fk = lt.foreign_key_property
+            if nav.forward:
+                for inst in self.list_objects(lt.target_object_type):
+                    val = inst.properties.get(fk)
+                    if val is not None and str(val) == pk_str:
+                        redacted = self._redact_instance(inst, actor)
+                        if redacted is not None:
+                            results.append(redacted)
+            else:
+                src_inst = self.get_object(object_type, pk_str)
+                if src_inst is not None:
+                    fk_val = src_inst.properties.get(fk)
+                    if fk_val is not None:
+                        tgt = self.get_object(lt.source_object_type, str(fk_val), actor=actor)
+                        if tgt is not None:
+                            results.append(tgt)
+            return results
+
+        if nav.forward:
+            rows = self.conn.execute(
+                "SELECT target_pk AS other_pk FROM links WHERE link_type = ? AND source_pk = ? ORDER BY rowid ASC",
+                (lt.api_name, pk_str),
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT source_pk AS other_pk FROM links WHERE link_type = ? AND target_pk = ? ORDER BY rowid ASC",
+                (lt.api_name, pk_str),
+            ).fetchall()
+        for r in rows:
+            tgt = self.get_object(nav.target_type, r["other_pk"], actor=actor)
+            if tgt is not None:
+                results.append(tgt)
+        return results
+
+    # ------------------------------------------------------------------
+    # Seed loading & DataSourceBinding ingestion
+    # ------------------------------------------------------------------
+    def load_seed(self, seed: dict[str, Any]) -> None:
+        with self.transaction():
+            for ot_name, rows in seed.get("objects", {}).items():
+                for row in rows:
+                    self.put_object(ot_name, row)
+            for link in seed.get("links", []):
+                self.create_link(link["linkType"], link["sourcePk"], link["targetPk"])
+
+    def import_rows(
+        self, binding: DataSourceBinding, rows: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        ot = self._require_object_type(binding.object_type)
+        imported = 0
+        errors: list[dict[str, Any]] = []
+        for idx, row in enumerate(rows, 1):
+            try:
+                props: dict[str, Any] = {}
+                for prop_name, col_name in binding.property_mappings.items():
+                    if col_name in row and row[col_name] != "":
+                        props[prop_name] = row[col_name]
+                if (
+                    ot.primary_key not in props
+                    and binding.primary_key_column in row
+                    and row[binding.primary_key_column] not in ("", None)
+                ):
+                    props[ot.primary_key] = row[binding.primary_key_column]
+                self.put_object(ot.api_name, props)
+                imported += 1
+            except (StorageError, ValueError, KeyError) as exc:
+                errors.append({"row": idx, "error": str(exc)})
+        return {"objectType": ot.api_name, "table": binding.table, "imported": imported, "errors": errors}
+
+    def import_csv(self, binding: DataSourceBinding, csv_path: Path) -> dict[str, Any]:
+        with Path(csv_path).open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        return self.import_rows(binding, rows)
+
+    def query(self, object_type: str, *, actor: Actor | None = None):
+        return OntologyQuery(self, object_type, actor=actor)
+
+
+# === Chainable Multi-Hop OntologyQuery ===
+import re
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+
+
+def _num(value: Any) -> Decimal | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return Decimal(str(value))
+    except InvalidOperation:
+        return None
+
+
+def _matches_op(left: Any, op: str, right: Any) -> bool:
+    if op == "is_null":
+        return left is None
+    if op == "non_empty":
+        if left is None:
+            return False
+        if isinstance(left, str):
+            return bool(left.strip())
+        if isinstance(left, (list, dict)):
+            return len(left) > 0
+        return True
+    if left is None:
+        return False
+    if op in ("eq", "neq"):
+        ln, rn = _num(left), _num(right)
+        equal = (ln == rn) if (ln is not None and rn is not None) else (left == right)
+        return equal if op == "eq" else not equal
+    if op in ("lt", "lte", "gt", "gte"):
+        ln, rn = _num(left), _num(right)
+        if ln is not None and rn is not None:
+            a, b = ln, rn
+        elif isinstance(left, str) and isinstance(right, str):
+            a, b = left, right
+        else:
+            return False
+        return {"lt": a < b, "lte": a <= b, "gt": a > b, "gte": a >= b}[op]
+    if op in ("in", "not_in"):
+        if not isinstance(right, (list, tuple, set)):
+            return False
+        hit = any(_matches_op(left, "eq", item) for item in right)
+        return hit if op == "in" else not hit
+    if op == "contains":
+        if isinstance(left, list):
+            return any(_matches_op(item, "eq", right) for item in left)
+        if isinstance(left, str) and isinstance(right, str):
+            return right in left
+        return False
+    if op == "regex":
+        return isinstance(left, str) and isinstance(right, str) and bool(re.fullmatch(right, left))
+    raise StorageError(f"不支持的查询操作符 {op!r}")
+
+
+class OntologyQuery:
+    """Lazy, chainable query over ObjectStore respecting Role/Marking rules."""
+
+    def __init__(
+        self,
+        store: ObjectStore,
+        object_type: str,
+        *,
+        actor: Actor | None = None,
+        _instances: list[ObjectInstance] | None = None,
+        _limit: int | None = None,
+    ):
+        if store.ontology.object_type(object_type) is None:
+            raise StorageError(f"未知对象类型 {object_type}")
+        self._store = store
+        self._object_type = object_type
+        self._actor = actor
+        self._predicates: list[tuple[str, str, Any]] = []
+        self._search_term: str | None = None
+        self._instances = _instances
+        self._limit = _limit
+
+    def _clone(self, **updates) -> "OntologyQuery":
+        q = OntologyQuery(
+            self._store,
+            updates.get("object_type", self._object_type),
+            actor=self._actor,
+            _instances=updates.get("instances", self._instances),
+            _limit=updates.get("limit", self._limit),
+        )
+        if "predicates" in updates:
+            q._predicates = list(updates["predicates"])
+        else:
+            q._predicates = list(self._predicates)
+        q._search_term = updates.get("search_term", self._search_term)
+        return q
+
+    def filter(self, **exact_matches: Any) -> "OntologyQuery":
+        preds = list(self._predicates)
+        for prop, val in exact_matches.items():
+            self._check_readable_prop(prop)
+            preds.append((prop, "eq", val))
+        return self._clone(predicates=preds)
+
+    def where(self, prop: str, op: str, value: Any = None) -> "OntologyQuery":
+        self._check_readable_prop(prop)
+        preds = list(self._predicates)
+        preds.append((prop, op, value))
+        return self._clone(predicates=preds)
+
+    def search(self, keyword: str) -> "OntologyQuery":
+        return self._clone(search_term=(keyword or "").strip().lower())
+
+    def limit(self, n: int) -> "OntologyQuery":
+        if n < 0:
+            raise ValueError("limit 不能为负数")
+        return self._clone(limit=n)
+
+    def _check_readable_prop(self, prop: str) -> None:
+        ot = self._store.ontology.object_type(self._object_type)
+        assert ot is not None
+        if prop not in ot.properties:
+            raise StorageError(f"{self._object_type} 没有属性 {prop}")
+        if self._actor is not None and not self._store.can_view_property(self._actor, self._object_type, prop):
+            raise PermissionDeniedError(f"当前身份无权按受限属性 {self._object_type}.{prop} 过滤")
+
+    def _resolve_current(self) -> list[ObjectInstance]:
+        if self._instances is None:
+            items = self._store.list_objects(self._object_type, actor=self._actor)
+        else:
+            items = list(self._instances)
+
+        if self._predicates:
+            items = [
+                inst
+                for inst in items
+                if all(_matches_op(inst.properties.get(p), op, val) for p, op, val in self._predicates)
+            ]
+
+        if self._search_term:
+            term = self._search_term
+            matched = []
+            for inst in items:
+                if term in inst.pk.lower() or any(
+                    term in str(v).lower() for v in inst.properties.values() if v is not None
+                ):
+                    matched.append(inst)
+            items = matched
+        return items
+
+    def navigate(self, navigation_name: str) -> "OntologyQuery":
+        nav = self._store.index.navigations.get(self._object_type, {}).get(navigation_name)
+        if nav is None:
+            raise StorageError(f"{self._object_type} 没有关系导航 {navigation_name}")
+        current = self._resolve_current()
+        seen_pks: set[str] = set()
+        next_items: list[ObjectInstance] = []
+        for inst in current:
+            for tgt in self._store.get_linked_objects(
+                self._object_type, inst.pk, navigation_name, actor=self._actor
+            ):
+                if tgt.pk not in seen_pks:
+                    seen_pks.add(tgt.pk)
+                    next_items.append(tgt)
+        return OntologyQuery(
+            self._store,
+            nav.target_type,
+            actor=self._actor,
+            _instances=next_items,
+        )
+
+    def all(self) -> list[ObjectInstance]:
+        items = self._resolve_current()
+        if self._limit is not None:
+            items = items[: self._limit]
+        return items
+
+    def first(self) -> ObjectInstance | None:
+        items = self.limit(1).all()
+        return items[0] if items else None
+
+    def count(self) -> int:
+        return len(self.all())
+
+    def pks(self) -> list[str]:
+        return [inst.pk for inst in self.all()]
+
+
+# === Zero-eval Declarative RuleEvaluator ===
+import re
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+
+
+@dataclass
+class EvalContext:
+    store: ObjectStore
+    idx: OntologyIndex
+    params: dict[str, Any]         # resolved ObjectInstance / list[ObjectInstance] / coerced scalars
+    param_types: dict[str, TypeRef]
+    actor: Actor
+    now_iso: str
+    created: dict[str, ObjectInstance] = field(default_factory=dict)
+
+
+@dataclass
+class EvaluationNode:
+    passed: bool
+    kind: str
+    summary: str
+    left_path: str | None = None
+    left_value: Any = None
+    op: str | None = None
+    right_value: Any = None
+    children: list["EvaluationNode"] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
+            "passed": self.passed,
+            "kind": self.kind,
+            "summary": self.summary,
+        }
+        if self.left_path is not None:
+            d["leftPath"] = self.left_path
+            d["leftValue"] = _serialize_value(self.left_value)
+        if self.op is not None:
+            d["op"] = self.op
+        if self.right_value is not None:
+            d["rightValue"] = _serialize_value(self.right_value)
+        if self.children:
+            d["children"] = [c.to_dict() for c in self.children]
+        return d
+
+
+def _serialize_value(val: Any) -> Any:
+    if isinstance(val, ObjectInstance):
+        return f"{val.object_type}({val.pk})"
+    if isinstance(val, list):
+        return [_serialize_value(v) for v in val]
+    return val
+
+
+def eval_path(path: str, ctx: EvalContext) -> Any:
+    """Resolve a validated DSL path against runtime objects and parameters."""
+    if path == "now()":
+        return ctx.now_iso
+    segs = path.split(".")
+    root = segs[0]
+    if root == "user":
+        if segs[1:] == ["id"]:
+            return ctx.actor.id
+        if segs[1:] == ["roles"]:
+            return list(ctx.actor.roles)
+        raise StorageError(f"不支持的 user 路径 {path!r}")
+    if root == "param":
+        if segs[1] not in ctx.params:
+            return None
+        current: Any = ctx.params[segs[1]]
+        rest = segs[2:]
+    elif root == "created":
+        if segs[1] not in ctx.created:
+            raise StorageError(f"created 引用 {segs[1]} 尚未创建")
+        current = ctx.created[segs[1]]
+        rest = segs[2:]
+    else:
+        raise StorageError(f"不支持的路径根 {path!r}")
+
+    for seg in rest:
+        if current is None:
+            return None
+        if not isinstance(current, ObjectInstance):
+            raise StorageError(f"路径 {path!r} 在 {seg!r} 处遇到非对象值 {current!r}")
+        ot = ctx.store.ontology.object_type(current.object_type)
+        if ot is None:
+            return None
+        if seg in ot.properties:
+            current = current.properties.get(seg)
+            continue
+        nav = ctx.idx.navigations.get(current.object_type, {}).get(seg)
+        if nav is None:
+            raise StorageError(f"{current.object_type} 没有属性或导航 {seg!r}")
+        linked = ctx.store.get_linked_objects(current.object_type, current.pk, seg, actor=None)
+        if nav.many:
+            current = linked
+        else:
+            current = linked[0] if linked else None
+    return current
+
+
+def resolve_operand(operand: Any, ctx: EvalContext) -> Any:
+    if isinstance(operand, Const):
+        return operand.const
+    if isinstance(operand, dict) and "const" in operand:
+        return operand["const"]
+    return eval_path(operand, ctx)
+
+
+def _to_decimal(val: Any) -> Decimal | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, (int, float, Decimal)):
+        return Decimal(str(val))
+    if isinstance(val, str):
+        try:
+            return Decimal(val.strip())
+        except InvalidOperation:
+            return None
+    return None
+
+
+def _to_temporal(val: Any) -> datetime | None:
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    try:
+        if "T" in s or " " in s:
+            return datetime.fromisoformat(s)
+        return datetime.combine(date.fromisoformat(s), datetime.min.time())
+    except ValueError:
+        return None
+
+
+def _equal_values(a: Any, b: Any) -> bool:
+    if isinstance(a, ObjectInstance) and isinstance(b, ObjectInstance):
+        return a.object_type == b.object_type and a.pk == b.pk
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    da, db = _to_decimal(a), _to_decimal(b)
+    if da is not None and db is not None:
+        return da == db
+    ta, tb = _to_temporal(a), _to_temporal(b)
+    if ta is not None and tb is not None:
+        return ta == tb
+    return a == b
+
+
+def _compare_ordered(a: Any, b: Any) -> int:
+    da, db = _to_decimal(a), _to_decimal(b)
+    if da is not None and db is not None:
+        return -1 if da < db else (1 if da > db else 0)
+    ta, tb = _to_temporal(a), _to_temporal(b)
+    if ta is not None and tb is not None:
+        if ta.tzinfo != tb.tzinfo:
+            ta, tb = ta.replace(tzinfo=None), tb.replace(tzinfo=None)
+        return -1 if ta < tb else (1 if ta > tb else 0)
+    raise StorageError(f"无法进行大小比较：{a!r} vs {b!r}")
+
+
+def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
+    if isinstance(cond, AllCondition):
+        children = [evaluate_condition(c, ctx) for c in cond.all]
+        passed = all(c.passed for c in children)
+        return EvaluationNode(
+            passed=passed,
+            kind="all",
+            summary="全部条件满足" if passed else "存在不满足的子条件",
+            children=children,
+        )
+    if isinstance(cond, AnyCondition):
+        children = [evaluate_condition(c, ctx) for c in cond.any]
+        passed = any(c.passed for c in children)
+        return EvaluationNode(
+            passed=passed,
+            kind="any",
+            summary="至少一个条件满足" if passed else "所有备选条件均不满足",
+            children=children,
+        )
+    if isinstance(cond, NotCondition):
+        child = evaluate_condition(cond.not_, ctx)
+        passed = not child.passed
+        return EvaluationNode(
+            passed=passed,
+            kind="not",
+            summary="取反条件满足" if passed else "取反条件不满足",
+            children=[child],
+        )
+
+    assert isinstance(cond, Comparison)
+    left_val = eval_path(cond.left, ctx)
+    right_val = None if cond.right is None else resolve_operand(cond.right, ctx)
+    op = cond.op
+
+    if op == "is_null":
+        passed = left_val is None
+        return EvaluationNode(
+            passed, "comparison", f"{cond.left} {'为空' if passed else '不为空'}",
+            cond.left, left_val, op, None,
+        )
+    if op == "non_empty":
+        if left_val is None:
+            passed = False
+        elif isinstance(left_val, str):
+            passed = bool(left_val.strip())
+        elif isinstance(left_val, (list, dict)):
+            passed = len(left_val) > 0
+        else:
+            passed = True
+        return EvaluationNode(
+            passed, "comparison", f"{cond.left} {'非空' if passed else '为空或缺失'}",
+            cond.left, left_val, op, None,
+        )
+
+    if left_val is None or right_val is None:
+        return EvaluationNode(
+            False, "comparison", f"值缺失：{cond.left}={_serialize_value(left_val)!r}",
+            cond.left, left_val, op, right_val,
+        )
+
+    if op in ("count_eq", "count_gt", "count_lt"):
+        n = len(left_val) if isinstance(left_val, list) else 0
+        target = int(right_val)
+        passed = {"count_eq": n == target, "count_gt": n > target, "count_lt": n < target}[op]
+        return EvaluationNode(
+            passed, "comparison", f"{cond.left} 数量={n} ({op} {target}) -> {passed}",
+            cond.left, n, op, target,
+        )
+    if op == "eq":
+        passed = _equal_values(left_val, right_val)
+    elif op == "neq":
+        passed = not _equal_values(left_val, right_val)
+    elif op in ("lt", "lte", "gt", "gte"):
+        cmp = _compare_ordered(left_val, right_val)
+        passed = {"lt": cmp < 0, "lte": cmp <= 0, "gt": cmp > 0, "gte": cmp >= 0}[op]
+    elif op == "in":
+        passed = isinstance(right_val, list) and any(_equal_values(left_val, item) for item in right_val)
+    elif op == "not_in":
+        passed = isinstance(right_val, list) and not any(_equal_values(left_val, item) for item in right_val)
+    elif op == "contains":
+        passed = isinstance(left_val, list) and any(_equal_values(item, right_val) for item in left_val)
+    elif op == "regex":
+        passed = isinstance(left_val, str) and isinstance(right_val, str) and bool(
+            re.fullmatch(right_val, left_val)
+        )
+    else:
+        raise StorageError(f"未知操作符 {op!r}")
+
+    return EvaluationNode(
+        passed,
+        "comparison",
+        f"{cond.left}({_serialize_value(left_val)!r}) {op} {_serialize_value(right_val)!r} -> {passed}",
+        cond.left,
+        left_val,
+        op,
+        right_val,
+    )
+
+
+# === Transactional ActionExecutor, Proposals & Hash-Chained AuditLog ===
+import hashlib
+import json
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Any, Literal
+
+
+FailureKind = Literal["permission", "parameter", "criterion", "unformalized", "execution"]
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _canonical_json(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+@dataclass
+class CriterionFailure:
+    criterion_id: str
+    message: str
+    explanation: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "criterionId": self.criterion_id,
+            "message": self.message,
+            "explanation": self.explanation,
+        }
+
+
+@dataclass
+class ActionResult:
+    allowed: bool
+    mode: Literal["validate", "apply"]
+    action_api_name: str
+    failure_kind: FailureKind | None = None
+    errors: list[str] = field(default_factory=list)
+    criterion_results: list[dict[str, Any]] = field(default_factory=list)
+    failed_criteria: list[CriterionFailure] = field(default_factory=list)
+    unformalized_criteria: list[dict[str, Any]] = field(default_factory=list)
+    edits: list[dict[str, Any]] = field(default_factory=list)
+    audit_id: str | None = None
+    idempotent_replay: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "allowed": self.allowed,
+            "mode": self.mode,
+            "actionApiName": self.action_api_name,
+            "failureKind": self.failure_kind,
+            "errors": list(self.errors),
+            "criterionResults": list(self.criterion_results),
+            "failedCriteria": [f.to_dict() for f in self.failed_criteria],
+            "unformalizedCriteria": list(self.unformalized_criteria),
+            "edits": list(self.edits),
+            "auditId": self.audit_id,
+            "idempotentReplay": self.idempotent_replay,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "ActionResult":
+        return cls(
+            allowed=d["allowed"],
+            mode=d["mode"],
+            action_api_name=d["actionApiName"],
+            failure_kind=d.get("failureKind"),
+            errors=list(d.get("errors", [])),
+            criterion_results=list(d.get("criterionResults", [])),
+            failed_criteria=[
+                CriterionFailure(f["criterionId"], f["message"], f["explanation"])
+                for f in d.get("failedCriteria", [])
+            ],
+            unformalized_criteria=list(d.get("unformalizedCriteria", [])),
+            edits=list(d.get("edits", [])),
+            audit_id=d.get("auditId"),
+            idempotent_replay=bool(d.get("idempotentReplay", False)),
+        )
+
+
+@dataclass
+class AuditRecord:
+    audit_id: str
+    timestamp: str
+    actor_id: str
+    roles: list[str]
+    action_api_name: str
+    parameters: dict[str, Any]
+    mode: str
+    passed: bool
+    failure_kind: str | None
+    errors: list[str]
+    edits: list[dict[str, Any]]
+    prev_hash: str
+    hash: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "auditId": self.audit_id,
+            "timestamp": self.timestamp,
+            "actorId": self.actor_id,
+            "roles": list(self.roles),
+            "actionApiName": self.action_api_name,
+            "parameters": dict(self.parameters),
+            "mode": self.mode,
+            "passed": self.passed,
+            "failureKind": self.failure_kind,
+            "errors": list(self.errors),
+            "edits": list(self.edits),
+            "prevHash": self.prev_hash,
+            "hash": self.hash,
+        }
+
+
+def _sanitize_params(parameters: dict[str, Any]) -> dict[str, Any]:
+    out = {}
+    for k, v in parameters.items():
+        if isinstance(v, ObjectInstance):
+            out[k] = v.pk
+        elif isinstance(v, list):
+            out[k] = [x.pk if isinstance(x, ObjectInstance) else x for x in v]
+        else:
+            out[k] = v
+    return out
+
+
+class ActionExecutor:
+    """Executes and validates Foundry-style ActionTypes against an ObjectStore."""
+
+    def __init__(self, store: ObjectStore):
+        self.store = store
+
+    def _resolve_parameters(
+        self, at: ActionTypeDef, raw_params: dict[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, TypeRef], list[str]]:
+        errors: list[str] = []
+        resolved: dict[str, Any] = {}
+        param_types: dict[str, TypeRef] = {}
+
+        unknown = sorted(set(raw_params) - set(at.parameters))
+        if unknown:
+            errors.append(f"未知参数：{', '.join(unknown)}")
+
+        for pid, pdef in at.parameters.items():
+            t = parse_parameter_type(pdef.data_type)
+            param_types[pid] = t
+            has_val = pid in raw_params and raw_params[pid] is not None
+            if not has_val:
+                if pdef.default is not None:
+                    val = pdef.default
+                elif not pdef.required:
+                    resolved[pid] = None
+                    continue
+                else:
+                    errors.append(f"缺少必填参数 {pid}")
+                    continue
+            else:
+                val = raw_params[pid]
+
+            if t.kind == "object":
+                pk = val.pk if isinstance(val, ObjectInstance) else str(val)
+                if isinstance(val, ObjectInstance) and val.object_type != t.name:
+                    errors.append(f"参数 {pid} 期望 {t.name}，得到 {val.object_type}")
+                    continue
+                inst = self.store.get_object(t.name, pk)
+                if inst is None:
+                    errors.append(f"参数 {pid} 引用的对象 {t.name}({pk}) 不存在")
+                    continue
+                resolved[pid] = inst
+            elif t.kind == "object_list":
+                if not isinstance(val, list):
+                    errors.append(f"参数 {pid} 期望对象列表")
+                    continue
+                objs: list[ObjectInstance] = []
+                bad = False
+                for item in val:
+                    pk = item.pk if isinstance(item, ObjectInstance) else str(item)
+                    inst = self.store.get_object(t.name, pk)
+                    if inst is None:
+                        errors.append(f"参数 {pid} 引用的对象 {t.name}({pk}) 不存在")
+                        bad = True
+                        break
+                    objs.append(inst)
+                if not bad:
+                    resolved[pid] = objs
+            else:
+                try:
+                    coerced = coerce_value(val, t)
+                except ValueError as e:
+                    errors.append(f"参数 {pid}：{e}")
+                    continue
+                if pdef.allowed_values is not None:
+                    if t.name == "decimal":
+                        if not any(Decimal(str(a)) == Decimal(str(coerced)) for a in pdef.allowed_values):
+                            errors.append(f"参数 {pid} 值 {coerced!r} 不在允许列表 {pdef.allowed_values!r} 中")
+                            continue
+                    elif coerced not in pdef.allowed_values:
+                        errors.append(f"参数 {pid} 值 {coerced!r} 不在允许列表 {pdef.allowed_values!r} 中")
+                        continue
+                resolved[pid] = coerced
+
+        return resolved, param_types, errors
+
+    def _validate_internal(
+        self,
+        action_api_name: str,
+        parameters: dict[str, Any],
+        actor: Actor,
+        *,
+        mode: Literal["validate", "apply"] = "validate",
+        now_iso: str | None = None,
+    ) -> tuple[ActionResult, dict[str, Any], dict[str, TypeRef], str]:
+        now = now_iso or _utc_now_iso()
+        at = self.store.ontology.action_type(action_api_name)
+        if at is None:
+            res = ActionResult(
+                allowed=False, mode=mode, action_api_name=action_api_name,
+                failure_kind="parameter", errors=[f"未知动作 {action_api_name}"],
+            )
+            return res, {}, {}, now
+
+        unformalized = [u.model_dump(mode="json", by_alias=True) for u in at.unformalized_criteria]
+
+        if not self.store.can_apply_action(actor, action_api_name):
+            res = ActionResult(
+                allowed=False, mode=mode, action_api_name=action_api_name,
+                failure_kind="permission",
+                errors=[f"角色 {list(actor.roles)} 无权执行动作 {action_api_name}"],
+                unformalized_criteria=unformalized,
+            )
+            return res, {}, {}, now
+
+        resolved, param_types, param_errors = self._resolve_parameters(at, parameters)
+        if param_errors:
+            res = ActionResult(
+                allowed=False, mode=mode, action_api_name=action_api_name,
+                failure_kind="parameter", errors=param_errors,
+                unformalized_criteria=unformalized,
+            )
+            return res, resolved, param_types, now
+
+        ctx = EvalContext(
+            store=self.store,
+            idx=self.store.index,
+            params=resolved,
+            param_types=param_types,
+            actor=actor,
+            now_iso=now,
+        )
+        criterion_results: list[dict[str, Any]] = []
+        failed_criteria: list[CriterionFailure] = []
+        for sc in at.submission_criteria:
+            node = evaluate_condition(sc.condition, ctx)
+            node_dict = node.to_dict()
+            criterion_results.append({
+                "criterionId": sc.criterion_id,
+                "passed": node.passed,
+                "failureMessage": sc.failure_message,
+                "explanation": node_dict,
+            })
+            if not node.passed:
+                failed_criteria.append(
+                    CriterionFailure(sc.criterion_id, sc.failure_message, node_dict)
+                )
+
+        if failed_criteria:
+            res = ActionResult(
+                allowed=False,
+                mode=mode,
+                action_api_name=action_api_name,
+                failure_kind="criterion",
+                errors=[f.message for f in failed_criteria],
+                criterion_results=criterion_results,
+                failed_criteria=failed_criteria,
+                unformalized_criteria=unformalized,
+            )
+            return res, resolved, param_types, now
+
+        res = ActionResult(
+            allowed=True,
+            mode=mode,
+            action_api_name=action_api_name,
+            criterion_results=criterion_results,
+            unformalized_criteria=unformalized,
+        )
+        return res, resolved, param_types, now
+
+    def validate_action(
+        self,
+        action_api_name: str,
+        parameters: dict[str, Any],
+        actor: Actor,
+        *,
+        record_audit: bool = False,
+    ) -> ActionResult:
+        res, _, _, now = self._validate_internal(action_api_name, parameters, actor, mode="validate")
+        if record_audit:
+            with self.store.transaction():
+                res.audit_id = self._append_audit(res, actor, parameters, now)
+        return res
+
+    def apply_action(
+        self,
+        action_api_name: str,
+        parameters: dict[str, Any],
+        actor: Actor,
+        *,
+        request_id: str | None = None,
+        require_unformalized_approval: bool = False,
+        allow_unformalized: bool = False,
+    ) -> ActionResult:
+        clean_params = _sanitize_params(parameters)
+        fingerprint = ""
+        if request_id is not None:
+            fingerprint = hashlib.sha256(
+                _canonical_json([action_api_name, actor.id, list(actor.roles), clean_params]).encode("utf-8")
+            ).hexdigest()
+            prior = self.store.conn.execute(
+                "SELECT fingerprint, result_json FROM idempotency_keys WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+            if prior is not None:
+                if prior["fingerprint"] != fingerprint:
+                    return ActionResult(
+                        allowed=False,
+                        mode="apply",
+                        action_api_name=action_api_name,
+                        failure_kind="parameter",
+                        errors=[f"请求编号 {request_id} 已用于不同参数"],
+                    )
+                cached = ActionResult.from_dict(json.loads(prior["result_json"]))
+                cached.idempotent_replay = True
+                return cached
+
+        res, resolved, param_types, now = self._validate_internal(
+            action_api_name, parameters, actor, mode="apply"
+        )
+        if not res.allowed:
+            with self.store.transaction():
+                res.audit_id = self._append_audit(res, actor, clean_params, now)
+            return res
+
+        at = self.store.ontology.action_type(action_api_name)
+        assert at is not None
+
+        if require_unformalized_approval and at.unformalized_criteria and not allow_unformalized:
+            res = ActionResult(
+                allowed=False,
+                mode="apply",
+                action_api_name=action_api_name,
+                failure_kind="unformalized",
+                errors=[u.text for u in at.unformalized_criteria],
+                criterion_results=res.criterion_results,
+                unformalized_criteria=res.unformalized_criteria,
+            )
+            with self.store.transaction():
+                res.audit_id = self._append_audit(res, actor, clean_params, now)
+            return res
+
+        ctx = EvalContext(
+            store=self.store,
+            idx=self.store.index,
+            params=resolved,
+            param_types=param_types,
+            actor=actor,
+            now_iso=now,
+        )
+        edits: list[dict[str, Any]] = []
+        try:
+            with self.store.transaction():
+                for rule in at.rules:
+                    edits.append(self._execute_rule(rule, ctx))
+                res.edits = edits
+                res.audit_id = self._append_audit(res, actor, clean_params, now)
+                if request_id is not None:
+                    self.store.conn.execute(
+                        "INSERT INTO idempotency_keys(request_id, action_api_name, fingerprint, result_json) "
+                        "VALUES (?, ?, ?, ?)",
+                        (request_id, action_api_name, fingerprint, _canonical_json(res.to_dict())),
+                    )
+            return res
+        except (StorageError, ValueError) as exc:
+            failed = ActionResult(
+                allowed=False,
+                mode="apply",
+                action_api_name=action_api_name,
+                failure_kind="execution",
+                errors=[str(exc)],
+                criterion_results=res.criterion_results,
+                unformalized_criteria=res.unformalized_criteria,
+            )
+            with self.store.transaction():
+                failed.audit_id = self._append_audit(failed, actor, clean_params, now)
+            return failed
+
+    def _eval_mappings(self, mappings: dict[str, Any], ctx: EvalContext) -> dict[str, Any]:
+        props: dict[str, Any] = {}
+        for prop_name, operand in mappings.items():
+            val = resolve_operand(operand, ctx)
+            if isinstance(val, ObjectInstance):
+                val = val.pk
+            if val is not None:
+                props[prop_name] = val
+        return props
+
+    def _execute_rule(self, rule: Any, ctx: EvalContext) -> dict[str, Any]:
+        if isinstance(rule, CreateObjectRule):
+            props = self._eval_mappings(rule.property_mappings, ctx)
+            inst = self.store.create_object(rule.object_type, props)
+            if rule.ref:
+                ctx.created[rule.ref] = inst
+            return {
+                "op": "create_object",
+                "objectType": inst.object_type,
+                "pk": inst.pk,
+                "before": None,
+                "after": inst.to_dict(),
+            }
+        if isinstance(rule, CreateOrModifyObjectRule):
+            props = self._eval_mappings(rule.property_mappings, ctx)
+            ot = self.store.ontology.object_type(rule.object_type)
+            assert ot is not None
+            pk = props.get(ot.primary_key)
+            before = self.store.get_object(ot.api_name, pk) if pk is not None else None
+            inst = self.store.put_object(ot.api_name, props)
+            if rule.ref:
+                ctx.created[rule.ref] = inst
+            return {
+                "op": "create_or_modify_object",
+                "objectType": inst.object_type,
+                "pk": inst.pk,
+                "before": before.to_dict() if before else None,
+                "after": inst.to_dict(),
+            }
+        if isinstance(rule, ModifyObjectRule):
+            tgt = eval_path(rule.target, ctx)
+            if not isinstance(tgt, ObjectInstance):
+                raise StorageError(f"modify_object 目标 {rule.target} 未解析为单个对象")
+            before = self.store.get_object(tgt.object_type, tgt.pk)
+            assert before is not None
+            changes = self._eval_mappings(rule.property_mappings, ctx)
+            after = self.store.modify_object(
+                tgt.object_type, tgt.pk, changes, expected_version=before.version
+            )
+            return {
+                "op": "modify_object",
+                "objectType": after.object_type,
+                "pk": after.pk,
+                "before": before.to_dict(),
+                "after": after.to_dict(),
+            }
+        if isinstance(rule, DeleteObjectRule):
+            tgt = eval_path(rule.target, ctx)
+            if not isinstance(tgt, ObjectInstance):
+                raise StorageError(f"delete_object 目标 {rule.target} 未解析为单个对象")
+            before = self.store.delete_object(tgt.object_type, tgt.pk)
+            return {
+                "op": "delete_object",
+                "objectType": before.object_type,
+                "pk": before.pk,
+                "before": before.to_dict(),
+                "after": None,
+            }
+        if isinstance(rule, CreateLinkRule):
+            src = eval_path(rule.source, ctx)
+            tgt = eval_path(rule.target, ctx)
+            if not isinstance(src, ObjectInstance) or not isinstance(tgt, ObjectInstance):
+                raise StorageError(f"create_link 端点未解析为对象")
+            self.store.create_link(rule.link_type, src.pk, tgt.pk)
+            return {
+                "op": "create_link",
+                "linkType": rule.link_type,
+                "sourcePk": src.pk,
+                "targetPk": tgt.pk,
+            }
+        if isinstance(rule, DeleteLinkRule):
+            src = eval_path(rule.source, ctx)
+            tgt = eval_path(rule.target, ctx)
+            if not isinstance(src, ObjectInstance) or not isinstance(tgt, ObjectInstance):
+                raise StorageError(f"delete_link 端点未解析为对象")
+            self.store.delete_link(rule.link_type, src.pk, tgt.pk)
+            return {
+                "op": "delete_link",
+                "linkType": rule.link_type,
+                "sourcePk": src.pk,
+                "targetPk": tgt.pk,
+            }
+        raise StorageError(f"未知动作规则类型 {type(rule).__name__}")
+
+    # ------------------------------------------------------------------
+    # Proposals (human-in-the-loop approval)
+    # ------------------------------------------------------------------
+    def propose_action(
+        self, action_api_name: str, parameters: dict[str, Any], actor: Actor
+    ) -> dict[str, Any]:
+        validation = self.validate_action(action_api_name, parameters, actor, record_audit=True)
+        proposal_id = f"PROP-{uuid.uuid4().hex[:10]}"
+        proposal = {
+            "proposalId": proposal_id,
+            "actionApiName": action_api_name,
+            "parameters": _sanitize_params(parameters),
+            "proposer": {"id": actor.id, "roles": list(actor.roles)},
+            "createdAt": _utc_now_iso(),
+            "status": "PENDING" if validation.allowed else "REJECTED_ON_DRY_RUN",
+            "validation": validation.to_dict(),
+        }
+        with self.store.transaction():
+            self.store.conn.execute(
+                "INSERT INTO action_proposals(proposal_id, proposal_json, status) VALUES (?, ?, ?)",
+                (proposal_id, json.dumps(proposal, ensure_ascii=False), proposal["status"]),
+            )
+        return proposal
+
+    def list_proposals(self) -> list[dict[str, Any]]:
+        rows = self.store.conn.execute(
+            "SELECT proposal_json FROM action_proposals ORDER BY rowid DESC"
+        ).fetchall()
+        return [json.loads(r["proposal_json"]) for r in rows]
+
+    def approve_proposal(
+        self,
+        proposal_id: str,
+        approver: Actor,
+        *,
+        execute_as_proposer: bool = True,
+    ) -> ActionResult:
+        row = self.store.conn.execute(
+            "SELECT proposal_json, status FROM action_proposals WHERE proposal_id = ?",
+            (proposal_id,),
+        ).fetchone()
+        if row is None:
+            raise StorageError(f"提议 {proposal_id} 不存在")
+        proposal = json.loads(row["proposal_json"])
+        if row["status"] != "PENDING":
+            raise StorageError(f"提议 {proposal_id} 状态为 {row['status']}，不可批准")
+        proposer = proposal["proposer"]
+        exec_actor = Actor(proposer["id"], proposer["roles"]) if execute_as_proposer else approver
+        result = self.apply_action(
+            proposal["actionApiName"],
+            proposal["parameters"],
+            exec_actor,
+            allow_unformalized=True,
+        )
+        new_status = "APPLIED" if result.allowed else "FAILED_ON_APPLY"
+        proposal["status"] = new_status
+        proposal["approvedBy"] = {"id": approver.id, "roles": list(approver.roles)}
+        proposal["approvedAt"] = _utc_now_iso()
+        proposal["applyResult"] = result.to_dict()
+        with self.store.transaction():
+            self.store.conn.execute(
+                "UPDATE action_proposals SET proposal_json = ?, status = ? WHERE proposal_id = ?",
+                (json.dumps(proposal, ensure_ascii=False), new_status, proposal_id),
+            )
+        return result
+
+    # ------------------------------------------------------------------
+    # Hash-chained audit log
+    # ------------------------------------------------------------------
+    def _append_audit(
+        self,
+        res: ActionResult,
+        actor: Actor,
+        parameters: dict[str, Any],
+        timestamp: str,
+    ) -> str:
+        last = self.store.conn.execute(
+            "SELECT hash FROM audit_log ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        prev_hash = last["hash"] if last is not None else "GENESIS"
+        audit_id = f"AUD-{uuid.uuid4().hex[:12]}"
+        payload = {
+            "auditId": audit_id,
+            "timestamp": timestamp,
+            "actorId": actor.id,
+            "roles": list(actor.roles),
+            "actionApiName": res.action_api_name,
+            "parameters": _sanitize_params(parameters),
+            "mode": res.mode,
+            "passed": res.allowed,
+            "failureKind": res.failure_kind,
+            "errors": list(res.errors),
+            "edits": list(res.edits),
+            "prevHash": prev_hash,
+        }
+        digest = hashlib.sha256((prev_hash + "|" + _canonical_json(payload)).encode("utf-8")).hexdigest()
+        payload["hash"] = digest
+        self.store.conn.execute(
+            "INSERT INTO audit_log(audit_id, record_json, prev_hash, hash) VALUES (?, ?, ?, ?)",
+            (audit_id, json.dumps(payload, ensure_ascii=False), prev_hash, digest),
+        )
+        return audit_id
+
+    def get_audit_log(self, limit: int = 100) -> list[AuditRecord]:
+        rows = self.store.conn.execute(
+            "SELECT record_json FROM audit_log ORDER BY seq ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        records = []
+        for r in rows:
+            d = json.loads(r["record_json"])
+            records.append(
+                AuditRecord(
+                    audit_id=d["auditId"],
+                    timestamp=d["timestamp"],
+                    actor_id=d["actorId"],
+                    roles=d["roles"],
+                    action_api_name=d["actionApiName"],
+                    parameters=d["parameters"],
+                    mode=d["mode"],
+                    passed=d["passed"],
+                    failure_kind=d.get("failureKind"),
+                    errors=d.get("errors", []),
+                    edits=d.get("edits", []),
+                    prev_hash=d["prevHash"],
+                    hash=d["hash"],
+                )
+            )
+        return records
+
+    def verify_audit_chain(self) -> tuple[bool, list[str]]:
+        rows = self.store.conn.execute(
+            "SELECT seq, audit_id, record_json, prev_hash, hash FROM audit_log ORDER BY seq ASC"
+        ).fetchall()
+        errors: list[str] = []
+        expected_prev = "GENESIS"
+        for r in rows:
+            d = json.loads(r["record_json"])
+            if r["prev_hash"] != expected_prev or d.get("prevHash") != expected_prev:
+                errors.append(f"audit seq={r['seq']} ({r['audit_id']}) prev_hash 不连续")
+            stored_hash = d.pop("hash", None)
+            recomputed = hashlib.sha256(
+                (expected_prev + "|" + _canonical_json(d)).encode("utf-8")
+            ).hexdigest()
+            if stored_hash != recomputed or r["hash"] != recomputed:
+                errors.append(f"audit seq={r['seq']} ({r['audit_id']}) 内容哈希校验失败（疑似被篡改）")
+            expected_prev = r["hash"]
+        return (not errors), errors

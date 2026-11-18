@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from ontology_agent.contracts import accept_monotonic_repair
-from ontology_agent.eval import evaluate_against_gold
-from ontology_agent.io import load_ontology, ontology_from_data, ontology_to_data
-from ontology_agent.offline import FakeLLM
-from ontology_agent.pipeline import run_build
-from ontology_agent.sources import split_segments
+from ontology_agent.builder import accept_monotonic_repair
+from ontology_agent.builder import evaluate_against_gold
+from ontology_agent.schema import load_ontology, ontology_from_data, ontology_to_data
+from ontology_agent.llm import FakeLLM
+from ontology_agent.builder import run_build
+from ontology_agent.builder import split_segments
 
 BENCHMARKS_DIR = Path(__file__).resolve().parents[1] / "ontology_agent" / "benchmarks"
 

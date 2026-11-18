@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from ontology_agent.executor import ActionExecutor
-from ontology_agent.io import load_ontology, ontology_from_data, ontology_to_data
-from ontology_agent.storage import (Actor, ConflictError, DataSourceBinding,
+from ontology_agent.runtime import ActionExecutor
+from ontology_agent.schema import load_ontology, ontology_from_data, ontology_to_data
+from ontology_agent.runtime import (Actor, ConflictError, DataSourceBinding,
                                     ObjectStore, PermissionDeniedError,
                                     SchemaEvolutionError)
 

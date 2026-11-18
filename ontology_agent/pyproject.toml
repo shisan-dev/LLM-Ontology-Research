@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontology-agent"
+version = "0.1.0"
+description = "Palantir-style three-layer executable OntologyAgent (Semantic / Kinetic / Dynamic)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2,<3",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+]
+
+[project.optional-dependencies]
+agent = ["mcp>=1,<2"]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "mcp>=1,<2"]
+
+[project.scripts]
+ontology-agent = "ontology_agent.app:cli_main"
+ontology-workbench = "ontology_agent.app:workbench_main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ontology_agent*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+ontology_agent = [
+    "benchmarks/*/*.md",
+    "benchmarks/*/*.json",
+    "benchmarks/*/fake_responses/*.json",
+    "static/workbench/*.html",
+    "static/workbench/*.css",
+    "static/workbench/*.js",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
