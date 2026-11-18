@@ -657,7 +657,7 @@
         goal,
         actorId: actor.actorId,
         roles: actor.roles,
-        provider: $('build-provider').value || 'aliyun',
+        provider: $('build-provider').value || 'qianwen',
         model: $('build-model').value.trim() || 'deepseek-v4.1-flash',
         apiKey: $('build-api-key').value.trim() || null,
       });

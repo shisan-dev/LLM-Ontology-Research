@@ -9,6 +9,10 @@ import urllib.request
 from pathlib import Path
 
 PROVIDERS = {
+    "qianwen": {
+        "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+        "thinking": "enable_thinking_false",
+    },
     "aliyun": {
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "thinking": "enable_thinking_false",
@@ -224,7 +228,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-DEFAULT_PROVIDER = "aliyun"
+DEFAULT_PROVIDER = "qianwen"
 DEFAULT_MODEL = "deepseek-v4.1-flash"
 PREFS = Path.home() / "Library/Application Support/OntologyStudio/preferences.json"
 
@@ -268,7 +272,7 @@ def read_prefs() -> tuple[str, str]:
 
 def get_api_key(provider: str | None = None) -> tuple[str, str]:
     """Resolve env -> macOS Keychain -> interactive prompt without persisting secrets."""
-    if provider == "aliyun" and os.environ.get("DASHSCOPE_API_KEY"):
+    if provider in ("aliyun", "qianwen") and os.environ.get("DASHSCOPE_API_KEY"):
         return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
     if os.environ.get("ONTOGPT_API_KEY"):
         return os.environ["ONTOGPT_API_KEY"], "环境变量 ONTOGPT_API_KEY"
