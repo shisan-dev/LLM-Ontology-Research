@@ -189,8 +189,8 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .metric { padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.metric span { font-size: 0.8rem; color: #68798b; }
-.metric strong { font-size: 1.15rem; color: #243f4f; }
+.metric span { font-size: 0.8rem; color: #68798b; white-space: nowrap; }
+.metric strong { font-size: 1.12rem; color: #243f4f; white-space: nowrap; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .error-banner {
   display: flex; justify-content: space-between; align-items: center;

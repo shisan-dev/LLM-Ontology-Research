@@ -264,10 +264,10 @@
         const p = pos[ot.apiName];
         const sel = state.selectedType === ot.apiName ? 'selected' : '';
         return `<g class="graph-node ${sel}" data-ot="${esc(ot.apiName)}" tabindex="0">
-          <rect x="${p.x - 86}" y="${p.y - 30}" width="172" height="60" rx="13"/>
-          <circle cx="${p.x - 68}" cy="${p.y - 7}" r="4.5" class="node-dot"/>
-          <text x="${p.x - 56}" y="${p.y - 3}" class="node-title">${esc(ot.displayName)}</text>
-          <text x="${p.x - 68}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · ${esc(ot.primaryKey)}</text>
+          <rect x="${p.x - 94}" y="${p.y - 30}" width="188" height="60" rx="13"/>
+          <circle cx="${p.x - 76}" cy="${p.y - 7}" r="4.5" class="node-dot"/>
+          <text x="${p.x - 64}" y="${p.y - 3}" class="node-title">${esc(ot.displayName)}</text>
+          <text x="${p.x - 76}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · ${esc(ot.primaryKey)}</text>
         </g>`;
       })
       .join('');
