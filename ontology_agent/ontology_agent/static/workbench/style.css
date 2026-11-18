@@ -188,9 +188,9 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 .json-pre { max-height: 540px; overflow: auto; background: #1e293b; color: #e2e8f0; padding: 14px; border-radius: 12px; }
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-.metric { padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.metric span { font-size: 0.8rem; color: #68798b; white-space: nowrap; }
-.metric strong { font-size: 1.12rem; color: #243f4f; white-space: nowrap; }
+.metric { padding: 9px 14px; }
+.metric span { display: block; font-size: 0.78rem; color: #68798b; white-space: nowrap; }
+.metric strong { display: block; font-size: 1.18rem; color: #243f4f; margin-top: 2px; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .error-banner {
   display: flex; justify-content: space-between; align-items: center;
