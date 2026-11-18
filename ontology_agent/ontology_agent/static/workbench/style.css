@@ -201,7 +201,7 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 }
 .error-banner button { border: none; background: transparent; font-size: 1.2rem; }
 .proposals-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
 .ws-card {
   text-align: left; width: 100%; padding: 14px 16px; border-radius: 14px;
   background: rgba(255, 255, 255, .86); border: 1px solid #dbe4ec;
