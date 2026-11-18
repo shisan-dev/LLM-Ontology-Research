@@ -187,10 +187,10 @@ tr:hover td { background: rgba(236, 246, 242, .45); }
 .audit-item { padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; margin-top: 8px; }
 .json-pre { max-height: 540px; overflow: auto; background: #1e293b; color: #e2e8f0; padding: 14px; border-radius: 12px; }
 
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.metric { padding: 12px 16px; }
-.metric span { display: block; font-size: 0.78rem; color: #68798b; }
-.metric strong { font-size: 1.25rem; color: #243f4f; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.metric { padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.metric span { font-size: 0.8rem; color: #68798b; }
+.metric strong { font-size: 1.15rem; color: #243f4f; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .error-banner {
   display: flex; justify-content: space-between; align-items: center;

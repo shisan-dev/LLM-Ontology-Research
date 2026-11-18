@@ -31,10 +31,6 @@
       <label for="actor-id">操作身份 (Actor ID)</label>
       <input id="actor-id" type="text" value="E-SR1" placeholder="如 E-SR1 / DISP-1">
     </div>
-
-    <div class="sidebar-foot">
-      <div class="foot-note">证据可追溯 · 规则零 eval · 审计可校验</div>
-    </div>
   </aside>
 
   <main class="main">
@@ -124,12 +120,18 @@
 
       <!-- Page: Ontology Workbench -->
       <section id="page-model">
+        <div class="metrics" id="metrics-bar">
+          <div class="glass-card metric"><span>对象 / 关系</span><strong id="m-sem">—</strong></div>
+          <div class="glass-card metric"><span>动作 / 提交条件</span><strong id="m-kin">—</strong></div>
+          <div class="glass-card metric"><span>未形式化规则</span><strong id="m-unf">—</strong></div>
+          <div class="glass-card metric"><span>模型调用 / 审计条数</span><strong id="m-aud">—</strong></div>
+        </div>
+
         <div class="model-layout">
           <section class="glass-card model-panel">
             <div class="panel-head panel-head-row">
               <div class="panel-title-wrap">
                 <h2>本体模型</h2>
-                <span class="pill" id="model-summary-pill">8 对象 · 8 关系 · 8 动作</span>
               </div>
               <div class="tabs" id="tabs">
                 <button type="button" data-tab="graph" class="active">关系图</button>
@@ -215,13 +217,6 @@
               <p class="muted">点击关系图节点或选择动作查看详情。</p>
             </div>
           </aside>
-        </div>
-
-        <div class="metrics" id="metrics-bar">
-          <div class="glass-card metric"><span>对象 / 关系</span><strong id="m-sem">—</strong></div>
-          <div class="glass-card metric"><span>动作 / 提交条件</span><strong id="m-kin">—</strong></div>
-          <div class="glass-card metric"><span>未形式化规则</span><strong id="m-unf">—</strong></div>
-          <div class="glass-card metric"><span>模型调用 / 审计条数</span><strong id="m-aud">—</strong></div>
         </div>
       </section>
     </div>

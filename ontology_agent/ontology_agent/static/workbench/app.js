@@ -129,8 +129,6 @@
 
     $('ws-title').textContent = state.ws.title;
     $('mode-pill').textContent = `${state.ws.mode} · v${ont.version}`;
-    $('model-summary-pill').textContent =
-      `${(ont.objectTypes || []).length} 对象 · ${(ont.linkTypes || []).length} 关系 · ${(ont.actionTypes || []).length} 动作`;
 
     const roleSel = $('actor-role');
     roleSel.innerHTML =
@@ -176,71 +174,100 @@
     const lts = ont.linkTypes || [];
     const n = ots.length;
     const w = 960;
-    const h = n <= 6 ? 500 : 580;
+    const h = n <= 6 ? 480 : 530;
     const pos = {};
 
     const cx = w / 2;
     const cy = h / 2;
-    const rx = n <= 4 ? 260 : 340;
-    const ry = n <= 4 ? 140 : 195;
-    ots.forEach((ot, i) => {
-      if (n === 1) {
-        pos[ot.apiName] = { x: cx, y: cy };
-      } else {
+    if (n === 1) {
+      pos[ots[0].apiName] = { x: cx, y: cy };
+    } else if (n >= 5) {
+      // Hub-centered radial layout so high-degree central nodes avoid cross-canvas spaghetti
+      const deg = {};
+      ots.forEach((o) => { deg[o.apiName] = 0; });
+      lts.forEach((l) => {
+        deg[l.sourceObjectType] = (deg[l.sourceObjectType] || 0) + 1;
+        deg[l.targetObjectType] = (deg[l.targetObjectType] || 0) + 1;
+      });
+      const hub = [...ots].sort((a, b) => deg[b.apiName] - deg[a.apiName])[0];
+      pos[hub.apiName] = { x: cx, y: cy };
+      const ring = ots.filter((o) => o.apiName !== hub.apiName);
+      const rx = 355;
+      const ry = 190;
+      ring.forEach((ot, i) => {
+        const angle = (2 * Math.PI * i) / ring.length - Math.PI / 2;
+        pos[ot.apiName] = {
+          x: Math.round(cx + Math.cos(angle) * rx),
+          y: Math.round(cy + Math.sin(angle) * ry),
+        };
+      });
+    } else {
+      const rx = 260;
+      const ry = 140;
+      ots.forEach((ot, i) => {
         const angle = (2 * Math.PI * i) / n - Math.PI / 2;
         pos[ot.apiName] = {
           x: Math.round(cx + Math.cos(angle) * rx),
           y: Math.round(cy + Math.sin(angle) * ry),
         };
-      }
-    });
+      });
+    }
 
     const pairCount = {};
-    const edgesSvg = lts
-      .map((lt) => {
-        const a = pos[lt.sourceObjectType];
-        const b = pos[lt.targetObjectType];
-        if (!a || !b) return '';
-        const pairKey = [lt.sourceObjectType, lt.targetObjectType].sort().join('::');
-        const idx = pairCount[pairKey] || 0;
-        pairCount[pairKey] = idx + 1;
-        const curveOffset = (idx % 2 === 0 ? 1 : -1) * Math.ceil(idx / 2) * 34;
+    const edgePaths = [];
+    const edgePills = [];
+    lts.forEach((lt) => {
+      const a = pos[lt.sourceObjectType];
+      const b = pos[lt.targetObjectType];
+      if (!a || !b) return;
+      const pairKey = [lt.sourceObjectType, lt.targetObjectType].sort().join('::');
+      const idx = pairCount[pairKey] || 0;
+      pairCount[pairKey] = idx + 1;
+      const curveOffset = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 42;
 
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const nx = -dy / dist;
-        const ny = dx / dist;
-        const mx = (a.x + b.x) / 2 + nx * curveOffset;
-        const my = (a.y + b.y) / 2 + ny * curveOffset;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const ctrlX = (a.x + b.x) / 2 + nx * curveOffset;
+      const ctrlY = (a.y + b.y) / 2 + ny * curveOffset;
 
-        const pad = 42;
-        const ex = b.x - (dx / dist) * pad;
-        const ey = b.y - (dy / dist) * (pad * 0.72);
-        const hi =
-          state.selectedType === lt.sourceObjectType || state.selectedType === lt.targetObjectType
-            ? 'highlighted'
-            : '';
-        const txt = `${lt.forwardName} (${formatCard(lt.cardinality)})`;
-        const boxW = Math.max(88, txt.length * 6.8 + 16);
+      // Clip line cleanly at node box boundary
+      const sx = a.x + (dx / dist) * 48;
+      const sy = a.y + (dy / dist) * 32;
+      const ex = b.x - (dx / dist) * 52;
+      const ey = b.y - (dy / dist) * 34;
 
-        return `<g>
-          <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${ex} ${ey}" class="edge-line ${hi}" marker-end="url(#arrow)"/>
-          <rect x="${mx - boxW / 2}" y="${my - 11}" width="${boxW}" height="22" rx="6" class="edge-pill"/>
-          <text x="${mx}" y="${my + 4}" text-anchor="middle" class="edge-label">${esc(txt)}</text>
-        </g>`;
-      })
-      .join('');
+      // Quadratic Bezier midpoint at t=0.5
+      const lx = Math.round(0.25 * sx + 0.5 * ctrlX + 0.25 * ex);
+      const ly = Math.round(0.25 * sy + 0.5 * ctrlY + 0.25 * ey);
+
+      const hi =
+        state.selectedType === lt.sourceObjectType || state.selectedType === lt.targetObjectType
+          ? 'highlighted'
+          : '';
+      const txt = `${lt.forwardName} (${formatCard(lt.cardinality)})`;
+      const boxW = Math.max(84, txt.length * 6.5 + 14);
+
+      edgePaths.push(
+        `<path d="M ${sx} ${sy} Q ${ctrlX} ${ctrlY} ${ex} ${ey}" class="edge-line ${hi}" marker-end="url(#arrow)"/>`
+      );
+      edgePills.push(
+        `<g><rect x="${lx - boxW / 2}" y="${ly - 10}" width="${boxW}" height="20" rx="6" class="edge-pill"/>` +
+        `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" class="edge-label">${esc(txt)}</text></g>`
+      );
+    });
 
     const nodesSvg = ots
       .map((ot) => {
         const p = pos[ot.apiName];
         const sel = state.selectedType === ot.apiName ? 'selected' : '';
         return `<g class="graph-node ${sel}" data-ot="${esc(ot.apiName)}" tabindex="0">
-          <rect x="${p.x - 88}" y="${p.y - 31}" width="176" height="62" rx="13"/>
-          <circle cx="${p.x - 70}" cy="${p.y - 8}" r="4.5" class="node-dot"/>
-          <text x="${p.x - 58}" y="${p.y - 4}" class="node-title">${esc(ot.displayName)}</text>
-          <text x="${p.x - 70}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · ${esc(ot.primaryKey)}</text>
+          <rect x="${p.x - 86}" y="${p.y - 30}" width="172" height="60" rx="13"/>
+          <circle cx="${p.x - 68}" cy="${p.y - 7}" r="4.5" class="node-dot"/>
+          <text x="${p.x - 56}" y="${p.y - 3}" class="node-title">${esc(ot.displayName)}</text>
+          <text x="${p.x - 68}" y="${p.y + 15}" class="node-sub">${esc(ot.apiName)} · ${esc(ot.primaryKey)}</text>
         </g>`;
       })
       .join('');
@@ -255,8 +282,9 @@
         </marker>
       </defs>
       <rect width="${w}" height="${h}" fill="url(#dotgrid)"/>
-      ${edgesSvg}
+      ${edgePaths.join('')}
       ${nodesSvg}
+      ${edgePills.join('')}
     </svg>`;
 
     $('graph-canvas').querySelectorAll('.graph-node').forEach((g) => {
