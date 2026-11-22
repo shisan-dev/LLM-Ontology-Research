@@ -1,4 +1,10 @@
-# LLM Ontology Research
+# LLM Ontology Research (Archived Baseline Repository)
+
+> **仓库归档说明（2026-11-22）**：本仓库已于标签 `archive-2026-11-22` 完成阶段归档。旧代码基线（`cq2linkml/`、`api-ontology/`、`automatic-KG-creation-with-LLM/`、`cloud-reproduction/`）已统一移至 [`archive/`](archive/README.md)，原始实验结果与证据（`api-results/`、`本体构建/`、`reports/`、`docs/`）完整保留未删除。
+>
+> 最新主线 **Palantir 风格三层可执行本体与智能体（OntologyAgent）** 已独立拆分至新仓库：
+> - 本地目录：`/Users/a1/coding/ontology-agent-palantir`
+> - GitHub：https://github.com/shisan-dev/ontology-agent-palantir
 
 从自定义文本生成带证据的能力问题（CQ）、本体结构与实例关系，并导出 LinkML 和 OWL/Turtle。
 
@@ -89,3 +95,13 @@ OWL/RDF/XML 导出已有实现，但旧历史任务可能缺少 `.owl` 产物；
 GitHub Actions 在 push、PR 和手动触发时检查正式 Python 测试、Node 检查、独立浏览器交互和 wheel 安装。CI 不调用真实模型，也不依赖本机历史；通过仅表示软件回归检查通过，不代表本体语义准确率。
 
 维护入口：[文档索引](docs/README.md)、[脚本用途](scripts/README.md)、[实验结果保留规则](docs/results-policy.md)。历史提示词用于追溯，不能替代当前源码与测试。
+
+## 实验与汇报归档（2026-10-24）
+
+本阶段标记为 **`2026-10-24-baseline-v1`：已完成实验与材料的本地归档基线**。旧报告、PPT、原始响应和失败记录保留，后续研究另建版本。
+
+- [材料与版本总索引](reports/group-meeting/README.md)：6个正式实验节点（E01—E06）与E07保守合并开发对照、试跑及原因审计、科研节点（R01—R05）的执行状态，以及最新42页Word、现有67页PPT、数据表和原始证据入口。
+- [最新CQ4OE对照说明](reports/group-meeting/2026-10-24-CQ4OE原版A对照/README.md)：原版A领域适配版与新架构的比较、指标边界及局限。
+- [下一阶段科研方案](docs/research/2026-10-24-coverage-and-repair-roadmap.md)：以CQ需求覆盖检查与局部补全为研究主线；[独立实验E06](本体构建/全局规划消融实验/README.md)已完成全量E06和保守合并E07，原样/统一标签、失败、成本与开发结果均已归档。
+
+当前结果未证明新架构整体F1优于原版A；67页PPT尚未加入最新CQ4OE原版A对照，补充结果见34页Word第29页起。归档清单记录文件SHA256，不代表已经提交Git或完成异地备份。

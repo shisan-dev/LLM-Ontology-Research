@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from pydantic import ValidationError
 from . import prompts
 from .generation import _call_with_retries
 from .llm import LLMClient
@@ -34,16 +35,16 @@ def extract_instances_direct_llm(
     base = "extract"
 
     def build(attempt, previous, errors):
+        original = prompts.EXTRACT_PROMPT.format(
+            ontology_summary=ontology_summary, text=text)
         if attempt == 1:
-            return prompts.EXTRACT_PROMPT.format(
-                ontology_summary=ontology_summary, text=text)
-        return prompts.TBOX_RETRY_PROMPT.replace(
-            "{cq}", "抽取实例和关系") \
-            .replace("{segments_text}", text) \
-            .replace("{previous}", previous) \
-            .replace("{errors}", "\n".join(errors))
+            return original
+        # 重试仍执行实例抽取，保留本体与 entities/relations 契约。
+        return (original + "\n\n上一次输出未通过校验，请修正以下错误：\n"
+                + "\n".join(errors) + "\n上一次输出：\n" + previous
+                + "\n再次输出包含 entities 和 relations 的 JSON 对象，不要输出本体片段。")
 
-    def validate(raw):
+    def validate_payload(raw):
         import json
         errors = []
         try:
@@ -61,6 +62,8 @@ def extract_instances_direct_llm(
         # 验证 entities
         entities_raw = obj.get("entities", [])
         relations_raw = obj.get("relations", [])
+        if not isinstance(entities_raw, list) or not isinstance(relations_raw, list):
+            return None, ["entities 和 relations 必须是 JSON 数组。"]
         if not entities_raw:
             return None, ["entities 数组为空，至少要抽取一个实体。"]
         entities = []
@@ -73,6 +76,9 @@ def extract_instances_direct_llm(
                 errors.append(f"entities[{i}] 缺少 entity_id")
                 continue
             attrs_raw = e_raw.get("attributes", [])
+            if not isinstance(attrs_raw, list):
+                errors.append(f"entities[{i}].attributes 必须是 JSON 数组")
+                continue
             attrs = []
             for j, a_raw in enumerate(attrs_raw):
                 if not isinstance(a_raw, dict):
@@ -120,6 +126,14 @@ def extract_instances_direct_llm(
             entities=entities, relations=relations,
             extraction_backend="direct_llm",
         ), []
+
+    def validate(raw):
+        try:
+            return validate_payload(raw)
+        except ValidationError as exc:
+            # Pydantic 字段错误交给已有的有界反馈重试，不逃逸成阶段异常。
+            return None, [f"字段 {' -> '.join(map(str, e['loc']))}：{e['msg']}"
+                          for e in exc.errors(include_url=False, include_input=False)]
 
     result, history = _call_with_retries(client, build, validate,
                                          out_dir, base, retries)
