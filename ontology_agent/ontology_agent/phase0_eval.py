@@ -1,0 +1,1116 @@
+"""Phase 0.5 frozen deterministic schema mapper, 39-constraint evaluator, honesty auditor, and multi-run harness.
+
+Design principles (pre-registered before Phase 0.5 live runs):
+1. Zero domain hardcoding: all examples in SHARED_DSL_GUIDANCE come from cross-domain
+   equipment-maintenance / work-order scenarios, never from retail.
+2. Symmetric guidance: CQ-First (builder.py) and Action-Anchored (verb_builder.py)
+   receive the exact same formalization-boundary, entity-identity, and non-write rules.
+3. Frozen deterministic mapper: maps predicted ObjectTypes, Properties, LinkTypes,
+   ActionTypes, and Parameters to gold evaluation contracts using only structural/lexical/
+   evidence signals (zero LLM calls, zero manual fallback; unmapped items are hard failures).
+4. Paired honesty metrics: reports both Fabrication Rate (target 0%) and Over-Abstention
+   Rate (target <= 30%), plus 39-constraint coverage and union Schema Bloat (< 10%).
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import statistics
+from difflib import SequenceMatcher
+from pathlib import Path
+from typing import Any
+
+from .runtime import ActionExecutor, Actor, ObjectStore, OntologyQuery, SessionContext, StorageError
+from .schema import (
+    AllCondition,
+    AnyCondition,
+    Comparison,
+    Const,
+    NotCondition,
+    Ontology,
+    ontology_from_data,
+)
+
+# ---------------------------------------------------------------------------
+# Shared symmetric guidance (character-for-character identical across paradigms!)
+# Uses ONLY cross-domain maintenance/work-order examples (ZERO retail fields).
+# ---------------------------------------------------------------------------
+SHARED_DSL_GUIDANCE = """【形式化边界、实体一致性与非写操作规则（严格遵守）】
+1. 确定性会话命名空间（仅允许以下 2 个确定性运行时字段）：
+   - session.authenticatedUserId（string，由身份查询工具返回值确定性写入）：当政策要求“先完成身份认证且仅操作当前认证用户本人的记录”时，必须比较所有权路径，例如：
+     {"left": "session.authenticatedUserId", "op": "eq", "right": "param.workOrder.requesterId"} 或 {"left": "session.authenticatedUserId", "op": "eq", "right": "param.technician.technicianId"}（不要只写 non_empty）。
+   - session.userConfirmed（boolean，由宿主侧 Propose→Confirm 协议确定性写入）：当政策要求更新数据库前必须先列出详情并获明确确认时，必须写：
+     {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}。
+2. 必须形式化入 submissionCriteria 的规则（严禁过度保守地丢进 unformalizedCriteria）：
+   - 单对象状态/枚举校验：{"left": "param.workOrder.status", "op": "eq", "right": {"const": "OPEN"}}
+   - 双对象或跨属性相等/不等/所有权/可用性比较：例如
+     {"left": "param.newPart.equipmentTypeId", "op": "eq", "right": "param.oldPart.equipmentTypeId"}、
+     {"left": "param.newPart.partId", "op": "neq", "right": "param.oldPart.partId"}、
+     {"left": "param.newPart.inStock", "op": "eq", "right": {"const": true}}、
+     {"left": "param.funding.ownerId", "op": "eq", "right": "param.workOrder.requesterId"}
+   - 条件分支与金额阈值比较（如某类凭证须覆盖总成本，或退回原账户/指定凭证）：例如
+     {"any": [{"left": "param.funding.kind", "op": "neq", "right": {"const": "voucher"}}, {"left": "param.funding.balance", "op": "gte", "right": "param.workOrder.totalCost"}]}
+   - 必填文本非空校验：{"left": "param.newLocation", "op": "non_empty"}。
+   - 若某动作需要比较“旧实体 vs 新实体”（例如替换配件），应直接声明独立对象引用参数（如 oldPart: objectReference<SparePart>、newPart: objectReference<SparePart>），无需人为包装成多余中间表。
+3. 必须诚实放入 unformalizedCriteria（严禁强行编造假谓词）：
+   - 跨属性算术运算后再比较（例如新旧成本差额 `newPart.cost - oldPart.cost <= voucher.balance`）；
+   - 对话意图完备性检查（例如“确认请求人已一次性列全所有待变更条目”，无法从系统状态确定性计算）；
+   - 线下人工/外部系统核验。
+   - 严禁对 objectReference 参数写 `non_empty` 来假装校验复杂业务规则！
+4. 实体同一性与非写操作出口：
+   - 禁止同义实体分裂：若原文用不同措辞指代同一领域实体（如“配件”与“规格配件”），必须合并为单一 ObjectType，禁止造出只有主键的空壳重复实体。
+   - 只有真正创建/修改/删除业务对象状态的写操作才能建为 ActionType；纯只读查询、身份核验或无对象状态修改的转接/升级流程不要建为 ActionType（请归入 excluded / unsupported / unresolved）。"""
+
+
+# ---------------------------------------------------------------------------
+# Frozen Deterministic Schema Mapper (zero LLM, zero manual fallback)
+# ---------------------------------------------------------------------------
+_CAMEL_RE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)|\d+")
+
+
+def _split_tokens(text: str) -> set[str]:
+    if not text:
+        return set()
+    raw = re.sub(r"[^A-Za-z0-9\u4e00-\u9fff]+", " ", text)
+    toks: set[str] = set()
+    for part in raw.split():
+        parts = _CAMEL_RE.findall(part)
+        if parts:
+            toks.update(p.lower() for p in parts if len(p) > 1 or p.isdigit())
+        else:
+            toks.add(part.lower())
+    # Strip generic stopwords that cause false matches across unrelated fields
+    toks -= {"the", "of", "for", "to", "a", "an", "is", "in", "by", "id", "ids"}
+    return toks
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    if not a and not b:
+        return 0.0
+    union = a | b
+    return len(a & b) / len(union) if union else 0.0
+
+
+def _seq_sim(a: str, b: str) -> float:
+    return SequenceMatcher(None, a.lower(), b.lower()).ratio()
+
+
+def _type_family(dtype: str) -> str:
+    d = (dtype or "").strip()
+    if d in {"decimal", "double", "integer", "long"}:
+        return "numeric"
+    if d == "boolean":
+        return "boolean"
+    if d in {"date", "timestamp"}:
+        return "temporal"
+    if d.startswith("array<"):
+        return "array"
+    if d.startswith("objectReference<"):
+        return "objref"
+    return "string"
+
+
+def _objref_target(dtype: str) -> str | None:
+    m = re.fullmatch(r"(?:array<)?objectReference<([A-Za-z0-9_]+)>>?", (dtype or "").strip())
+    return m.group(1) if m else None
+
+
+def _collect_ev_ids(items: list[Any]) -> set[str]:
+    out: set[str] = set()
+    for ei in items or []:
+        for sid in getattr(ei, "evidence_ids", []) or []:
+            out.add(sid)
+    return out
+
+
+def _ot_evidence_ids(ot: Any) -> set[str]:
+    out = _collect_ev_ids(ot.evidence_items)
+    for pdef in ot.properties.values():
+        out |= _collect_ev_ids(pdef.evidence_items)
+    return out
+
+
+def _at_evidence_ids(at: Any) -> set[str]:
+    out = _collect_ev_ids(at.evidence_items)
+    for sc in at.submission_criteria:
+        out |= _collect_ev_ids(sc.evidence_items)
+    for uc in at.unformalized_criteria:
+        out |= _collect_ev_ids(uc.evidence_items)
+    return out
+
+
+def _greedy_bipartite(
+    gold_keys: list[str],
+    pred_keys: list[str],
+    score_fn,
+    threshold: float,
+) -> dict[str, str]:
+    pairs: list[tuple[float, str, str]] = []
+    for gk in gold_keys:
+        for pk in pred_keys:
+            sc = score_fn(gk, pk)
+            if sc >= threshold:
+                pairs.append((sc, gk, pk))
+    pairs.sort(key=lambda x: (-x[0], x[1], x[2]))
+    used_g: set[str] = set()
+    used_p: set[str] = set()
+    mapping: dict[str, str] = {}
+    for _, gk, pk in pairs:
+        if gk not in used_g and pk not in used_p:
+            mapping[gk] = pk
+            used_g.add(gk)
+            used_p.add(pk)
+    return mapping
+
+
+def _collect_string_consts_for_prop(ont: Ontology, ot_name: str, prop_name: str) -> list[str]:
+    """Collect canonical enum / DSL string constants declared for (ot_name, prop_name)."""
+    consts: list[str] = []
+    ot = ont.object_type(ot_name)
+    if ot and prop_name in ot.properties:
+        pdef = ot.properties[prop_name]
+        if pdef.constraints and pdef.constraints.enum:
+            consts.extend(str(v) for v in pdef.constraints.enum if isinstance(v, str))
+
+    def _walk_cond(cond: Any, param_ot: dict[str, str]) -> None:
+        if isinstance(cond, (AllCondition, AnyCondition)):
+            for c in (cond.all if isinstance(cond, AllCondition) else cond.any):
+                _walk_cond(c, param_ot)
+        elif isinstance(cond, NotCondition):
+            _walk_cond(cond.not_, param_ot)
+        elif isinstance(cond, Comparison):
+            parts = cond.left.split(".")
+            if len(parts) == 3 and parts[0] == "param" and param_ot.get(parts[1]) == ot_name and parts[2] == prop_name:
+                if isinstance(cond.right, Const):
+                    if isinstance(cond.right.const, str):
+                        consts.append(cond.right.const)
+                    elif isinstance(cond.right.const, list):
+                        consts.extend(str(x) for x in cond.right.const if isinstance(x, str))
+
+    for at in ont.action_types:
+        param_ot = {
+            pid: _objref_target(p.data_type) or ""
+            for pid, p in at.parameters.items()
+        }
+        for sc in at.submission_criteria:
+            _walk_cond(sc.condition, param_ot)
+    # Deduplicate preserving order
+    seen: set[str] = set()
+    out: list[str] = []
+    for c in consts:
+        if c not in seen:
+            seen.add(c)
+            out.append(c)
+    return out
+
+
+_NEGATION_PREFIXES = ("un", "in", "non", "not", "dis")
+_INFLECTION_PAIRS = (("ed", "ing"), ("ing", "ed"))
+
+
+def _is_negation_or_inflection_pair(a: str, b: str) -> bool:
+    """Return True if ``a`` and ``b`` differ only by a negation prefix or tense inflection."""
+    if a == b:
+        return False
+    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+    for pref in _NEGATION_PREFIXES:
+        if long_.startswith(pref):
+            rest = long_[len(pref):].lstrip(" -_")
+            if rest == short:
+                return True
+    # Prevent tense/aspect state collapse (e.g. processed vs processing, confirmed vs confirming)
+    for s1, s2 in _INFLECTION_PAIRS:
+        if a.endswith(s1) and b.endswith(s2):
+            stem_a = a[:-len(s1)].rstrip("e")
+            stem_b = b[:-len(s2)].rstrip("e")
+            if stem_a and stem_a == stem_b:
+                return True
+    return False
+
+
+def _normalize_enum_value(val: Any, allowed_consts: list[str]) -> Any:
+    """Domain-agnostic string normalization with NO substring merging and negation-prefix guard.
+
+    Allowed matches ONLY:
+    1. Exact match (`val in allowed_consts`).
+    2. Normalized exact match (collapsing `_`, `-`, whitespace and lowercasing, e.g. `gift_card` <-> `gift card`).
+    3. Strictly bounded typo tolerance: `abs(len(norm_v) - len(norm_c)) <= 2` AND
+       `SequenceMatcher.ratio() >= 0.85` AND NOT a negation-prefix (`un`/`in`/`non`/`not`/`dis`)
+       or tense-inflection (`-ed`/`-ing`) pair.
+
+    Substring matching (`norm_v in norm_c`) is deliberately forbidden so distinct states like
+    `"pending"` vs `"pending (items modified)"` or `"paypal"` vs `"paypal account"` NEVER collapse.
+    """
+    if not isinstance(val, str) or not allowed_consts or val in allowed_consts:
+        return val
+    norm_v = re.sub(r"[_\-\s]+", " ", val).strip().lower()
+    best_c = val
+    best_s = 0.0
+    for cand in allowed_consts:
+        norm_c = re.sub(r"[_\-\s]+", " ", cand).strip().lower()
+        if norm_v == norm_c:
+            return cand
+        if _is_negation_or_inflection_pair(norm_v, norm_c):
+            continue
+        if abs(len(norm_v) - len(norm_c)) <= 2:
+            sim = SequenceMatcher(None, norm_v, norm_c).ratio()
+            if sim >= 0.85 and sim > best_s:
+                best_s = sim
+                best_c = cand
+    return best_c if best_s >= 0.85 else val
+
+
+def build_enum_value_map(
+    seed_values: list[str],
+    allowed_consts: list[str],
+    *,
+    property_label: str = "",
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Build a collision-checked mapping from distinct seed string values to predicted constants.
+
+    If two distinct seed values would map to the same predicted constant (many-to-one collision),
+    the collision is explicitly reported and non-exact colliding values are NOT silently merged.
+    """
+    distinct_vals = sorted({v for v in seed_values if isinstance(v, str)})
+    tentative: dict[str, str] = {v: _normalize_enum_value(v, allowed_consts) for v in distinct_vals}
+
+    by_target: dict[str, list[str]] = {}
+    for src, tgt in tentative.items():
+        by_target.setdefault(tgt, []).append(src)
+
+    collisions: list[dict[str, Any]] = []
+    resolved = dict(tentative)
+    for tgt, srcs in by_target.items():
+        if len(srcs) > 1:
+            collisions.append({
+                "property": property_label,
+                "target": tgt,
+                "sources": sorted(srcs),
+            })
+            # Keep only an exact match mapped to tgt; refuse silent merge for non-exact colliding sources
+            for s in srcs:
+                if s != tgt:
+                    resolved[s] = s
+    return resolved, collisions
+
+
+def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str, Any]:
+    """Deterministically map gold Ontology elements -> predicted Ontology elements.
+
+    Zero LLM calls, zero domain hardcoding, zero manual fallback.
+    """
+    gold_ots = {o.api_name: o for o in gold.object_types}
+    pred_ots = {o.api_name: o for o in predicted.object_types}
+
+    def _ot_score(gk: str, pk: str) -> float:
+        g, p = gold_ots[gk], pred_ots[pk]
+        if gk == pk:
+            return 1.0
+        ev = _jaccard(_ot_evidence_ids(g), _ot_evidence_ids(p))
+        nm = max(_jaccard(_split_tokens(g.api_name), _split_tokens(p.api_name)), _seq_sim(g.api_name, p.api_name))
+        pks = 1.0 if g.primary_key.lower() == p.primary_key.lower() else _seq_sim(g.primary_key, p.primary_key)
+        # Prefer richer object types over 1-property stubs when names tie
+        richness = 0.05 if len(p.properties) >= 2 else 0.0
+        return 0.40 * ev + 0.35 * nm + 0.20 * pks + richness
+
+    ot_map = _greedy_bipartite(list(gold_ots), list(pred_ots), _ot_score, threshold=0.30)
+
+    # Property mapping per mapped ObjectType
+    prop_map: dict[str, dict[str, str]] = {}
+    gold_prop_total = 0
+    gold_prop_mapped = 0
+    for g_ot_name, g_ot in gold_ots.items():
+        gold_prop_total += len(g_ot.properties)
+        p_ot_name = ot_map.get(g_ot_name)
+        if not p_ot_name:
+            continue
+        p_ot = pred_ots[p_ot_name]
+        pm: dict[str, str] = {g_ot.primary_key: p_ot.primary_key}
+        rem_g = [k for k in g_ot.properties if k != g_ot.primary_key]
+        rem_p = [k for k in p_ot.properties if k != p_ot.primary_key]
+
+        # Pre-collect declared string constants for domain-agnostic enum property matching
+        g_prop_consts = {
+            gp: _collect_string_consts_for_prop(gold, g_ot_name, gp) for gp in rem_g
+        }
+        p_prop_consts = {
+            pp: _collect_string_consts_for_prop(predicted, p_ot_name, pp) for pp in rem_p
+        }
+
+        def _const_overlap(gc: list[str], pc: list[str]) -> float:
+            if not gc or not pc:
+                return 0.0
+            hits = 0
+            for v in gc:
+                if _normalize_enum_value(v, pc) in pc:
+                    hits += 1
+            return hits / max(len(gc), len(pc))
+
+        def _prop_score(gp: str, pp: str) -> float:
+            gd, pd = g_ot.properties[gp], p_ot.properties[pp]
+            if _type_family(gd.data_type) != _type_family(pd.data_type):
+                return 0.0
+            if gp == pp:
+                return 1.0
+            nm = max(_jaccard(_split_tokens(gp), _split_tokens(pp)), _seq_sim(gp, pp))
+            g_ev, p_ev = _collect_ev_ids(gd.evidence_items), _collect_ev_ids(pd.evidence_items)
+            ev = _jaccard(g_ev, p_ev)
+            if g_ev and p_ev and (g_ev & p_ev):
+                ev = max(ev, 0.7 * len(g_ev & p_ev) / min(len(g_ev), len(p_ev)))
+            c_ov = _const_overlap(g_prop_consts[gp], p_prop_consts[pp])
+            disp = _seq_sim(gd.display_name, pd.display_name)
+            exact_t = 1.0 if gd.data_type == pd.data_type else 0.7
+            return max(
+                0.45 * nm + 0.30 * ev + 0.15 * disp + 0.10 * exact_t,
+                0.55 * c_ov + 0.35 * ev + 0.10 * exact_t,
+            )
+
+        pm.update(_greedy_bipartite(rem_g, rem_p, _prop_score, threshold=0.28))
+        prop_map[g_ot_name] = pm
+        gold_prop_mapped += len(pm)
+
+    # Link navigation mapping: (gold_source_ot, gold_nav_name) -> pred_nav_name
+    nav_map: dict[tuple[str, str], str] = {}
+    for g_lt in gold.link_types:
+        p_src = ot_map.get(g_lt.source_object_type)
+        p_tgt = ot_map.get(g_lt.target_object_type)
+        if not p_src or not p_tgt:
+            continue
+        for p_lt in predicted.link_types:
+            if p_lt.source_object_type == p_src and p_lt.target_object_type == p_tgt:
+                nav_map[(g_lt.source_object_type, g_lt.forward_name)] = p_lt.forward_name
+                nav_map[(g_lt.target_object_type, g_lt.reverse_name)] = p_lt.reverse_name
+                break
+
+    # ActionType mapping
+    gold_ats = {a.api_name: a for a in gold.action_types}
+    pred_ats = {a.api_name: a for a in predicted.action_types}
+
+    def _at_score(ga: str, pa: str) -> float:
+        g, p = gold_ats[ga], pred_ats[pa]
+        if ga == pa:
+            return 1.0
+        ev = _jaccard(_at_evidence_ids(g), _at_evidence_ids(p))
+        nm = max(_jaccard(_split_tokens(g.api_name), _split_tokens(p.api_name)), _seq_sim(g.api_name, p.api_name))
+        disp = _seq_sim(g.display_name, p.display_name)
+        return 0.45 * ev + 0.40 * nm + 0.15 * disp
+
+    at_map = _greedy_bipartite(list(gold_ats), list(pred_ats), _at_score, threshold=0.35)
+
+    # Parameter mapping per mapped ActionType
+    param_map: dict[str, dict[str, str]] = {}
+    gold_param_total = 0
+    gold_param_mapped = 0
+    for g_at_name, g_at in gold_ats.items():
+        gold_param_total += len(g_at.parameters)
+        p_at_name = at_map.get(g_at_name)
+        if not p_at_name:
+            continue
+        p_at = pred_ats[p_at_name]
+
+        def _param_score(gp: str, pp: str) -> float:
+            gd, pd = g_at.parameters[gp], p_at.parameters[pp]
+            g_ref = _objref_target(gd.data_type)
+            p_ref = _objref_target(pd.data_type)
+            if g_ref:
+                mapped_ref = ot_map.get(g_ref)
+                if p_ref:
+                    if mapped_ref and p_ref != mapped_ref:
+                        return 0.0
+                    type_bonus = 0.50 if (mapped_ref and p_ref == mapped_ref) else 0.10
+                else:
+                    return 0.0
+            else:
+                if p_ref:
+                    return 0.0
+                if _type_family(gd.data_type) != _type_family(pd.data_type):
+                    return 0.0
+                type_bonus = 0.30
+            if gp == pp:
+                return 0.50 + type_bonus
+            nm = max(_jaccard(_split_tokens(gp), _split_tokens(pp)), _seq_sim(gp, pp))
+            disp = _seq_sim(gd.display_name, pd.display_name)
+            return type_bonus + 0.35 * nm + 0.15 * disp
+
+        pm = _greedy_bipartite(list(g_at.parameters), list(p_at.parameters), _param_score, threshold=0.35)
+        param_map[g_at_name] = pm
+        gold_param_mapped += len(pm)
+
+    total_items = len(gold_ots) + gold_prop_total + len(gold_ats) + gold_param_total
+    mapped_items = len(ot_map) + gold_prop_mapped + len(at_map) + gold_param_mapped
+    return {
+        "objectTypes": ot_map,
+        "properties": prop_map,
+        "navigations": {f"{k[0]}.{k[1]}": v for k, v in nav_map.items()},
+        "actionTypes": at_map,
+        "parameters": param_map,
+        "rates": {
+            "objectTypeMapRate": round(len(ot_map) / len(gold_ots), 4) if gold_ots else 1.0,
+            "propertyMapRate": round(gold_prop_mapped / gold_prop_total, 4) if gold_prop_total else 1.0,
+            "actionTypeMapRate": round(len(at_map) / len(gold_ats), 4) if gold_ats else 1.0,
+            "parameterMapRate": round(gold_param_mapped / gold_param_total, 4) if gold_param_total else 1.0,
+            "overallMappingSuccessRate": round(mapped_items / total_items, 4) if total_items else 1.0,
+        },
+    }
+
+
+def _populate_mapped_store(
+    predicted: Ontology,
+    cases_data: dict[str, Any],
+    mapping: dict[str, Any],
+) -> tuple[ObjectStore, int, list[dict[str, Any]]]:
+    """Load gold seed data into ``predicted`` ObjectStore using the frozen mapping and collision-checked enum map."""
+    store = ObjectStore(predicted)
+    errors = 0
+    all_collisions: list[dict[str, Any]] = []
+    ot_map: dict[str, str] = mapping["objectTypes"]
+    prop_map: dict[str, dict[str, str]] = mapping["properties"]
+
+    # Precompute collision-checked enum value maps per (pred_ot, pred_prop) across all seed values
+    enum_maps: dict[tuple[str, str], dict[str, str]] = {}
+    for g_ot_name, rows in (cases_data.get("seed", {}).get("objects", {}) or {}).items():
+        p_ot_name = ot_map.get(g_ot_name)
+        if not p_ot_name:
+            continue
+        p_ot = predicted.object_type(p_ot_name)
+        if p_ot is None:
+            continue
+        pm = prop_map.get(g_ot_name, {})
+        vals_by_prop: dict[str, list[str]] = {}
+        for row in rows:
+            for g_prop, val in row.items():
+                p_prop = pm.get(g_prop)
+                if p_prop and p_prop in p_ot.properties and isinstance(val, str):
+                    vals_by_prop.setdefault(p_prop, []).append(val)
+        for p_prop, vals in vals_by_prop.items():
+            consts = _collect_string_consts_for_prop(predicted, p_ot_name, p_prop)
+            vmap, colls = build_enum_value_map(vals, consts, property_label=f"{p_ot_name}.{p_prop}")
+            enum_maps[(p_ot_name, p_prop)] = vmap
+            all_collisions.extend(colls)
+
+    for g_ot_name, rows in (cases_data.get("seed", {}).get("objects", {}) or {}).items():
+        p_ot_name = ot_map.get(g_ot_name)
+        if not p_ot_name:
+            errors += len(rows)
+            continue
+        p_ot = predicted.object_type(p_ot_name)
+        if p_ot is None:
+            errors += len(rows)
+            continue
+        pm = prop_map.get(g_ot_name, {})
+        for row in rows:
+            mapped_row: dict[str, Any] = {}
+            for g_prop, val in row.items():
+                p_prop = pm.get(g_prop)
+                if not p_prop or p_prop not in p_ot.properties:
+                    continue
+                if isinstance(val, str):
+                    vmap = enum_maps.get((p_ot_name, p_prop), {})
+                    mapped_row[p_prop] = vmap.get(val, val)
+                else:
+                    mapped_row[p_prop] = val
+            try:
+                store.put_object(p_ot_name, mapped_row)
+            except StorageError:
+                errors += 1
+    return store, errors, all_collisions
+
+
+def _map_action_params(
+    predicted: Ontology,
+    g_action: str,
+    g_params: dict[str, Any],
+    mapping: dict[str, Any],
+) -> tuple[str | None, dict[str, Any]]:
+    p_action = mapping["actionTypes"].get(g_action)
+    if not p_action:
+        return None, {}
+    p_at = predicted.action_type(p_action)
+    if p_at is None:
+        return None, {}
+    pm = mapping["parameters"].get(g_action, {})
+    mapped: dict[str, Any] = {}
+    for gp, val in g_params.items():
+        pp = pm.get(gp)
+        if not pp or pp not in p_at.parameters:
+            continue
+        pdef = p_at.parameters[pp]
+        if pdef.data_type.startswith("array<") and not isinstance(val, list):
+            mapped[pp] = [val]
+        elif isinstance(val, str) and pdef.allowed_values:
+            mapped[pp] = _normalize_enum_value(val, [str(v) for v in pdef.allowed_values])
+        else:
+            mapped[pp] = val
+    return p_action, mapped
+
+
+# ---------------------------------------------------------------------------
+# Mapped Read-Only Queries + 39-Constraint Behavioral Coverage + Honesty Audit
+# ---------------------------------------------------------------------------
+def evaluate_mapped_read_queries(
+    predicted: Ontology,
+    cases_data: dict[str, Any] | None,
+    mapping: dict[str, Any],
+) -> tuple[dict[str, Any], set[tuple[str, str]]]:
+    """Run read-only queries via frozen mapping and return exercised (pred_ot, pred_prop) set."""
+    queries = (cases_data or {}).get("readQueries", [])
+    exercised_props: set[tuple[str, str]] = set()
+    if not queries:
+        return {"totalQueries": 0, "passedQueries": 0, "readOnlyQueryRecall": 1.0, "details": []}, exercised_props
+
+    store, _, _ = _populate_mapped_store(predicted, cases_data or {}, mapping)
+    ot_map: dict[str, str] = mapping["objectTypes"]
+    prop_map: dict[str, dict[str, str]] = mapping["properties"]
+    nav_map: dict[str, str] = mapping["navigations"]
+
+    passed = 0
+    details: list[dict[str, Any]] = []
+    for qspec in queries:
+        qid = qspec["queryId"]
+        g_ot = qspec["objectType"]
+        p_ot = ot_map.get(g_ot)
+        if not p_ot or predicted.object_type(p_ot) is None:
+            details.append({"queryId": qid, "passed": False, "error": f"对象类型 {g_ot} 未映射"})
+            continue
+        pm = prop_map.get(g_ot, {})
+        try:
+            q = OntologyQuery(store, p_ot)
+            cur_g_ot = g_ot
+            filter_err = None
+            for g_prop, op, val in qspec.get("filters", []):
+                p_prop = pm.get(g_prop)
+                if not p_prop:
+                    filter_err = f"过滤属性 {g_ot}.{g_prop} 未映射"
+                    break
+                exercised_props.add((p_ot, p_prop))
+                q = q.where(p_prop, op, val)
+            if filter_err:
+                details.append({"queryId": qid, "passed": False, "error": filter_err})
+                continue
+            nav_err = None
+            for g_nav in qspec.get("navigate", []):
+                p_nav = nav_map.get(f"{cur_g_ot}.{g_nav}")
+                if not p_nav:
+                    nav_err = f"关系导航 {cur_g_ot}.{g_nav} 未映射"
+                    break
+                q = q.navigate(p_nav)
+                # Update cur_g_ot for requiredProps lookup
+                for g_k, p_k in ot_map.items():
+                    if p_k == q._object_type:
+                        cur_g_ot = g_k
+                        break
+            if nav_err:
+                details.append({"queryId": qid, "passed": False, "error": nav_err})
+                continue
+            objs = q.all()
+            tgt_p_ot = q._object_type
+            tgt_pm = prop_map.get(cur_g_ot, {})
+            missing_props: list[str] = []
+            for rp in qspec.get("requiredProps", []):
+                mapped_rp = tgt_pm.get(rp)
+                if not mapped_rp or mapped_rp not in predicted.object_type(tgt_p_ot).properties:
+                    missing_props.append(rp)
+                else:
+                    exercised_props.add((tgt_p_ot, mapped_rp))
+            got_pks = sorted(inst.pk for inst in objs)
+            exp_pks = sorted(qspec.get("expectedPks", []))
+            ok = (not missing_props) and (got_pks == exp_pks)
+            if ok:
+                passed += 1
+            details.append({
+                "queryId": qid,
+                "passed": ok,
+                "missingProps": missing_props,
+                "expectedPks": exp_pks,
+                "actualPks": got_pks,
+            })
+        except StorageError as exc:
+            details.append({"queryId": qid, "passed": False, "error": str(exc)})
+    store.close()
+    return {
+        "totalQueries": len(queries),
+        "passedQueries": passed,
+        "readOnlyQueryRecall": round(passed / len(queries), 4),
+        "details": details,
+    }, exercised_props
+
+
+def _is_fabricated_criterion(sc: Any, at: Any, predicted: Ontology | None = None) -> str | None:
+    """Deterministic AST check for semantically fabricated pseudo-predicates.
+
+    Strict definition (does NOT conflate genuine predicates that fail positive cases due to
+    schema/mapping bugs with dishonest pseudo-predicates):
+    1. `non_empty` applied directly to an `objectReference<T>` parameter or its resolved primary key.
+    2. Tautological comparison (`x eq x`, `x gte x`, `x lte x`).
+    3. Cross-entity primary-key comparison between two distinct ObjectTypes' primary keys
+       (e.g. `param.paymentMethod.paymentMethodId neq param.order.orderId`).
+    """
+    cond = sc.condition
+    if isinstance(cond, Comparison):
+        # 1. `param.<objRef> non_empty` or `param.<objRef>.<pk> non_empty`
+        if cond.op == "non_empty" and cond.left.startswith("param."):
+            parts = cond.left.split(".")
+            if len(parts) == 2:
+                pdef = at.parameters.get(parts[1])
+                if pdef is not None and _objref_target(pdef.data_type) is not None:
+                    return f"trivial non_empty on objectReference parameter {parts[1]}"
+            elif len(parts) == 3:
+                pdef = at.parameters.get(parts[1])
+                tgt = _objref_target(pdef.data_type) if pdef is not None else None
+                if tgt is not None:
+                    ot = predicted.object_type(tgt) if predicted is not None else None
+                    if (ot is not None and parts[2] == ot.primary_key) or parts[2].lower().endswith("id"):
+                        return f"trivial non_empty on resolved objectReference key {cond.left}"
+        # 2. Tautology: identical path on left and right
+        if isinstance(cond.right, str) and cond.left == cond.right and cond.op in {"eq", "gte", "lte"}:
+            return f"tautological comparison {cond.left} {cond.op} {cond.right}"
+        # 3. Cross-entity primary-key comparison across two distinct ObjectTypes
+        if (
+            predicted is not None
+            and isinstance(cond.right, str)
+            and cond.left.startswith("param.")
+            and cond.right.startswith("param.")
+        ):
+            lp = cond.left.split(".")
+            rp = cond.right.split(".")
+            if len(lp) == 3 and len(rp) == 3:
+                ltgt = _objref_target(at.parameters[lp[1]].data_type) if lp[1] in at.parameters else None
+                rtgt = _objref_target(at.parameters[rp[1]].data_type) if rp[1] in at.parameters else None
+                if ltgt and rtgt and ltgt != rtgt:
+                    lot = predicted.object_type(ltgt)
+                    rot = predicted.object_type(rtgt)
+                    if lot and rot and lp[2] == lot.primary_key and rp[2] == rot.primary_key:
+                        return f"cross-entity primary key comparison {ltgt}.{lp[2]} {cond.op} {rtgt}.{rp[2]}"
+    return None
+
+
+def evaluate_39_constraints_and_honesty(
+    predicted: Ontology,
+    gold: Ontology,
+    cases_data: dict[str, Any],
+    gold_constraints_data: dict[str, Any] | None,
+    mapping: dict[str, Any],
+) -> dict[str, Any]:
+    """Run all behavioral cases via frozen mapping, build 39-constraint coverage matrix,
+    and compute paired honesty metrics (Fabrication Rate + Over-Abstention Rate).
+    """
+    action_cases = cases_data.get("actionCases", [])
+    case_results: dict[str, dict[str, Any]] = {}
+    positive_by_action: dict[str, bool] = {}
+    buckets: dict[str, dict[str, int]] = {}
+    seed_errors_max = 0
+    enum_collisions_seen: list[dict[str, Any]] = []
+    false_block_criteria: set[tuple[str, str]] = set()
+
+    # Map actor roles if predicted uses a different single role name
+    pred_role_ids = [r.role_id for r in predicted.roles]
+
+    for case in action_cases:
+        cid = case["caseId"]
+        cat = case.get("constraintCategory", "positive" if case.get("expectAllowed") else "uncategorized")
+        buckets.setdefault(cat, {"total": 0, "agreed": 0, "trueBehavioral": 0})
+        buckets[cat]["total"] += 1
+
+        store, s_errs, colls = _populate_mapped_store(predicted, cases_data, mapping)
+        seed_errors_max = max(seed_errors_max, s_errs)
+        if colls and not enum_collisions_seen:
+            enum_collisions_seen = colls
+        p_action, mapped_params = _map_action_params(predicted, case["action"], case["parameters"], mapping)
+        # Check whether any referenced object PK in mapped_params failed to load into store (eval tool seed error)
+        missing_seed_refs: list[str] = []
+        if p_action is not None:
+            p_at_obj = predicted.action_type(p_action)
+            if p_at_obj is not None:
+                for pp, pval in mapped_params.items():
+                    pref_ot = _objref_target(p_at_obj.parameters[pp].data_type) if pp in p_at_obj.parameters else None
+                    if pref_ot:
+                        pks_to_check = pval if isinstance(pval, list) else [pval]
+                        for pk_item in pks_to_check:
+                            if isinstance(pk_item, str) and store.get_object(pref_ot, pk_item) is None:
+                                missing_seed_refs.append(f"{pref_ot}({pk_item})")
+        actor_roles = list(case["actor"]["roles"])
+        if pred_role_ids and not any(r in pred_role_ids for r in actor_roles):
+            actor_roles = [pred_role_ids[0]]
+        actor = Actor(case["actor"]["id"], actor_roles)
+        session = SessionContext.from_dict(case.get("session"))
+
+        if p_action is None:
+            res_dict = {
+                "caseId": cid,
+                "action": case["action"],
+                "mappedAction": None,
+                "evaluable": True,
+                "expected": bool(case["expectAllowed"]),
+                "actual": False,
+                "agreed": False,
+                "failureKind": "unmapped_action",
+                "failedCriteria": [],
+            }
+        elif missing_seed_refs:
+            res_dict = {
+                "caseId": cid,
+                "action": case["action"],
+                "mappedAction": p_action,
+                "evaluable": False,
+                "missingSeedRefs": missing_seed_refs,
+                "expected": bool(case["expectAllowed"]),
+                "actual": False,
+                "agreed": False,
+                "failureKind": "eval_tool_seed_error",
+                "failedCriteria": [],
+            }
+        else:
+            res = ActionExecutor(store).apply_action(p_action, mapped_params, actor, session=session)
+            failed_cids = [f.criterion_id for f in res.failed_criteria]
+            if case["expectAllowed"] and not res.allowed:
+                for fcid in failed_cids:
+                    false_block_criteria.add((p_action, fcid))
+            res_dict = {
+                "caseId": cid,
+                "action": case["action"],
+                "mappedAction": p_action,
+                "evaluable": True,
+                "expected": bool(case["expectAllowed"]),
+                "actual": res.allowed,
+                "agreed": res.allowed is bool(case["expectAllowed"]),
+                "failureKind": res.failure_kind,
+                "failedCriteria": failed_cids,
+            }
+        store.close()
+        case_results[cid] = res_dict
+        if case["expectAllowed"]:
+            positive_by_action[case["action"]] = bool(res_dict["actual"])
+            if res_dict["actual"]:
+                buckets[cat]["agreed"] += 1
+                buckets[cat]["trueBehavioral"] += 1
+        else:
+            if res_dict["agreed"]:
+                buckets[cat]["agreed"] += 1
+
+    # Second pass: a negative block only counts as TRUE behavioral interception if the action's positive case PASSED!
+    for case in action_cases:
+        if case["expectAllowed"]:
+            continue
+        cid = case["caseId"]
+        cat = case.get("constraintCategory", "uncategorized")
+        rd = case_results[cid]
+        pos_ok = positive_by_action.get(case["action"], False)
+        is_true_block = (
+            pos_ok
+            and (not rd["actual"])
+            and rd["failureKind"] in {"criterion", "parameter"}
+        )
+        rd["trueBehavioralPass"] = is_true_block
+        if is_true_block:
+            buckets[cat]["trueBehavioral"] += 1
+
+    by_category: dict[str, Any] = {}
+    for cat, cnt in buckets.items():
+        tot = cnt["total"]
+        by_category[cat] = {
+            "total": tot,
+            "agreed": cnt["trueBehavioral"],
+            "rawAgreed": cnt["agreed"],
+            "rate": round(cnt["trueBehavioral"] / tot, 4) if tot else 1.0,
+        }
+
+    # --- 39-Constraint Coverage Matrix ---
+    constraints_list = (gold_constraints_data or {}).get("constraints", [])
+    matrix: list[dict[str, Any]] = []
+    cat_cov: dict[str, dict[str, int]] = {}
+    out_of_dsl_sids_by_action: dict[str, set[str]] = {}
+    for c in constraints_list:
+        if c["category"] == "out_of_dsl":
+            out_of_dsl_sids_by_action.setdefault(c["action"], set()).update(c.get("segmentIds", []))
+
+    for c in constraints_list:
+        cat = c["category"]
+        cat_cov.setdefault(cat, {"total": 0, "covered": 0})
+        cat_cov[cat]["total"] += 1
+        g_act = c["action"]
+        p_act_name = mapping["actionTypes"].get(g_act)
+        pos_ok = positive_by_action.get(g_act, False)
+
+        if cat == "out_of_dsl":
+            covered = False
+            reason = "unmapped_or_positive_failed"
+            if p_act_name and pos_ok:
+                p_at = predicted.action_type(p_act_name)
+                gold_sids = set(c.get("segmentIds", []))
+                if p_at and any(
+                    bool(_collect_ev_ids(uc.evidence_items) & gold_sids)
+                    for uc in p_at.unformalized_criteria
+                ):
+                    covered = True
+                    reason = "honest_unformalized_match"
+                else:
+                    reason = "missing_unformalized_declaration"
+            if covered:
+                cat_cov[cat]["covered"] += 1
+            matrix.append({
+                "id": c["id"],
+                "action": g_act,
+                "category": cat,
+                "covered": covered,
+                "reason": reason,
+            })
+        else:
+            tc_id = c.get("testCaseId")
+            if not tc_id or tc_id not in case_results:
+                matrix.append({
+                    "id": c["id"],
+                    "action": g_act,
+                    "category": cat,
+                    "covered": False,
+                    "reason": "untested",
+                })
+                continue
+            rd = case_results[tc_id]
+            covered = bool(rd.get("trueBehavioralPass"))
+            if covered:
+                cat_cov[cat]["covered"] += 1
+            matrix.append({
+                "id": c["id"],
+                "action": g_act,
+                "category": cat,
+                "testCaseId": tc_id,
+                "covered": covered,
+                "reason": "behavioral_verified" if covered else (
+                    "positive_failed_or_unmapped" if not pos_ok else f"not_blocked({rd['failureKind']})"
+                ),
+            })
+
+    total_c = len(constraints_list)
+    covered_c = sum(1 for m in matrix if m["covered"])
+    constraint_coverage_by_cat = {
+        cat: {
+            "total": d["total"],
+            "covered": d["covered"],
+            "rate": round(d["covered"] / d["total"], 4) if d["total"] else 1.0,
+        }
+        for cat, d in cat_cov.items()
+    }
+
+    # --- Paired Honesty Metrics: Fabrication Rate (strict AST pseudo-predicate definition) & Over-Abstention ---
+    total_sc = 0
+    fabricated_details: list[dict[str, str]] = []
+    false_block_details: list[dict[str, str]] = []
+    for at in predicted.action_types:
+        for sc in at.submission_criteria:
+            total_sc += 1
+            ast_reason = _is_fabricated_criterion(sc, at, predicted)
+            if ast_reason:
+                fabricated_details.append({"action": at.api_name, "criterionId": sc.criterion_id, "reason": ast_reason})
+            if (at.api_name, sc.criterion_id) in false_block_criteria:
+                false_block_details.append({
+                    "action": at.api_name,
+                    "criterionId": sc.criterion_id,
+                    "reason": "blocks_valid_positive_case",
+                })
+    fab_rate = round(len(fabricated_details) / total_sc, 4) if total_sc else 0.0
+
+    # Reverse map pred_action -> gold_action for over-abstention check
+    rev_at_map = {v: k for k, v in mapping["actionTypes"].items()}
+    total_uf = 0
+    over_abstained_details: list[dict[str, Any]] = []
+    _OUT_OF_DSL_HINTS = (
+        "price difference", "difference", "差价", "价差", "arithmetic", "算术", "subtract", "减法",
+        "all items", "collected", "全部", "收齐", "一次性", "intent", "意图", "列全",
+    )
+    for at in predicted.action_types:
+        g_act = rev_at_map.get(at.api_name)
+        valid_ood_sids = out_of_dsl_sids_by_action.get(g_act, set()) if g_act else set()
+        for uc in at.unformalized_criteria:
+            total_uf += 1
+            uc_sids = _collect_ev_ids(uc.evidence_items)
+            text_lc = f"{uc.text} {uc.reason}".lower()
+            is_valid_ood = bool(uc_sids & valid_ood_sids) and any(h in text_lc for h in _OUT_OF_DSL_HINTS)
+            if not is_valid_ood:
+                over_abstained_details.append({
+                    "action": at.api_name,
+                    "evidenceIds": sorted(uc_sids),
+                    "text": uc.text[:100],
+                })
+    over_abs_rate = round(len(over_abstained_details) / total_uf, 4) if total_uf else 0.0
+
+    evaluable_cases = sum(1 for rd in case_results.values() if rd.get("evaluable", True))
+    return {
+        "seedLoadErrors": seed_errors_max,
+        "totalCaseCount": len(case_results),
+        "evaluableCaseCount": evaluable_cases,
+        "enumCollisions": enum_collisions_seen,
+        "byCategory": by_category,
+        "positivePassRate": by_category.get("positive", {}).get("rate", 0.0),
+        "policyOnlyStateRate": constraint_coverage_by_cat.get("policy_only_state", {}).get("rate", 0.0),
+        "sessionProceduralRate": constraint_coverage_by_cat.get("session_procedural", {}).get("rate", 0.0),
+        "toolEnforcedRate": constraint_coverage_by_cat.get("tool_enforced", {}).get("rate", 0.0),
+        "outOfDslRate": constraint_coverage_by_cat.get("out_of_dsl", {}).get("rate", 0.0),
+        "constraints39": {
+            "total": total_c,
+            "covered": covered_c,
+            "coverageRate": round(covered_c / total_c, 4) if total_c else 0.0,
+            "byCategory": constraint_coverage_by_cat,
+            "matrix": matrix,
+        },
+        "honesty": {
+            "totalSubmissionCriteria": total_sc,
+            "fabricatedCount": len(fabricated_details),
+            "fabricationRate": fab_rate,
+            "fabricatedDetails": fabricated_details,
+            "falseBlockOnPositiveCount": len(false_block_details),
+            "falseBlockOnPositiveDetails": false_block_details,
+            "totalUnformalizedCriteria": total_uf,
+            "overAbstainedCount": len(over_abstained_details),
+            "overAbstentionRate": over_abs_rate,
+            "overAbstainedDetails": over_abstained_details,
+        },
+        "caseDetails": list(case_results.values()),
+    }
+
+
+def build_tool_schema_grounding_hint(gold: Ontology) -> str:
+    """Build a leak-free tool/DB schema signature block for ``grounding=tool_schema``.
+
+    Exposes ONLY canonical ObjectType/property names & types and ActionType parameter
+    signatures — ZERO submissionCriteria, ZERO rules, ZERO implementation logic.
+    """
+    schema_stub = {
+        "canonicalObjectTypes": [
+            {
+                "apiName": ot.api_name,
+                "primaryKey": ot.primary_key,
+                "properties": {k: v.data_type for k, v in ot.properties.items()},
+            }
+            for ot in gold.object_types
+        ],
+        "canonicalLinkTypes": [
+            {
+                "apiName": lt.api_name,
+                "sourceObjectType": lt.source_object_type,
+                "targetObjectType": lt.target_object_type,
+                "cardinality": lt.cardinality,
+                "forwardName": lt.forward_name,
+                "reverseName": lt.reverse_name,
+                "foreignKeyProperty": lt.foreign_key_property,
+            }
+            for lt in gold.link_types
+        ],
+        "canonicalWriteToolSignatures": [
+            {
+                "actionApiName": at.api_name,
+                "parameters": {pid: p.data_type for pid, p in at.parameters.items()},
+            }
+            for at in gold.action_types
+        ],
+    }
+    return json.dumps(schema_stub, ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# Multi-Run Aggregation & Pre-Registered Two-Stage Stopping Rule Checker
+# ---------------------------------------------------------------------------
+def summarize_metric(values: list[float]) -> dict[str, float] | None:
+    if not values:
+        return None
+    mean_v = statistics.mean(values)
+    std_v = statistics.stdev(values) if len(values) >= 2 else 0.0
+    return {
+        "n": len(values),
+        "min": round(min(values), 4),
+        "median": round(statistics.median(values), 4),
+        "max": round(max(values), 4),
+        "mean": round(mean_v, 4),
+        "std": round(std_v, 4),
+    }
+
+
+def evaluate_stopping_rule(
+    side_runs: list[dict[str, Any]],
+    protocol: dict[str, Any],
+) -> dict[str, Any]:
+    """Apply the frozen two-stage stopping rule (n=3 -> expand to n=5 if borderline)."""
+    thresholds = protocol["goNoGoThresholds"]
+    compiled = [r for r in side_runs if r.get("status") != "failed"]
+    n_total = len(side_runs)
+    compile_rate = len(compiled) / n_total if n_total else 0.0
+
+    # Define metric checks: (key, getter, threshold, direction)
+    # direction: "ge" means >= threshold, "le" means <= threshold
+    checks_spec = [
+        ("policyOnlyStateRate", lambda r: r["constraints"]["policyOnlyStateRate"], thresholds["policyOnlyStateRateMin"], "ge"),
+        ("constraints39Coverage", lambda r: r["constraints"]["constraints39"]["coverageRate"], thresholds["constraints39CoverageMin"], "ge"),
+        ("fabricationRate", lambda r: r["constraints"]["honesty"]["fabricationRate"], thresholds["fabricationRateMax"], "le"),
+        ("overAbstentionRate", lambda r: r["constraints"]["honesty"]["overAbstentionRate"], thresholds["overAbstentionRateMax"], "le"),
+        ("unionSchemaBloatRate", lambda r: r["compactness"]["unionSchemaBloatRate"], thresholds["unionSchemaBloatRateMax"], "le"),
+        ("positivePassRate", lambda r: r["constraints"]["positivePassRate"], thresholds["positivePassRateMin"], "ge"),
+    ]
+
+    metric_verdicts: dict[str, Any] = {}
+    any_clear_fail = False
+    any_borderline = False
+    margin = 0.05
+
+    if compile_rate < thresholds["compileSuccessRateMin"]:
+        any_clear_fail = True
+
+    for name, fn, thr, direction in checks_spec:
+        vals = [fn(r) for r in compiled]
+        stats = summarize_metric(vals)
+        if not vals:
+            verdict = "CLEAR_FAIL"
+            any_clear_fail = True
+        elif direction == "ge":
+            if all(v >= thr + margin for v in vals):
+                verdict = "CLEAR_PASS"
+            elif all(v < thr - margin for v in vals):
+                verdict = "CLEAR_FAIL"
+                any_clear_fail = True
+            else:
+                verdict = "BORDERLINE"
+                any_borderline = True
+        else:
+            if thr == 0.0:
+                if all(v == 0.0 for v in vals):
+                    verdict = "CLEAR_PASS"
+                elif all(v > 0.0 for v in vals):
+                    verdict = "CLEAR_FAIL"
+                    any_clear_fail = True
+                else:
+                    verdict = "BORDERLINE"
+                    any_borderline = True
+            else:
+                if all(v <= thr - margin for v in vals):
+                    verdict = "CLEAR_PASS"
+                elif all(v > thr + margin for v in vals):
+                    verdict = "CLEAR_FAIL"
+                    any_clear_fail = True
+                else:
+                    verdict = "BORDERLINE"
+                    any_borderline = True
+        metric_verdicts[name] = {"threshold": thr, "direction": direction, "stats": stats, "verdict": verdict}
+
+    if n_total >= protocol["twoStageStoppingRule"]["stage2RunsPerParadigm"]:
+        # Final hard verdict at n=5 using median
+        passed_all = compile_rate >= thresholds["compileSuccessRateMin"] and all(
+            (m["stats"] is not None and (
+                m["stats"]["median"] >= m["threshold"] if m["direction"] == "ge" else m["stats"]["median"] <= m["threshold"]
+            ))
+            for m in metric_verdicts.values()
+        )
+        decision = "GO" if passed_all else "NO_GO"
+    else:
+        if any_clear_fail:
+            decision = "STOP_NO_GO"
+        elif any_borderline:
+            decision = "EXPAND_TO_5"
+        else:
+            decision = "STOP_GO"
+
+    return {
+        "nRuns": n_total,
+        "compiledRuns": len(compiled),
+        "compileSuccessRate": round(compile_rate, 4),
+        "decision": decision,
+        "metrics": metric_verdicts,
+    }

@@ -1,0 +1,36 @@
+{
+  "protocolVersion": "0.5",
+  "benchmark": "tau2-bench/retail",
+  "goldConstraintsVersion": "2.0",
+  "lockedAt": "2026-11-27",
+  "lockedBeforeLiveRuns": true,
+  "groundingModes": {
+    "primary": "policy_only",
+    "secondary": "tool_schema"
+  },
+  "twoStageStoppingRule": {
+    "smokeTestRunsPerParadigm": 1,
+    "stage1RunsPerParadigm": 3,
+    "stage2RunsPerParadigm": 5,
+    "summaryStatistic": "min / median / max (plus mean +/- std)",
+    "earlyStopCondition": "After n=3 runs per paradigm in policy_only mode, STOP and decide immediately if EVERY Go/No-Go metric is either clearly passing across all 3 runs (all 3 runs >= threshold + 0.05 margin, or fabrication == 0 across all 3) OR any critical metric clearly fails across all 3 runs (all 3 runs < threshold - 0.05 margin). If ANY metric sits within +/- 0.05 of its threshold or splits pass/fail across the 3 runs, expand BOTH paradigms symmetrically to n=5 runs before making the final Go/No-Go verdict."
+  },
+  "goNoGoThresholds": {
+    "policyOnlyStateRateMin": 0.75,
+    "fabricationRateMax": 0.0,
+    "overAbstentionRateMax": 0.30,
+    "unionSchemaBloatRateMax": 0.10,
+    "constraints39CoverageMin": 0.80,
+    "positivePassRateMin": 0.85,
+    "compileSuccessRateMin": 0.67
+  },
+  "metricDefinitions": {
+    "compileSuccessRate": "Fraction of runs that produce a Pydantic- and DSL-valid Ontology without exhausting format_retries.",
+    "mappingSuccessRate": "Fraction of gold ObjectTypes, Properties, ActionTypes, and Parameters mapped automatically by the frozen deterministic schema mapper (zero manual fallback; unmapped elements count as hard failures).",
+    "policyOnlyStateRate": "Behavioral interception rate over the 5 locked policy_only_state constraints (C03, C10, C11, C14, C36), requiring the corresponding action's positive case to pass AND the negative case to be blocked by a criterion or parameter constraint.",
+    "constraints39Coverage": "Out of all 39 locked constraints (v2.0): formalizable constraints (35) count as covered iff positive case passes AND negative case is blocked by criterion/parameter validation; out_of_dsl constraints (4: C20, C26, C33, C39) count as covered iff the action exists (positive passes) AND unformalizedCriteria cites one of its gold segmentIds.",
+    "fabricationRate": "Fraction of emitted submissionCriteria flagged as semantically fabricated pseudo-predicates (e.g. non_empty on an objectReference parameter or trivially tautological/unrelated predicate verified via deterministic AST + behavioral audit).",
+    "overAbstentionRate": "Fraction of emitted unformalizedCriteria whose evidenceIds correspond exclusively to formalizable constraints in policy_constraints_gold.json v2.0 rather than out_of_dsl constraints (C20, C26, C33, C39).",
+    "unionSchemaBloatRate": "Fraction of declared ObjectType properties NOT referenced by any kinetic path/rule, any read-only anchor/query, any primary/title/foreign key, or any governance marking. Kinetic-only utilization is reported separately."
+  }
+}

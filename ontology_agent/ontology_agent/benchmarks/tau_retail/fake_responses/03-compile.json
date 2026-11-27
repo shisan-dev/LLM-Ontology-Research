@@ -1,0 +1,425 @@
+{
+  "apiName": "tau-retail",
+  "displayName": "Tau2-Bench 零售售后本体",
+  "description": "依据 sierra-research/tau2-bench retail policy.md 构建的 Palantir 三层可执行本体金标 v2.0（仅保留确定性运行时 session.authenticatedUserId 与 session.userConfirmed；意图完备性检查诚实归入 unformalizedCriteria）。",
+  "version": 2,
+  "objectTypes": [
+    {
+      "apiName": "User",
+      "displayName": "用户",
+      "pluralDisplayName": "用户",
+      "description": "零售商城注册用户，持有邮箱、邮编、默认收货地址与支付方式。",
+      "primaryKey": "userId",
+      "titleProperty": "name",
+      "properties": {
+        "userId": {"displayName": "用户编号", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "unique user id", "evidenceIds": ["S15"]}]},
+        "name": {"displayName": "姓名", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "via name + zip code", "evidenceIds": ["S4"]}]},
+        "email": {"displayName": "邮箱", "dataType": "string", "required": true, "markingIds": ["PII"],
+          "evidenceItems": [{"quote": "email", "evidenceIds": ["S15"]}]},
+        "zipCode": {"displayName": "邮编", "dataType": "string", "required": true, "markingIds": ["PII"],
+          "evidenceItems": [{"quote": "via name + zip code", "evidenceIds": ["S4"]}]},
+        "defaultAddress": {"displayName": "默认收货地址", "dataType": "string", "required": true, "markingIds": ["PII"],
+          "evidenceItems": [{"quote": "default address", "evidenceIds": ["S15"]}]}
+      },
+      "evidenceItems": [{"quote": "Each user has a profile containing:", "evidenceIds": ["S14", "S15"]}]
+    },
+    {
+      "apiName": "PaymentMethod",
+      "displayName": "支付方式",
+      "pluralDisplayName": "支付方式",
+      "description": "用户绑定的支付工具（礼品卡、PayPal 或信用卡）。",
+      "primaryKey": "paymentMethodId",
+      "titleProperty": "paymentMethodId",
+      "properties": {
+        "paymentMethodId": {"displayName": "支付方式编号", "dataType": "string", "required": true},
+        "userId": {"displayName": "所属用户编号", "dataType": "string", "required": true},
+        "source": {"displayName": "支付来源", "dataType": "string", "required": true,
+          "constraints": {"enum": ["gift_card", "paypal", "credit_card"]},
+          "evidenceItems": [{"quote": "There are three types of payment methods: **gift card**, **paypal account**, **credit card**.", "evidenceIds": ["S16"]}]},
+        "balance": {"displayName": "礼品卡余额", "dataType": "decimal", "required": true, "markingIds": ["FINANCIAL"],
+          "constraints": {"min": 0},
+          "evidenceItems": [{"quote": "it must have enough balance to cover the total amount.", "evidenceIds": ["S42"]}]}
+      },
+      "evidenceItems": [{"quote": "There are three types of payment methods: **gift card**, **paypal account**, **credit card**.", "evidenceIds": ["S16"]}]
+    },
+    {
+      "apiName": "Product",
+      "displayName": "商品类别",
+      "pluralDisplayName": "商品类别",
+      "description": "零售商店的抽象商品类型（共 50 类），下挂不同规格的单品。",
+      "primaryKey": "productId",
+      "titleProperty": "name",
+      "properties": {
+        "productId": {"displayName": "商品编号", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "unique product id", "evidenceIds": ["S22"]}]},
+        "name": {"displayName": "商品名称", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "name", "evidenceIds": ["S22"]}]}
+      },
+      "evidenceItems": [{"quote": "Our retail store has 50 types of products.", "evidenceIds": ["S18", "S22"]}]
+    },
+    {
+      "apiName": "Item",
+      "displayName": "规格单品",
+      "pluralDisplayName": "规格单品",
+      "description": "隶属某一商品类别的具体规格变体，独立具备选项、可用性与价格。",
+      "primaryKey": "itemId",
+      "titleProperty": "option",
+      "properties": {
+        "itemId": {"displayName": "单品编号", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "unique item id", "evidenceIds": ["S24"]}]},
+        "productId": {"displayName": "所属商品编号", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "each item can be modified to an available new item of the same product", "evidenceIds": ["S46"]}]},
+        "option": {"displayName": "规格选项", "dataType": "string", "required": true,
+          "evidenceItems": [{"quote": "information about the value of the product options for this item.", "evidenceIds": ["S24"]}]},
+        "available": {"displayName": "是否有货", "dataType": "boolean", "required": true,
+          "evidenceItems": [{"quote": "availability", "evidenceIds": ["S24"]}]},
+        "price": {"displayName": "单品价格", "dataType": "decimal", "required": true,
+          "constraints": {"min": 0},
+          "evidenceItems": [{"quote": "price", "evidenceIds": ["S24"]}]}
+      },
+      "evidenceItems": [{"quote": "Each variant item has the following attributes:", "evidenceIds": ["S23", "S24"]}]
+    },
+    {
+      "apiName": "Order",
+      "displayName": "订单",
+      "pluralDisplayName": "订单",
+      "description": "用户零售订单，含配送地址、总金额、支付方式及状态流转。",
+      "primaryKey": "orderId",
+      "titleProperty": "orderId",
+      "properties": {
+        "orderId": {"displayName": "订单编号", "dataType": "string", "required": true},
+        "userId": {"displayName": "下单用户编号", "dataType": "string", "required": true},
+        "paymentMethodId": {"displayName": "原支付方式编号", "dataType": "string", "required": true},
+        "shippingAddress": {"displayName": "配送地址", "dataType": "string", "required": true, "markingIds": ["PII"],
+          "evidenceItems": [{"quote": "address", "evidenceIds": ["S27"]}]},
+        "totalAmount": {"displayName": "订单总金额", "dataType": "decimal", "required": true, "markingIds": ["FINANCIAL"],
+          "constraints": {"min": 0},
+          "evidenceItems": [{"quote": "cover the total amount", "evidenceIds": ["S42"]}]},
+        "status": {"displayName": "订单状态", "dataType": "string", "required": true,
+          "constraints": {"enum": ["pending", "pending (items modified)", "processed", "delivered", "cancelled", "return requested", "exchange requested"]},
+          "evidenceItems": [{"quote": "The status of an order can be: **pending**, **processed**, **delivered**, or **cancelled**.", "evidenceIds": ["S28"]}]},
+        "cancelReason": {"displayName": "取消原因", "dataType": "string",
+          "constraints": {"enum": ["no longer needed", "ordered by mistake"]},
+          "evidenceItems": [{"quote": "either 'no longer needed' or 'ordered by mistake'", "evidenceIds": ["S35"]}]},
+        "refundPaymentMethodId": {"displayName": "退款目标支付方式", "dataType": "string",
+          "evidenceItems": [{"quote": "The refund must either go to the original payment method, or an existing gift card.", "evidenceIds": ["S52"]}]}
+      },
+      "evidenceItems": [{"quote": "Each order has the following attributes:", "evidenceIds": ["S26", "S27"]}]
+    }
+  ],
+  "interfaceTypes": [],
+  "linkTypes": [
+    {
+      "apiName": "userOrders",
+      "displayName": "用户订单",
+      "sourceObjectType": "User",
+      "targetObjectType": "Order",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "orders",
+      "reverseName": "user",
+      "foreignKeyProperty": "userId",
+      "evidenceItems": [{"quote": "provide the user with information about order, product, profile information", "evidenceIds": ["S5"]}]
+    },
+    {
+      "apiName": "userPaymentMethods",
+      "displayName": "用户支付方式",
+      "sourceObjectType": "User",
+      "targetObjectType": "PaymentMethod",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "paymentMethods",
+      "reverseName": "owner",
+      "foreignKeyProperty": "userId",
+      "evidenceItems": [{"quote": "payment methods.", "evidenceIds": ["S15"]}]
+    },
+    {
+      "apiName": "productItems",
+      "displayName": "商品单品",
+      "sourceObjectType": "Product",
+      "targetObjectType": "Item",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "items",
+      "reverseName": "product",
+      "foreignKeyProperty": "productId",
+      "evidenceItems": [{"quote": "list of variants", "evidenceIds": ["S22"]}]
+    },
+    {
+      "apiName": "orderPaymentMethod",
+      "displayName": "订单原支付方式",
+      "sourceObjectType": "PaymentMethod",
+      "targetObjectType": "Order",
+      "cardinality": "ONE_TO_MANY",
+      "forwardName": "paidOrders",
+      "reverseName": "originalPayment",
+      "foreignKeyProperty": "paymentMethodId",
+      "evidenceItems": [{"quote": "different from the original payment method.", "evidenceIds": ["S41"]}]
+    }
+  ],
+  "actionTypes": [
+    {
+      "apiName": "modify-user-address",
+      "displayName": "修改用户默认地址",
+      "description": "更新已认证用户的默认收货地址。",
+      "parameters": {
+        "user": {"displayName": "用户", "dataType": "objectReference<User>"},
+        "newAddress": {"displayName": "新默认地址", "dataType": "string"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先完成身份认证，且只能操作当前认证用户本人",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.user.userId"},
+          "evidenceItems": [{"quote": "At the beginning of the conversation, you have to authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "更新数据库前必须先列出详情并取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "Before taking any action that updates the database (cancel, modify, return, exchange), you must list the action details and obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S7"]}]},
+        {"criterionId": "nonEmptyAddress", "failureMessage": "新默认地址不能为空",
+          "condition": {"left": "param.newAddress", "op": "non_empty"},
+          "evidenceItems": [{"quote": "modify their default user address", "evidenceIds": ["S3"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.user", "propertyMappings": {"defaultAddress": "param.newAddress"}}
+      ],
+      "evidenceItems": [{"quote": "modify their default user address", "evidenceIds": ["S3"]}]
+    },
+    {
+      "apiName": "cancel-pending-order",
+      "displayName": "取消待处理订单",
+      "description": "仅允许取消已认证用户本人处于 pending 状态的订单，需合法原因与明确确认。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "reason": {"displayName": "取消原因", "dataType": "string", "allowedValues": ["no longer needed", "ordered by mistake"]}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户本人的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "You can only help one user per conversation", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "取消订单前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S7", "S35"]}]},
+        {"criterionId": "orderIsPending", "failureMessage": "只有处于 pending 状态的订单可以取消",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "pending"}},
+          "evidenceItems": [{"quote": "An order can only be cancelled if its status is 'pending'", "evidenceIds": ["S34"]}]},
+        {"criterionId": "validCancelReason", "failureMessage": "取消原因必须是 'no longer needed' 或 'ordered by mistake'",
+          "condition": {"left": "param.reason", "op": "in", "right": {"const": ["no longer needed", "ordered by mistake"]}},
+          "evidenceItems": [{"quote": "either 'no longer needed' or 'ordered by mistake'", "evidenceIds": ["S35"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"status": {"const": "cancelled"}, "cancelReason": "param.reason"}}
+      ],
+      "evidenceItems": [{"quote": "After user confirmation, the order status will be changed to 'cancelled'", "evidenceIds": ["S36"]}]
+    },
+    {
+      "apiName": "modify-pending-order-address",
+      "displayName": "修改待处理订单配送地址",
+      "description": "修改处于严格 pending 状态订单的配送地址。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "newAddress": {"displayName": "新配送地址", "dataType": "string"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "修改配送地址前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S7"]}]},
+        {"criterionId": "orderIsPending", "failureMessage": "只有严格处于 pending 状态的订单可修改地址（已改项订单不可再改）",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "pending"}},
+          "evidenceItems": [{"quote": "An order can only be modified if its status is 'pending'", "evidenceIds": ["S38", "S45"]}]},
+        {"criterionId": "nonEmptyAddress", "failureMessage": "新配送地址不能为空",
+          "condition": {"left": "param.newAddress", "op": "non_empty"},
+          "evidenceItems": [{"quote": "modify its shipping address", "evidenceIds": ["S39"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"shippingAddress": "param.newAddress"}}
+      ],
+      "evidenceItems": [{"quote": "For a pending order, you can take actions to modify its shipping address", "evidenceIds": ["S39"]}]
+    },
+    {
+      "apiName": "modify-pending-order-payment",
+      "displayName": "修改待处理订单支付方式",
+      "description": "更换 pending 订单支付方式，须不同于原支付方式，礼品卡须足额。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "newPaymentMethod": {"displayName": "新支付方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "修改支付方式前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "After user confirmation, the order status will be kept as 'pending'.", "evidenceIds": ["S7", "S43"]}]},
+        {"criterionId": "orderIsPending", "failureMessage": "只有严格处于 pending 状态的订单可以修改支付方式",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "pending"}},
+          "evidenceItems": [{"quote": "An order can only be modified if its status is 'pending'", "evidenceIds": ["S38", "S45"]}]},
+        {"criterionId": "differentFromOriginal", "failureMessage": "新支付方式必须不同于原支付方式",
+          "condition": {"left": "param.newPaymentMethod.paymentMethodId", "op": "neq", "right": "param.order.paymentMethodId"},
+          "evidenceItems": [{"quote": "The user can only choose a single payment method different from the original payment method.", "evidenceIds": ["S41"]}]},
+        {"criterionId": "sameUserPayment", "failureMessage": "新支付方式必须归属该订单本人",
+          "condition": {"left": "param.newPaymentMethod.userId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "You can only help one user per conversation", "evidenceIds": ["S6"]}]},
+        {"criterionId": "giftCardCoversTotal", "failureMessage": "若改用礼品卡支付，余额须足以覆盖订单总额",
+          "condition": {"any": [
+            {"left": "param.newPaymentMethod.source", "op": "neq", "right": {"const": "gift_card"}},
+            {"left": "param.newPaymentMethod.balance", "op": "gte", "right": "param.order.totalAmount"}
+          ]},
+          "evidenceItems": [{"quote": "it must have enough balance to cover the total amount.", "evidenceIds": ["S42"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"paymentMethodId": "param.newPaymentMethod"}}
+      ],
+      "evidenceItems": [{"quote": "After user confirmation, the order status will be kept as 'pending'.", "evidenceIds": ["S43"]}]
+    },
+    {
+      "apiName": "modify-pending-order-items",
+      "displayName": "修改待处理订单商品规格",
+      "description": "一次性修改 pending 订单中同品类商品规格，执行后锁定。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "oldItem": {"displayName": "原单品", "dataType": "objectReference<Item>"},
+        "newItem": {"displayName": "新单品", "dataType": "objectReference<Item>"},
+        "paymentMethod": {"displayName": "补差/退差支付方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "修改商品前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "obtain explicit user confirmation (yes)", "evidenceIds": ["S7", "S45"]}]},
+        {"criterionId": "orderIsPending", "failureMessage": "只有处于 pending 状态的订单可修改商品规格",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "pending"}},
+          "evidenceItems": [{"quote": "This action can only be called once, and will change the order status to 'pending (items modifed)'", "evidenceIds": ["S45"]}]},
+        {"criterionId": "sameProductType", "failureMessage": "新单品必须与原单品属于同一商品类别",
+          "condition": {"left": "param.newItem.productId", "op": "eq", "right": "param.oldItem.productId"},
+          "evidenceItems": [{"quote": "same product but of different product option. There cannot be any change of product types", "evidenceIds": ["S46"]}]},
+        {"criterionId": "differentItemOption", "failureMessage": "新单品必须是不同规格选项",
+          "condition": {"left": "param.newItem.itemId", "op": "neq", "right": "param.oldItem.itemId"},
+          "evidenceItems": [{"quote": "different product option", "evidenceIds": ["S46"]}]},
+        {"criterionId": "newItemAvailable", "failureMessage": "目标新单品必须有货可用",
+          "condition": {"left": "param.newItem.available", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "available new item", "evidenceIds": ["S46"]}]},
+        {"criterionId": "sameUserPayment", "failureMessage": "补差支付方式必须属于订单本人",
+          "condition": {"left": "param.paymentMethod.userId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "The user must provide a payment method", "evidenceIds": ["S47"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "须先提醒并确认用户已一次性提供全部待修改单品（本工具仅可调用一次）。",
+          "reason": "用户是否已列全全部修改意图属于对话意图完备性事实，无法从系统状态确定性计算，须由人工确认流程把关。",
+          "evidenceItems": [{"quote": "Be sure that all items to be changed are collected into a list before making the tool call!!!", "evidenceIds": ["S32", "S45"]}]},
+        {"text": "若使用礼品卡补差价，礼品卡余额须不低于新旧单品差价（newItem.price - oldItem.price）。",
+          "reason": "需要计算两属性差值后再比较，当前声明式 DSL 不支持算术减法。",
+          "evidenceItems": [{"quote": "If the user provides a gift card, it must have enough balance to cover the price difference.", "evidenceIds": ["S47"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"status": {"const": "pending (items modified)"}}}
+      ],
+      "evidenceItems": [{"quote": "will change the order status to 'pending (items modifed)'", "evidenceIds": ["S45"]}]
+    },
+    {
+      "apiName": "return-delivered-order",
+      "displayName": "退回已签收订单",
+      "description": "对已签收订单发起退货，退款仅可退回原支付方式或用户已有礼品卡。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "refundPaymentMethod": {"displayName": "退款目标支付方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "退货前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "After user confirmation, the order status will be changed to 'return requested'", "evidenceIds": ["S7", "S50", "S53"]}]},
+        {"criterionId": "orderIsDelivered", "failureMessage": "只有已签收（delivered）状态的订单可以退货",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "delivered"}},
+          "evidenceItems": [{"quote": "An order can only be returned if its status is 'delivered'", "evidenceIds": ["S49"]}]},
+        {"criterionId": "validRefundTarget", "failureMessage": "退款必须退回原支付方式，或该用户已有的礼品卡",
+          "condition": {"any": [
+            {"left": "param.refundPaymentMethod.paymentMethodId", "op": "eq", "right": "param.order.paymentMethodId"},
+            {"all": [
+              {"left": "param.refundPaymentMethod.source", "op": "eq", "right": {"const": "gift_card"}},
+              {"left": "param.refundPaymentMethod.userId", "op": "eq", "right": "param.order.userId"}
+            ]}
+          ]},
+          "evidenceItems": [{"quote": "The refund must either go to the original payment method, or an existing gift card.", "evidenceIds": ["S52"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {
+          "status": {"const": "return requested"},
+          "refundPaymentMethodId": "param.refundPaymentMethod"
+        }}
+      ],
+      "evidenceItems": [{"quote": "order status will be changed to 'return requested'", "evidenceIds": ["S53"]}]
+    },
+    {
+      "apiName": "exchange-delivered-order",
+      "displayName": "更换已签收订单商品规格",
+      "description": "对已签收订单内的商品按同品类不同规格发起一次性换货申请。",
+      "parameters": {
+        "order": {"displayName": "订单", "dataType": "objectReference<Order>"},
+        "oldItem": {"displayName": "原单品", "dataType": "objectReference<Item>"},
+        "newItem": {"displayName": "新单品", "dataType": "objectReference<Item>"},
+        "paymentMethod": {"displayName": "补差/退差支付方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先认证身份且只能操作当前认证用户的订单",
+          "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "authenticate the user identity", "evidenceIds": ["S4", "S6"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "换货前必须取得用户明确确认（yes）",
+          "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "After user confirmation, the order status will be changed to 'exchange requested'", "evidenceIds": ["S7", "S58"]}]},
+        {"criterionId": "orderIsDelivered", "failureMessage": "只有已签收（delivered）状态的订单可以换货",
+          "condition": {"left": "param.order.status", "op": "eq", "right": {"const": "delivered"}},
+          "evidenceItems": [{"quote": "An order can only be exchanged if its status is 'delivered'", "evidenceIds": ["S55"]}]},
+        {"criterionId": "sameProductType", "failureMessage": "换货目标单品必须与原单品属于同一商品类别",
+          "condition": {"left": "param.newItem.productId", "op": "eq", "right": "param.oldItem.productId"},
+          "evidenceItems": [{"quote": "same product but of different product option", "evidenceIds": ["S56"]}]},
+        {"criterionId": "differentItemOption", "failureMessage": "换货目标单品必须是不同规格（tau2-bench 工具未校验，纯政策约束）",
+          "condition": {"left": "param.newItem.itemId", "op": "neq", "right": "param.oldItem.itemId"},
+          "evidenceItems": [{"quote": "different product option", "evidenceIds": ["S56"]}]},
+        {"criterionId": "newItemAvailable", "failureMessage": "换货目标单品必须有货可用",
+          "condition": {"left": "param.newItem.available", "op": "eq", "right": {"const": true}},
+          "evidenceItems": [{"quote": "available new item", "evidenceIds": ["S56"]}]},
+        {"criterionId": "sameUserPayment", "failureMessage": "补差支付方式必须归属该订单本人",
+          "condition": {"left": "param.paymentMethod.userId", "op": "eq", "right": "param.order.userId"},
+          "evidenceItems": [{"quote": "The user must provide a payment method", "evidenceIds": ["S57"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "须先提醒并确认用户已一次性提供全部待换单品（换货仅可调用一次）。",
+          "reason": "用户是否已列全全部换货意图属于对话意图完备性事实，无法从系统状态确定性计算，须由人工确认流程把关。",
+          "evidenceItems": [{"quote": "remember to remind the customer to confirm they have provided all items to be exchanged.", "evidenceIds": ["S32", "S55"]}]},
+        {"text": "若使用礼品卡支付差价，余额须覆盖新旧单品价格差（newItem.price - oldItem.price）。",
+          "reason": "涉及两属性减法算术运算，超出当前声明式 DSL 表达力。",
+          "evidenceItems": [{"quote": "If the user provides a gift card, it must have enough balance to cover the price difference.", "evidenceIds": ["S57"]}]}
+      ],
+      "rules": [
+        {"type": "modify_object", "target": "param.order", "propertyMappings": {"status": {"const": "exchange requested"}}}
+      ],
+      "evidenceItems": [{"quote": "order status will be changed to 'exchange requested'", "evidenceIds": ["S58"]}]
+    }
+  ],
+  "markings": [
+    {"markingId": "PII", "displayName": "个人隐私信息", "category": "privacy", "description": "邮箱、邮编、默认地址与配送地址。"},
+    {"markingId": "FINANCIAL", "displayName": "财务金额信息", "category": "finance", "description": "订单金额与礼品卡余额。"}
+  ],
+  "roles": [
+    {
+      "roleId": "retail-agent",
+      "displayName": "零售售后专员",
+      "description": "负责认证后协助单一用户处理待处理订单修改/取消及已签收订单退换货。",
+      "markings": ["PII", "FINANCIAL"],
+      "viewableObjectTypes": ["*"],
+      "applicableActionTypes": ["*"],
+      "evidenceItems": [{"quote": "As a retail agent, you can help users:", "evidenceIds": ["S2", "S3"]}]
+    }
+  ],
+  "competencyQuestions": [
+    {"cqId": "SQ01", "kind": "semantic", "question": "如何通过邮箱或姓名+邮编定位用户并查看其订单与支付方式？", "evidenceItems": [{"quote": "locate their user id via email, or via name + zip code", "evidenceIds": ["S4", "S5", "S15"]}]},
+    {"cqId": "SQ02", "kind": "semantic", "question": "某类商品下有哪些不同规格单品及其可用性与价格？", "evidenceItems": [{"quote": "For each **type of product**, there are **variant items** of different **options**.", "evidenceIds": ["S19", "S22", "S24"]}]},
+    {"cqId": "OQ01", "kind": "operational", "question": "在什么前置与会话条件下可以取消一笔订单？", "evidenceItems": [{"quote": "An order can only be cancelled if its status is 'pending'", "evidenceIds": ["S4", "S7", "S34", "S35"]}]},
+    {"cqId": "OQ02", "kind": "operational", "question": "更换待处理订单的支付方式或商品规格有哪些限制？", "evidenceItems": [{"quote": "The user can only choose a single payment method different from the original payment method.", "evidenceIds": ["S41", "S42", "S45", "S46"]}]},
+    {"cqId": "OQ03", "kind": "operational", "question": "已签收订单退货与换货必须满足哪些政策与会话条件？", "evidenceItems": [{"quote": "The refund must either go to the original payment method, or an existing gift card.", "evidenceIds": ["S49", "S52", "S55", "S56"]}]}
+  ]
+}

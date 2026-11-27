@@ -1,0 +1,185 @@
+{
+  "verbFrames": [
+    {
+      "actionApiName": "modify-user-address",
+      "displayName": "修改用户默认地址",
+      "triggerPhrases": ["modify their default user address"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["User"],
+      "parameters": [
+        {"name": "user", "dataType": "objectReference<User>", "description": "目标用户"},
+        {"name": "newAddress", "dataType": "string", "description": "新默认地址"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为当前会话用户本人", "referencedPaths": ["session.authenticatedUserId", "param.user.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7"]},
+        {"criterionId": "nonEmptyAddress", "summary": "新默认地址非空", "referencedPaths": ["param.newAddress"], "evidenceIds": ["S3"]}
+      ],
+      "unformalizedPreconditions": [],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.user", "writes": ["defaultAddress"], "evidenceIds": ["S3", "S15"]}
+      ],
+      "evidenceIds": ["S3"]
+    },
+    {
+      "actionApiName": "cancel-pending-order",
+      "displayName": "取消待处理订单",
+      "triggerPhrases": ["cancel pending order"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "待取消订单"},
+        {"name": "reason", "dataType": "string", "description": "取消原因"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7", "S35"]},
+        {"criterionId": "orderIsPending", "summary": "订单状态必须为 pending", "referencedPaths": ["param.order.status"], "evidenceIds": ["S34"]},
+        {"criterionId": "validCancelReason", "summary": "原因限定为 no longer needed 或 ordered by mistake", "referencedPaths": ["param.reason"], "evidenceIds": ["S35"]}
+      ],
+      "unformalizedPreconditions": [],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["status", "cancelReason"], "evidenceIds": ["S36"]}
+      ],
+      "evidenceIds": ["S33", "S34", "S36"]
+    },
+    {
+      "actionApiName": "modify-pending-order-address",
+      "displayName": "修改待处理订单配送地址",
+      "triggerPhrases": ["modify its shipping address"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "目标订单"},
+        {"name": "newAddress", "dataType": "string", "description": "新配送地址"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7"]},
+        {"criterionId": "orderIsPending", "summary": "订单状态必须严格为 pending", "referencedPaths": ["param.order.status"], "evidenceIds": ["S38", "S45"]},
+        {"criterionId": "nonEmptyAddress", "summary": "新配送地址非空", "referencedPaths": ["param.newAddress"], "evidenceIds": ["S39"]}
+      ],
+      "unformalizedPreconditions": [],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["shippingAddress"], "evidenceIds": ["S39"]}
+      ],
+      "evidenceIds": ["S38", "S39"]
+    },
+    {
+      "actionApiName": "modify-pending-order-payment",
+      "displayName": "修改待处理订单支付方式",
+      "triggerPhrases": ["modify payment"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "目标订单"},
+        {"name": "newPaymentMethod", "dataType": "objectReference<PaymentMethod>", "description": "新支付方式"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7", "S43"]},
+        {"criterionId": "orderIsPending", "summary": "订单状态必须严格为 pending", "referencedPaths": ["param.order.status"], "evidenceIds": ["S38", "S45"]},
+        {"criterionId": "differentFromOriginal", "summary": "新支付方式须不同于原支付方式", "referencedPaths": ["param.newPaymentMethod.paymentMethodId", "param.order.paymentMethodId"], "evidenceIds": ["S41"]},
+        {"criterionId": "sameUserPayment", "summary": "新支付方式归属同一用户", "referencedPaths": ["param.newPaymentMethod.userId", "param.order.userId"], "evidenceIds": ["S6"]},
+        {"criterionId": "giftCardCoversTotal", "summary": "若为礼品卡须覆盖订单总金额", "referencedPaths": ["param.newPaymentMethod.source", "param.newPaymentMethod.balance", "param.order.totalAmount"], "evidenceIds": ["S42"]}
+      ],
+      "unformalizedPreconditions": [],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["paymentMethodId"], "evidenceIds": ["S43"]}
+      ],
+      "evidenceIds": ["S40", "S41", "S42", "S43"]
+    },
+    {
+      "actionApiName": "modify-pending-order-items",
+      "displayName": "修改待处理订单商品规格",
+      "triggerPhrases": ["modify items"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "目标订单"},
+        {"name": "oldItem", "dataType": "objectReference<Item>", "description": "原单品"},
+        {"name": "newItem", "dataType": "objectReference<Item>", "description": "新单品"},
+        {"name": "paymentMethod", "dataType": "objectReference<PaymentMethod>", "description": "补差支付方式"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7", "S45"]},
+        {"criterionId": "orderIsPending", "summary": "订单状态须为 pending", "referencedPaths": ["param.order.status"], "evidenceIds": ["S45"]},
+        {"criterionId": "sameProductType", "summary": "新旧单品须属同一商品类别", "referencedPaths": ["param.newItem.productId", "param.oldItem.productId"], "evidenceIds": ["S46"]},
+        {"criterionId": "differentItemOption", "summary": "须更换为不同规格选项", "referencedPaths": ["param.newItem.itemId", "param.oldItem.itemId"], "evidenceIds": ["S46"]},
+        {"criterionId": "newItemAvailable", "summary": "新单品必须有货可用", "referencedPaths": ["param.newItem.available"], "evidenceIds": ["S46"]},
+        {"criterionId": "sameUserPayment", "summary": "支付方式须归属订单本人", "referencedPaths": ["param.paymentMethod.userId", "param.order.userId"], "evidenceIds": ["S47"]}
+      ],
+      "unformalizedPreconditions": [
+        {"text": "须确认用户已一次性提供全部待改单品。", "reason": "意图完备性检查无法由系统状态确定性判定，超出声明式 DSL。", "evidenceIds": ["S32", "S45"]},
+        {"text": "礼品卡余额须覆盖新旧单品价格差。", "reason": "涉及两属性减法算术运算，超出当前 DSL。", "evidenceIds": ["S47"]}
+      ],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["status"], "evidenceIds": ["S45"]}
+      ],
+      "evidenceIds": ["S44", "S45", "S46", "S47"]
+    },
+    {
+      "actionApiName": "return-delivered-order",
+      "displayName": "退回已签收订单",
+      "triggerPhrases": ["return delivered order"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "已签收订单"},
+        {"name": "refundPaymentMethod", "dataType": "objectReference<PaymentMethod>", "description": "退款目标支付方式"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7", "S50", "S53"]},
+        {"criterionId": "orderIsDelivered", "summary": "订单状态必须为 delivered", "referencedPaths": ["param.order.status"], "evidenceIds": ["S49"]},
+        {"criterionId": "validRefundTarget", "summary": "退款须回原支付方式或用户已有礼品卡", "referencedPaths": ["param.refundPaymentMethod.paymentMethodId", "param.order.paymentMethodId", "param.refundPaymentMethod.source", "param.refundPaymentMethod.userId", "param.order.userId"], "evidenceIds": ["S52"]}
+      ],
+      "unformalizedPreconditions": [],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["status", "refundPaymentMethodId"], "evidenceIds": ["S53"]}
+      ],
+      "evidenceIds": ["S48", "S49", "S52", "S53"]
+    },
+    {
+      "actionApiName": "exchange-delivered-order",
+      "displayName": "更换已签收订单商品规格",
+      "triggerPhrases": ["exchange delivered order"],
+      "actorRoles": ["retail-agent"],
+      "targetObjects": ["Order"],
+      "parameters": [
+        {"name": "order", "dataType": "objectReference<Order>", "description": "已签收订单"},
+        {"name": "oldItem", "dataType": "objectReference<Item>", "description": "原单品"},
+        {"name": "newItem", "dataType": "objectReference<Item>", "description": "新单品"},
+        {"name": "paymentMethod", "dataType": "objectReference<PaymentMethod>", "description": "补差支付方式"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "userAuthenticated", "summary": "已认证且为订单本人", "referencedPaths": ["session.authenticatedUserId", "param.order.userId"], "evidenceIds": ["S4", "S6"]},
+        {"criterionId": "explicitUserConfirmed", "summary": "写库前获用户明确确认 yes", "referencedPaths": ["session.userConfirmed"], "evidenceIds": ["S7", "S58"]},
+        {"criterionId": "orderIsDelivered", "summary": "订单状态必须为 delivered", "referencedPaths": ["param.order.status"], "evidenceIds": ["S55"]},
+        {"criterionId": "sameProductType", "summary": "换货单品须属同一商品类别", "referencedPaths": ["param.newItem.productId", "param.oldItem.productId"], "evidenceIds": ["S56"]},
+        {"criterionId": "differentItemOption", "summary": "须为不同规格选项", "referencedPaths": ["param.newItem.itemId", "param.oldItem.itemId"], "evidenceIds": ["S56"]},
+        {"criterionId": "newItemAvailable", "summary": "目标单品必须有货", "referencedPaths": ["param.newItem.available"], "evidenceIds": ["S56"]},
+        {"criterionId": "sameUserPayment", "summary": "支付方式须归属订单本人", "referencedPaths": ["param.paymentMethod.userId", "param.order.userId"], "evidenceIds": ["S57"]}
+      ],
+      "unformalizedPreconditions": [
+        {"text": "须确认已一次性收齐全部待换单品。", "reason": "意图完备性检查无法由系统状态确定性判定，超出声明式 DSL。", "evidenceIds": ["S32", "S55"]},
+        {"text": "礼品卡余额须覆盖新旧单品差价。", "reason": "涉及两属性减法算术运算，超出当前 DSL。", "evidenceIds": ["S57"]}
+      ],
+      "stateEffects": [
+        {"op": "modify_object", "target": "param.order", "writes": ["status"], "evidenceIds": ["S58"]}
+      ],
+      "evidenceIds": ["S54", "S55", "S56", "S58"]
+    }
+  ],
+  "readOnlyAnchors": [
+    {
+      "anchorId": "RQ01",
+      "query": "通过邮箱或姓名+邮编认证用户身份，并查询用户档案、订单、支付方式及商品规格价格信息。",
+      "requiredObjects": ["User", "Order", "PaymentMethod", "Product", "Item"],
+      "requiredProperties": ["User.email", "User.name", "User.zipCode", "Product.name", "Item.option", "Item.price"],
+      "evidenceIds": ["S4", "S5", "S15", "S22", "S24"]
+    }
+  ],
+  "unresolved": []
+}

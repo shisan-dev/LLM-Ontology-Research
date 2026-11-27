@@ -1,0 +1,86 @@
+{
+  "objectTypes": [
+    {
+      "apiName": "User",
+      "displayName": "用户",
+      "primaryKey": "userId",
+      "titleProperty": "name",
+      "properties": [
+        {"apiName": "userId", "displayName": "用户编号", "dataType": "string", "required": true, "inducedBy": ["modify-user-address", "RQ01"], "evidenceIds": ["S15"]},
+        {"apiName": "name", "displayName": "姓名", "dataType": "string", "required": true, "inducedBy": ["RQ01"], "evidenceIds": ["S4"]},
+        {"apiName": "email", "displayName": "邮箱", "dataType": "string", "required": true, "inducedBy": ["RQ01"], "markingIds": ["PII"], "evidenceIds": ["S15"]},
+        {"apiName": "zipCode", "displayName": "邮编", "dataType": "string", "required": true, "inducedBy": ["RQ01"], "markingIds": ["PII"], "evidenceIds": ["S4"]},
+        {"apiName": "defaultAddress", "displayName": "默认收货地址", "dataType": "string", "required": true, "inducedBy": ["modify-user-address"], "markingIds": ["PII"], "evidenceIds": ["S3", "S15"]}
+      ],
+      "evidenceIds": ["S14", "S15"]
+    },
+    {
+      "apiName": "PaymentMethod",
+      "displayName": "支付方式",
+      "primaryKey": "paymentMethodId",
+      "titleProperty": "paymentMethodId",
+      "properties": [
+        {"apiName": "paymentMethodId", "displayName": "支付方式编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-payment", "return-delivered-order"], "evidenceIds": ["S16"]},
+        {"apiName": "userId", "displayName": "所属用户编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-payment", "modify-pending-order-items", "return-delivered-order", "exchange-delivered-order"], "evidenceIds": ["S15"]},
+        {"apiName": "source", "displayName": "支付来源", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-payment", "return-delivered-order"], "evidenceIds": ["S16"]},
+        {"apiName": "balance", "displayName": "礼品卡余额", "dataType": "decimal", "required": true, "inducedBy": ["modify-pending-order-payment"], "markingIds": ["FINANCIAL"], "evidenceIds": ["S42"]}
+      ],
+      "evidenceIds": ["S16"]
+    },
+    {
+      "apiName": "Product",
+      "displayName": "商品类别",
+      "primaryKey": "productId",
+      "titleProperty": "name",
+      "properties": [
+        {"apiName": "productId", "displayName": "商品编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-items", "exchange-delivered-order", "RQ01"], "evidenceIds": ["S22"]},
+        {"apiName": "name", "displayName": "商品名称", "dataType": "string", "required": true, "inducedBy": ["RQ01"], "evidenceIds": ["S22"]}
+      ],
+      "evidenceIds": ["S18", "S22"]
+    },
+    {
+      "apiName": "Item",
+      "displayName": "规格单品",
+      "primaryKey": "itemId",
+      "titleProperty": "option",
+      "properties": [
+        {"apiName": "itemId", "displayName": "单品编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-items", "exchange-delivered-order"], "evidenceIds": ["S24"]},
+        {"apiName": "productId", "displayName": "所属商品编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-items", "exchange-delivered-order"], "evidenceIds": ["S46"]},
+        {"apiName": "option", "displayName": "规格选项", "dataType": "string", "required": true, "inducedBy": ["RQ01"], "evidenceIds": ["S24"]},
+        {"apiName": "available", "displayName": "是否有货", "dataType": "boolean", "required": true, "inducedBy": ["modify-pending-order-items", "exchange-delivered-order"], "evidenceIds": ["S24", "S46"]},
+        {"apiName": "price", "displayName": "单品价格", "dataType": "decimal", "required": true, "inducedBy": ["RQ01"], "evidenceIds": ["S24"]}
+      ],
+      "evidenceIds": ["S23", "S24"]
+    },
+    {
+      "apiName": "Order",
+      "displayName": "订单",
+      "primaryKey": "orderId",
+      "titleProperty": "orderId",
+      "properties": [
+        {"apiName": "orderId", "displayName": "订单编号", "dataType": "string", "required": true, "inducedBy": ["cancel-pending-order", "modify-pending-order-address", "modify-pending-order-payment", "modify-pending-order-items", "return-delivered-order", "exchange-delivered-order"], "evidenceIds": ["S27"]},
+        {"apiName": "userId", "displayName": "下单用户编号", "dataType": "string", "required": true, "inducedBy": ["cancel-pending-order", "modify-pending-order-address", "modify-pending-order-payment", "modify-pending-order-items", "return-delivered-order", "exchange-delivered-order"], "evidenceIds": ["S27"]},
+        {"apiName": "paymentMethodId", "displayName": "原支付方式编号", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-payment", "return-delivered-order"], "evidenceIds": ["S41"]},
+        {"apiName": "shippingAddress", "displayName": "配送地址", "dataType": "string", "required": true, "inducedBy": ["modify-pending-order-address"], "markingIds": ["PII"], "evidenceIds": ["S27", "S39"]},
+        {"apiName": "totalAmount", "displayName": "订单总金额", "dataType": "decimal", "required": true, "inducedBy": ["modify-pending-order-payment"], "markingIds": ["FINANCIAL"], "evidenceIds": ["S42"]},
+        {"apiName": "status", "displayName": "订单状态", "dataType": "string", "required": true, "inducedBy": ["cancel-pending-order", "modify-pending-order-address", "modify-pending-order-payment", "modify-pending-order-items", "return-delivered-order", "exchange-delivered-order"], "evidenceIds": ["S28"]},
+        {"apiName": "cancelReason", "displayName": "取消原因", "dataType": "string", "required": false, "inducedBy": ["cancel-pending-order"], "evidenceIds": ["S35"]},
+        {"apiName": "refundPaymentMethodId", "displayName": "退款目标支付方式", "dataType": "string", "required": false, "inducedBy": ["return-delivered-order"], "evidenceIds": ["S52"]}
+      ],
+      "evidenceIds": ["S26", "S27"]
+    }
+  ],
+  "linkTypes": [
+    {"apiName": "userOrders", "displayName": "用户订单", "sourceObjectType": "User", "targetObjectType": "Order", "cardinality": "ONE_TO_MANY", "forwardName": "orders", "reverseName": "user", "foreignKeyProperty": "userId", "inducedBy": ["RQ01"], "evidenceIds": ["S5"]},
+    {"apiName": "userPaymentMethods", "displayName": "用户支付方式", "sourceObjectType": "User", "targetObjectType": "PaymentMethod", "cardinality": "ONE_TO_MANY", "forwardName": "paymentMethods", "reverseName": "owner", "foreignKeyProperty": "userId", "inducedBy": ["modify-pending-order-payment", "RQ01"], "evidenceIds": ["S15"]},
+    {"apiName": "productItems", "displayName": "商品单品", "sourceObjectType": "Product", "targetObjectType": "Item", "cardinality": "ONE_TO_MANY", "forwardName": "items", "reverseName": "product", "foreignKeyProperty": "productId", "inducedBy": ["modify-pending-order-items", "exchange-delivered-order", "RQ01"], "evidenceIds": ["S22"]},
+    {"apiName": "orderPaymentMethod", "displayName": "订单原支付方式", "sourceObjectType": "PaymentMethod", "targetObjectType": "Order", "cardinality": "ONE_TO_MANY", "forwardName": "paidOrders", "reverseName": "originalPayment", "foreignKeyProperty": "paymentMethodId", "inducedBy": ["modify-pending-order-payment", "return-delivered-order"], "evidenceIds": ["S41"]}
+  ],
+  "markings": [
+    {"markingId": "PII", "displayName": "个人隐私信息", "category": "privacy", "description": "邮箱、邮编、默认地址与配送地址。"},
+    {"markingId": "FINANCIAL", "displayName": "财务金额信息", "category": "finance", "description": "订单金额与礼品卡余额。"}
+  ],
+  "roles": [
+    {"roleId": "retail-agent", "displayName": "零售售后专员", "markings": ["PII", "FINANCIAL"], "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"], "evidenceIds": ["S2", "S3"]}
+  ]
+}

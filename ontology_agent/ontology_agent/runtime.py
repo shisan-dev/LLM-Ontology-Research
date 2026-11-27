@@ -1276,6 +1276,27 @@ from typing import Any
 
 
 @dataclass
+class SessionContext:
+    """Deterministic runtime session context for pre-action guardrails.
+
+    - ``authenticated_user_id``: set deterministically by identity lookup tool returns.
+    - ``user_confirmed``: set deterministically by the host-side propose->confirm protocol
+      (never self-asserted by the agent LLM).
+    """
+    authenticated_user_id: str | None = None
+    user_confirmed: bool | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> "SessionContext | None":
+        if not data:
+            return None
+        return cls(
+            authenticated_user_id=data.get("authenticatedUserId") or data.get("authenticated_user_id"),
+            user_confirmed=data.get("userConfirmed") if "userConfirmed" in data else data.get("user_confirmed"),
+        )
+
+
+@dataclass
 class EvalContext:
     store: ObjectStore
     idx: OntologyIndex
@@ -1284,6 +1305,7 @@ class EvalContext:
     actor: Actor
     now_iso: str
     created: dict[str, ObjectInstance] = field(default_factory=dict)
+    session: SessionContext | None = None
 
 
 @dataclass
@@ -1335,6 +1357,15 @@ def eval_path(path: str, ctx: EvalContext) -> Any:
         if segs[1:] == ["roles"]:
             return list(ctx.actor.roles)
         raise StorageError(f"不支持的 user 路径 {path!r}")
+    if root == "session":
+        if ctx.session is None:
+            return None
+        key = segs[1] if len(segs) == 2 else ""
+        if key == "authenticatedUserId":
+            return ctx.session.authenticated_user_id
+        if key == "userConfirmed":
+            return ctx.session.user_confirmed
+        raise StorageError(f"不支持的 session 路径 {path!r}")
     if root == "param":
         if segs[1] not in ctx.params:
             return None
@@ -1778,6 +1809,7 @@ class ActionExecutor:
         *,
         mode: Literal["validate", "apply"] = "validate",
         now_iso: str | None = None,
+        session: SessionContext | None = None,
     ) -> tuple[ActionResult, dict[str, Any], dict[str, TypeRef], str]:
         now = now_iso or _utc_now_iso()
         at = self.store.ontology.action_type(action_api_name)
@@ -1815,6 +1847,7 @@ class ActionExecutor:
             param_types=param_types,
             actor=actor,
             now_iso=now,
+            session=session,
         )
         criterion_results: list[dict[str, Any]] = []
         failed_criteria: list[CriterionFailure] = []
@@ -1861,8 +1894,11 @@ class ActionExecutor:
         actor: Actor,
         *,
         record_audit: bool = False,
+        session: SessionContext | None = None,
     ) -> ActionResult:
-        res, _, _, now = self._validate_internal(action_api_name, parameters, actor, mode="validate")
+        res, _, _, now = self._validate_internal(
+            action_api_name, parameters, actor, mode="validate", session=session
+        )
         if record_audit:
             with self.store.transaction():
                 res.audit_id = self._append_audit(res, actor, parameters, now)
@@ -1877,6 +1913,7 @@ class ActionExecutor:
         request_id: str | None = None,
         require_unformalized_approval: bool = False,
         allow_unformalized: bool = False,
+        session: SessionContext | None = None,
     ) -> ActionResult:
         clean_params = _sanitize_params(parameters)
         fingerprint = ""
@@ -1902,7 +1939,7 @@ class ActionExecutor:
                 return cached
 
         res, resolved, param_types, now = self._validate_internal(
-            action_api_name, parameters, actor, mode="apply"
+            action_api_name, parameters, actor, mode="apply", session=session
         )
         if not res.allowed:
             with self.store.transaction():
@@ -1933,6 +1970,7 @@ class ActionExecutor:
             param_types=param_types,
             actor=actor,
             now_iso=now,
+            session=session,
         )
         edits: list[dict[str, Any]] = []
         try:

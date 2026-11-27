@@ -9,8 +9,13 @@ from .builder import (
     run_build,
     split_segments,
 )
+from .verb_builder import (
+    compare_build_paradigms,
+    compute_schema_compactness,
+    run_verb_build,
+)
 from .llm import DEFAULT_MODEL, DEFAULT_PROVIDER, FakeLLM, LLMClient, LLMError, get_api_key, get_paths, read_prefs
-from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore
+from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore, SessionContext
 from .schema import OntologyValidationError, load_ontology, ontology_to_data
 
 # === FastAPI Workbench Server ===
@@ -552,7 +557,9 @@ def _cmd_build(args: argparse.Namespace) -> int:
         )
         mode = "live"
 
-    res = run_build(
+    strategy = getattr(args, "strategy", "cq") or "cq"
+    runner = run_verb_build if strategy == "verb" else run_build
+    res = runner(
         case,
         client.complete,
         Path(args.output),
@@ -562,14 +569,74 @@ def _cmd_build(args: argparse.Namespace) -> int:
         on_stage=lambda s, m: print(f"[{s}] {m}"),
         api_key_to_redact=api_key_to_redact,
     )
-    print(json.dumps({
+    summary = {
+        "strategy": strategy,
         "status": res["status"],
         "semanticCorrectness": res["semanticCorrectness"],
         "calls": res["calls"],
         "repairs": res["repairs"],
         "outputDir": str(Path(args.output).resolve()),
-    }, ensure_ascii=False, indent=2))
+    }
+    if "compactness" in res:
+        summary["compactness"] = res["compactness"]
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0 if res["status"] == "structurally_aligned" else 2
+
+
+def _cmd_compare_phase0(args: argparse.Namespace) -> int:
+    bdir = BENCHMARKS_DIR / args.domain if args.domain else None
+    doc_path = Path(args.doc) if args.doc else (bdir / "document.md" if bdir else None)
+    gold_path = Path(args.gold) if args.gold else (bdir / "ontology.json" if bdir else None)
+    cases_path = Path(args.cases) if args.cases else (bdir / "cases.json" if bdir and (bdir / "cases.json").is_file() else None)
+    gold_constraints_path = bdir / "policy_constraints_gold.json" if bdir and (bdir / "policy_constraints_gold.json").is_file() else None
+    protocol_path = bdir / "phase05_protocol.json" if bdir and (bdir / "phase05_protocol.json").is_file() else None
+    if doc_path is None or gold_path is None:
+        raise SystemExit("必须指定 --domain 或同时指定 --doc 和 --gold")
+
+    doc_text = doc_path.read_text(encoding="utf-8")
+    gold_ont = load_ontology(gold_path)
+    cases_data = json.loads(cases_path.read_text(encoding="utf-8")) if cases_path else None
+    gold_constraints_data = json.loads(gold_constraints_path.read_text(encoding="utf-8")) if gold_constraints_path else None
+    protocol_data = json.loads(protocol_path.read_text(encoding="utf-8")) if protocol_path else None
+
+    api_key_to_redact: str | None = None
+    if args.offline_cq and args.offline_verb:
+        cq_client = FakeLLM(Path(args.offline_cq))
+        verb_client = FakeLLM(Path(args.offline_verb))
+        mode = "offline"
+    else:
+        paths = get_paths()
+        pref_prov, pref_model = read_prefs()
+        provider = args.provider or pref_prov
+        model = args.model or pref_model
+        key = args.api_key
+        if not key:
+            key, _ = get_api_key(provider)
+        api_key_to_redact = key
+        # Multi-run trials must disable prompt cache so each run is an independent sample
+        use_cache = (not args.no_cache) and (args.runs == 1)
+        cq_client = LLMClient(provider, model, key, cache_dir=paths.cache, use_cache=use_cache)
+        verb_client = LLMClient(provider, model, key, cache_dir=paths.cache, use_cache=use_cache)
+        mode = "live"
+
+    compare_build_paradigms(
+        doc_text,
+        gold_ont,
+        cases_data,
+        Path(args.output),
+        cq_complete=cq_client.complete,
+        verb_complete=verb_client.complete,
+        api_name=gold_ont.api_name,
+        display_name=gold_ont.display_name,
+        mode=mode,
+        grounding_mode=args.grounding,
+        runs=args.runs,
+        gold_constraints_data=gold_constraints_data,
+        protocol_data=protocol_data,
+        api_key_to_redact=api_key_to_redact,
+    )
+    print(Path(args.output, "phase0_comparison.md").read_text(encoding="utf-8"))
+    return 0
 
 
 def _cmd_run_cases(args: argparse.Namespace) -> int:
@@ -585,6 +652,7 @@ def _cmd_run_cases(args: argparse.Namespace) -> int:
             case["action"],
             case["parameters"],
             Actor(case["actor"]["id"], case["actor"]["roles"]),
+            session=SessionContext.from_dict(case.get("session")),
         )
         ok = res.allowed is bool(case["expectAllowed"])
         if ok and not case["expectAllowed"] and "expectFailedCriterion" in case:
@@ -671,9 +739,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_bld.add_argument("--model")
     p_bld.add_argument("--api-key")
     p_bld.add_argument("--no-cache", action="store_true")
+    p_bld.add_argument("--strategy", choices=["cq", "verb"], default="cq", help="构建范式：cq (V2.0) 或 verb (Phase 0 动词优先)")
     p_bld.add_argument("--max-repairs", type=int, default=2)
     p_bld.add_argument("--format-retries", type=int, default=1)
     p_bld.set_defaults(func=_cmd_build)
+
+    p_cmp = sub.add_parser("compare-phase0", help="Phase 0.5 对照实验：CQ-First vs Action-Anchored")
+    p_cmp.add_argument("--domain", default="tau_retail", help="内置基准域（tau_retail / trade_orders / energy_maintenance）")
+    p_cmp.add_argument("--doc", help="可选自定义 SOP 文档路径")
+    p_cmp.add_argument("--gold", help="可选自定义金标 ontology.json")
+    p_cmp.add_argument("--cases", help="可选行为测试 cases.json")
+    p_cmp.add_argument("--output", required=True, help="对比实验输出目录")
+    p_cmp.add_argument("--grounding", choices=["policy_only", "tool_schema"], default="policy_only", help="接地档位：policy_only（主实验）或 tool_schema")
+    p_cmp.add_argument("--runs", type=int, default=1, help="每种范式独立重复次数（烟测=1，正式=3 或 5）")
+    p_cmp.add_argument("--offline-cq", help="可选 CQ-First 离线夹具目录")
+    p_cmp.add_argument("--offline-verb", help="可选 Verb-First 离线夹具目录")
+    p_cmp.add_argument("--provider")
+    p_cmp.add_argument("--model")
+    p_cmp.add_argument("--api-key")
+    p_cmp.add_argument("--no-cache", action="store_true")
+    p_cmp.set_defaults(func=_cmd_compare_phase0)
 
     p_cases = sub.add_parser("run-cases", help="针对本体与种子数据回放 Action 测试集")
     p_cases.add_argument("--ontology", required=True)

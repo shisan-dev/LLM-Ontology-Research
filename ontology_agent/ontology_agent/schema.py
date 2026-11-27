@@ -262,6 +262,13 @@ class PropertyDef(Provenanced):
     marking_ids: list[Annotated[str, Field(pattern=UPPER)]] = Field(default_factory=list)
     status: Status = "ACTIVE"
 
+    @field_validator("constraints", mode="before")
+    @classmethod
+    def _coerce_empty_constraints(cls, v):
+        if v == [] or v == {}:
+            return None
+        return v
+
     @field_validator("data_type")
     @classmethod
     def _type(cls, v):
@@ -655,10 +662,16 @@ class OntologyIndex:
         return self.properties.get(object_type, {}).get(ot.primary_key)
 
 
+SESSION_FIELDS: dict[str, TypeRef] = {
+    "authenticatedUserId": TypeRef("scalar", "string"),
+    "userConfirmed": TypeRef("scalar", "boolean"),
+}
+
+
 @dataclass(frozen=True)
 class ResolvedPath:
     type: TypeRef
-    root: str                 # param / user / now / created
+    root: str                 # param / user / session / now / created
     segments: tuple[str, ...]
 
 
@@ -678,6 +691,11 @@ def resolve_path(idx: OntologyIndex, path: str, params: dict[str, TypeRef],
         if segs[1:] == ["roles"]:
             return ResolvedPath(TypeRef("array", "string"), "user", ("roles",))
         raise PathError(f"路径 {path!r}：user 只支持 user.id / user.roles")
+    if root == "session":
+        if len(segs) == 2 and segs[1] in SESSION_FIELDS:
+            return ResolvedPath(SESSION_FIELDS[segs[1]], "session", (segs[1],))
+        allowed = ", ".join(f"session.{k}" for k in sorted(SESSION_FIELDS))
+        raise PathError(f"路径 {path!r}：session 只支持 {allowed}")
     if root == "param":
         if len(segs) < 2:
             raise PathError(f"路径 {path!r} 缺少参数名")
@@ -692,7 +710,7 @@ def resolve_path(idx: OntologyIndex, path: str, params: dict[str, TypeRef],
         current = TypeRef("object", created[segs[1]])
         rest = segs[2:]
     else:
-        raise PathError(f"路径 {path!r}：根必须是 param / user / now() / created")
+        raise PathError(f"路径 {path!r}：根必须是 param / user / session / now() / created")
 
     hops = 0
     for i, seg in enumerate(rest):

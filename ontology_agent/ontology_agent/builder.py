@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from .llm import redact_secrets
-from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore, StorageError
+from .phase0_eval import SHARED_DSL_GUIDANCE
+from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore, SessionContext, StorageError
 from .schema import (
     CAMEL, KEBAB, PASCAL, UPPER, DuplicateKeyError, EvidenceItem, Ontology,
     OntologyValidationError, ontology_from_data, ontology_to_data, parse_json_strict,
@@ -161,7 +162,8 @@ STAGE_INSTRUCTIONS = {
     {"id": "U1", "item": "材料中的歧义或缺失点", "reason": "原因", "evidence_ids": ["S1"]}
   ]
 }
-其中 kind="semantic" 驱动 ObjectType/LinkType/Interface 检索，"operational" 驱动 ActionType 与提交条件/权限。""",
+其中 kind="semantic" 驱动 ObjectType/LinkType/Interface 检索，"operational" 驱动会修改业务对象状态的写操作 ActionType 与提交条件/权限。
+注意：若政策包含确定性会话前置约束（如认证用户所有权校验 session.authenticatedUserId、写前明确确认 session.userConfirmed），也应作为 operational CQ 明确抽出。""",
 
     "02-plan": """[STAGE:02-plan]
 输出显式建模决策计划，严格覆盖全部 CQ。输出 JSON：
@@ -183,9 +185,10 @@ STAGE_INSTRUCTIONS = {
 }
 规则：
 - emit：必须 evidence_support != uncertain 且 checks 非空。
-- unsupported：原文明示但超出声明式条件 DSL 表达力（如跨属性算术求和、线下纸质签字单、外部系统并发核销），必须 checks=[]，严禁强行凑谓词。
-- unresolved / excluded：必须 checks=[]。
-- link_type 的 ONE_TO_MANY 方向固定为 source="一"的一端 → target="多"的一端（外键属性写在 target 上，例如 Customer -> SalesOrder 或 LabMember -> BorrowOrder）。
+- unsupported：原文明示但超出声明式条件 DSL 表达力（如跨属性算术减法差价、对话意图完备性检查、线下人工核验），必须 checks=[]，严禁强行凑谓词。
+- unresolved / excluded：必须 checks=[]。纯只读查询、身份认证查找、或无业务对象状态变更的转接/升级流程必须标为 excluded/unsupported（或只用于 semantic 查询），严禁建为 action_type！
+- link_type 的 ONE_TO_MANY 方向固定为 source="一"的一端 → target="多"的一端（外键属性写在 target 上，例如 Equipment -> WorkOrder 或 LabMember -> BorrowOrder）。
+- 禁止同义实体分裂：原文若用不同措辞指代同一领域实体，必须合并为单一 object_type，不要建空壳重复对象。
 - checks 仅允许 7 种结构：
   {"kind":"object_type","api_name":"PascalCase","primary_key":"camelCase"}
   {"kind":"interface_type","api_name":"PascalCase"}
@@ -201,8 +204,9 @@ STAGE_INSTRUCTIONS = {
 
 关键格式约束与标准示例（必须严格遵守，禁止套用额外包装字段）：
 1. linkTypes：ONE_TO_MANY 时 sourceObjectType 是“一”的一端、targetObjectType 是“多”的一端，外键 foreignKeyProperty 位于 targetObjectType；MANY_TO_MANY 禁止设置 foreignKeyProperty。
-2. submissionCriteria[].condition：直接写条件对象，禁止包在 {"cmp": ...} 中！路径必须以 param.<参数名> / user.id / user.roles / now() 开头；常量必须写成 {"const": 值}！
-   - 比较示例：{"left": "param.order.status", "op": "eq", "right": {"const": "APPROVED"}}
+2. submissionCriteria[].condition：直接写条件对象，禁止包在 {"cmp": ...} 中！路径必须以 param.<参数名> / user.id / user.roles / session.authenticatedUserId / session.userConfirmed / now() 开头；常量必须写成 {"const": 值}！
+   - 比较示例：{"left": "param.workOrder.status", "op": "eq", "right": {"const": "APPROVED"}}
+   - 会话时序示例：{"left": "session.authenticatedUserId", "op": "eq", "right": "param.workOrder.requesterId"}、{"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}
    - 否定示例：{"not": {"left": "param.server.runStatus", "op": "eq", "right": {"const": "故障停机"}}}
    - 组合示例：{"all": [{"left": "param.count", "op": "gt", "right": {"const": 0}}, {"left": "param.approver.id", "op": "neq", "right": "user.id"}]}
    - 判空示例：{"left": "param.reason", "op": "non_empty"}
@@ -216,10 +220,23 @@ STAGE_INSTRUCTIONS = {
 - linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]
 - actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
-- roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]""",
+- roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
+5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string）。
+
+""" + SHARED_DSL_GUIDANCE,
 
     "04-repair": """[STAGE:04-repair]
-仅修补审计问题清单中列出的缺陷，保持未受影响的对象类型、关系、动作、角色与 Marking 原封不动。输出完整本体 JSON。""",
+仅修补 issues 中列出的缺陷，输出**局部补丁 JSON**（只包含需要新增或修改的元素，未受影响的对象类型、关系、动作、角色与 Marking 严禁删除或改写，无需重复输出）。
+输出格式（可仅包含有变动的顶层键）：
+{
+  "objectTypes": [仅放新增或修改后的完整 ObjectType 对象],
+  "interfaceTypes": [可选],
+  "linkTypes": [可选],
+  "actionTypes": [仅放新增或修改后的完整 ActionType 对象],
+  "markings": [可选],
+  "roles": [可选]
+}
+注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。""",
 
     "05-map": """[STAGE:05-map]
 根据已生成本体与输入数据表列结构，输出数据表到 ObjectType 的映射 JSON：
@@ -717,6 +734,188 @@ def ontology_items(ont: Ontology) -> dict[tuple[str, str], dict[str, Any]]:
     return items
 
 
+def _compact_node_for_repair(node: Any) -> Any:
+    """Strip verbatim quotes and auto-generated metadata to keep 04-repair prompts small."""
+    if isinstance(node, list):
+        return [_compact_node_for_repair(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k in {"rid", "status", "pluralDisplayName", "decisionType"}:
+            continue
+        if k == "evidenceItems" and isinstance(v, list):
+            sids: list[str] = []
+            for ei in v:
+                if isinstance(ei, dict):
+                    for sid in ei.get("evidenceIds") or ei.get("evidence_ids") or []:
+                        if sid not in sids:
+                            sids.append(sid)
+            if sids:
+                out["evidenceIds"] = sids
+            continue
+        if k == "description" and v == "":
+            continue
+        out[k] = _compact_node_for_repair(v)
+    return out
+
+
+def _collect_sids_recursive(obj: Any, out: set[str]) -> None:
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in {"evidenceIds", "evidence_ids"} and isinstance(v, list):
+                out.update(str(s) for s in v if isinstance(s, str))
+            else:
+                _collect_sids_recursive(v, out)
+    elif isinstance(obj, list):
+        for x in obj:
+            _collect_sids_recursive(x, out)
+
+
+def build_compact_repair_context(
+    ont: Ontology,
+    issues: list[str],
+    doc: SourceDocument,
+    *,
+    plan: dict[str, Any] | None = None,
+    verb_frames: dict[str, Any] | None = None,
+    induced_schema: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a minimal 04-repair payload containing ONLY affected elements, failing issues,
+    referenced evidence segments, and a lightweight schema summary (shared by both paradigms).
+    """
+    data = ontology_to_data(ont)
+    section_specs = (
+        ("objectTypes", "apiName"),
+        ("interfaceTypes", "apiName"),
+        ("linkTypes", "apiName"),
+        ("actionTypes", "apiName"),
+        ("roles", "roleId"),
+        ("markings", "markingId"),
+    )
+    affected: dict[str, list[dict[str, Any]]] = {}
+    referenced_sids: set[str] = set()
+    for field, key in section_specs:
+        hits = [
+            _compact_node_for_repair(item)
+            for item in data.get(field, [])
+            if any(str(item.get(key, "")) in issue for issue in issues)
+        ]
+        if hits:
+            affected[field] = hits
+            _collect_sids_recursive(hits, referenced_sids)
+
+    # Lightweight schema summary so repair stays type-safe without repeating full ontology JSON
+    schema_summary = {
+        "objectTypes": {
+            ot.api_name: {
+                "primaryKey": ot.primary_key,
+                "properties": {k: v.data_type for k, v in ot.properties.items()},
+            }
+            for ot in ont.object_types
+        },
+        "linkTypes": [
+            {
+                "apiName": lt.api_name,
+                "source": lt.source_object_type,
+                "target": lt.target_object_type,
+                "cardinality": lt.cardinality,
+                "forwardName": lt.forward_name,
+                "reverseName": lt.reverse_name,
+                "foreignKeyProperty": lt.foreign_key_property,
+            }
+            for lt in ont.link_types
+        ],
+        "actionTypes": [at.api_name for at in ont.action_types],
+        "roles": [r.role_id for r in ont.roles],
+        "markings": [m.marking_id for m in ont.markings],
+    }
+
+    ctx: dict[str, Any] = {
+        "issues": issues,
+        "schemaSummary": schema_summary,
+        "affectedElements": affected,
+    }
+
+    if plan is not None:
+        aff_decisions = []
+        for dec in plan.get("decisions", []):
+            dec_text = json.dumps(dec, ensure_ascii=False)
+            if dec.get("id", "") in " ".join(issues) or any(
+                str(chk.get("api_name") or chk.get("action_api_name") or chk.get("role_id") or chk.get("marking_id") or "") in " ".join(issues)
+                for chk in dec.get("checks", [])
+            ) or (dec.get("target_action") and dec["target_action"] in " ".join(issues)):
+                aff_decisions.append(dec)
+                _collect_sids_recursive(dec, referenced_sids)
+        ctx["affectedDecisions"] = aff_decisions
+
+    if verb_frames is not None:
+        issues_joined = " ".join(issues)
+        aff_vfs = [
+            vf for vf in verb_frames.get("verbFrames", [])
+            if vf.get("actionApiName", "") in issues_joined
+            or any(t in issues_joined for t in vf.get("targetObjects", []))
+        ]
+        ctx["affectedVerbFrames"] = aff_vfs
+        _collect_sids_recursive(aff_vfs, referenced_sids)
+
+    if induced_schema is not None:
+        issues_joined = " ".join(issues)
+        aff_ind_ots = [
+            ot for ot in induced_schema.get("objectTypes", [])
+            if ot.get("apiName", "") in issues_joined
+        ]
+        if aff_ind_ots:
+            ctx["affectedInducedObjects"] = aff_ind_ots
+            _collect_sids_recursive(aff_ind_ots, referenced_sids)
+
+    # Include ONLY referenced evidence segments (fall back to segments matching issue IDs if none)
+    seg_list = [
+        {"id": s.segment_id, "text": s.content}
+        for s in doc.segments
+        if s.segment_id in referenced_sids
+    ]
+    ctx["referencedSegments"] = seg_list
+    return ctx
+
+
+def merge_monotonic_repair_patch(base_ont: Ontology, patch_raw: Any) -> dict[str, Any]:
+    """Merge a partial (or full) 04-repair JSON patch monotonically onto ``base_ont``.
+
+    Existing unaffected elements are preserved verbatim and never deleted.
+    """
+    _req(isinstance(patch_raw, dict), "04-repair 输出必须是 JSON 对象")
+    merged = ontology_to_data(base_ont)
+    patch = json.loads(json.dumps(patch_raw, ensure_ascii=False))
+
+    section_specs = (
+        ("objectTypes", "apiName"),
+        ("interfaceTypes", "apiName"),
+        ("linkTypes", "apiName"),
+        ("actionTypes", "apiName"),
+        ("roles", "roleId"),
+        ("markings", "markingId"),
+    )
+    for field, key in section_specs:
+        if field not in patch or patch[field] is None:
+            continue
+        _req(isinstance(patch[field], list), f"04-repair.{field} 必须是列表")
+        base_list = list(merged.get(field, []))
+        index_by_key = {
+            item.get(key): i for i, item in enumerate(base_list) if isinstance(item, dict) and key in item
+        }
+        for entry in patch[field]:
+            _req(isinstance(entry, dict) and key in entry, f"04-repair.{field} 条目缺少 {key}")
+            ek = entry[key]
+            if ek in index_by_key:
+                base_list[index_by_key[ek]] = entry
+            else:
+                index_by_key[ek] = len(base_list)
+                base_list.append(entry)
+        merged[field] = base_list
+    return merged
+
+
 def accept_monotonic_repair(
     old_ont: Ontology,
     old_issues: list[str],
@@ -889,8 +1088,8 @@ def run_build(
     on_stage: Callable[[str, str], None] | None = None,
     api_key_to_redact: str | None = None,
 ) -> dict[str, Any]:
-    if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 2:
-        raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..2")
+    if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 4:
+        raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..4")
 
     case, doc = _normalize_case(case_or_text)
     out = Path(output_dir)
@@ -1001,18 +1200,17 @@ def run_build(
         repairs = 0
         while report["issues"] and repairs < max_repairs:
             repairs += 1
-            notify("repair", f"发现 {len(report['issues'])} 处计划对齐问题，执行第 {repairs} 轮单调修补")
+            notify("repair", f"发现 {len(report['issues'])} 处计划对齐问题，执行第 {repairs} 轮局部单调修补")
+            repair_ctx = build_compact_repair_context(ont, report["issues"], doc, plan=plan)
             cand_ont, cand_report = run_stage(
                 f"04-repair-{repairs}",
                 build_prompt(
                     "04-repair",
-                    {"apiName": case["apiName"], "displayName": case["displayName"], "segments": case["segments"]},
-                    plan=plan,
-                    ontology=ontology_to_data(ont),
-                    issues=report["issues"],
+                    {"apiName": case["apiName"], "displayName": case["displayName"]},
+                    **repair_ctx,
                 ),
                 lambda x: assemble_and_validate(
-                    x, plan, cqs, doc,
+                    merge_monotonic_repair_patch(ont, x), plan, cqs, doc,
                     default_api_name=case["apiName"],
                     default_display_name=case["displayName"],
                 ),
@@ -1181,6 +1379,7 @@ def _evaluate_behavioral(predicted: Ontology, cases_data: dict[str, Any]) -> dic
             case["action"],
             case["parameters"],
             Actor(case["actor"]["id"], case["actor"]["roles"]),
+            session=SessionContext.from_dict(case.get("session")),
         )
         cstore.close()
         expect_allowed = bool(case["expectAllowed"])

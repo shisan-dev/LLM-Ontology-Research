@@ -1,0 +1,1229 @@
+"""Phase 0 — Verb-First (Action-Driven) Executable Ontology Induction & Paradigm Comparator.
+
+Unlike traditional noun-first or CQ-first pipelines that start by cataloging every static entity
+and attribute in a document, Verb-First induction anchors on state-transition verbs (Actions):
+
+  Stage 01-verbs   : Extract state-mutating verb frames (parameters, formal/unformalized
+                     preconditions, state effects, roles) + minimal read-only query anchors.
+  Stage 02-induce  : Backward-induce the minimal sufficient Semantic layer (ObjectTypes,
+                     Properties, LinkTypes) and Dynamic layer (Markings, Roles) strictly
+                     traceable to V1 verb frames or read anchors.
+  Stage 03-compile : Compile V1 + V2 into the canonical Palantir Ontology IR, backfill exact
+                     verbatim evidence from SourceDocument, audit verb/guardrail coverage &
+                     schema compactness, and run bounded monotonic repair if needed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any, Callable
+
+from .builder import (
+    POLICY,
+    SourceDocument,
+    _build_evidence_report,
+    _normalize_case,
+    _nonempty_str,
+    _req,
+    _save_json,
+    accept_monotonic_repair,
+    build_compact_repair_context,
+    check_evidence_ids,
+    decode_json_response,
+    evaluate_against_gold,
+    merge_monotonic_repair_patch,
+    resolve_evidence_items,
+    run_build,
+    split_segments,
+)
+from .llm import redact_secrets
+from .phase0_eval import (
+    SHARED_DSL_GUIDANCE,
+    build_frozen_schema_mapping,
+    build_tool_schema_grounding_hint,
+    evaluate_39_constraints_and_honesty,
+    evaluate_mapped_read_queries,
+    evaluate_stopping_rule,
+    summarize_metric,
+)
+from .runtime import ActionExecutor, Actor, ObjectStore, OntologyQuery, SessionContext, StorageError
+from .schema import (
+    CAMEL,
+    KEBAB,
+    PASCAL,
+    UPPER,
+    AggExpr,
+    AllCondition,
+    AnyCondition,
+    Comparison,
+    CreateLinkRule,
+    CreateObjectRule,
+    CreateOrModifyObjectRule,
+    DeleteLinkRule,
+    DeleteObjectRule,
+    FnCallExpr,
+    ModifyObjectRule,
+    NotCondition,
+    Ontology,
+    OntologyValidationError,
+    ontology_from_data,
+    ontology_to_data,
+)
+
+# ---------------------------------------------------------------------------
+# Stage prompts for Verb-First (Action-Driven) Induction
+# ---------------------------------------------------------------------------
+VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
+    "01-verbs": """[STAGE:01-verbs]
+采用“动作为锚（Action-Anchored / Verb-First）”范式，从业务 SOP 文档中提取全部**状态跃迁动词框架（Verb Frames）**与最小只读查询锚点。
+输出严格 JSON：
+{
+  "verbFrames": [
+    {
+      "actionApiName": "kebab-case 动作标识（如 close-work-order）",
+      "displayName": "简短动作名称",
+      "triggerPhrases": ["原文触发动词或名词化状态跃迁词"],
+      "actorRoles": ["kebab-case 角色标识"],
+      "targetObjects": ["PascalCase 目标对象名"],
+      "parameters": [
+        {"name": "camelCase 参数名", "dataType": "标量或 objectReference<PascalCase>", "description": "简短说明"}
+      ],
+      "formalPreconditions": [
+        {"criterionId": "camelCase", "summary": "可用确定性 DSL 校验的前置条件", "referencedPaths": ["param.workOrder.status"], "evidenceIds": ["S1"]}
+      ],
+      "unformalizedPreconditions": [
+        {"text": "原文规则", "reason": "为何超出声明式 DSL 表达力（如跨属性减法、意图完备性检查）", "evidenceIds": ["S1"]}
+      ],
+      "stateEffects": [
+        {"op": "create_object|modify_object|delete_object|create_link|delete_link", "target": "PascalCase 或 param.xxx", "writes": ["status"], "evidenceIds": ["S1"]}
+      ],
+      "evidenceIds": ["S1"]
+    }
+  ],
+  "readOnlyAnchors": [
+    {
+      "anchorId": "RQ01",
+      "query": "仅读不写的静态查询或拓扑导航需求（如有）",
+      "requiredObjects": ["PascalCase"],
+      "requiredProperties": ["Object.prop"],
+      "evidenceIds": ["S1"]
+    }
+  ],
+  "excluded": [
+    {"id": "EX1", "item": "不修改业务对象状态的流程或转接（如人工升级/对话规范）", "reason": "无对象状态修改", "evidenceIds": ["S1"]}
+  ],
+  "unresolved": [
+    {"id": "U1", "item": "文档中的歧义或缺失", "reason": "原因", "evidenceIds": ["S1"]}
+  ]
+}
+规则：
+1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数会在 precondition 或 stateEffects 中读取/修改对象属性（如 param.workOrder.status），参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）。
+2. 所有 evidenceIds 必须引用输入段落中的真实段落 ID。
+
+""" + SHARED_DSL_GUIDANCE,
+
+    "02-induce": """[STAGE:02-induce]
+严格依据 Stage 01 抽出的 verbFrames 与 readOnlyAnchors，**反向诱导**最小充分的 Semantic 层与 Dynamic 治理层。
+禁止臆造从未被任何动词框架或只读锚点引用的“僵尸字段”！输出严格 JSON：
+{
+  "objectTypes": [
+    {
+      "apiName": "PascalCase",
+      "displayName": "对象名称",
+      "primaryKey": "camelCase",
+      "titleProperty": "camelCase",
+      "properties": [
+        {
+          "apiName": "camelCase",
+          "displayName": "属性名称",
+          "dataType": "string|integer|long|double|decimal|boolean|date|timestamp|array<T>",
+          "required": true,
+          "inducedBy": ["动作 apiName 或只读锚点 anchorId，例如 close-work-order"],
+          "markingIds": ["可选 UPPER_SNAKE"],
+          "evidenceIds": ["S1"]
+        }
+      ],
+      "evidenceIds": ["S1"]
+    }
+  ],
+  "linkTypes": [
+    {
+      "apiName": "camelCase",
+      "displayName": "关系名称",
+      "sourceObjectType": "PascalCase（ONE_TO_MANY 时为一端）",
+      "targetObjectType": "PascalCase（ONE_TO_MANY 时为多端）",
+      "cardinality": "ONE_TO_ONE|ONE_TO_MANY|MANY_TO_MANY",
+      "forwardName": "camelCase",
+      "reverseName": "camelCase",
+      "foreignKeyProperty": "可选 camelCase（位于 targetObjectType）",
+      "inducedBy": ["动作 apiName 或只读锚点 anchorId"],
+      "evidenceIds": ["S1"]
+    }
+  ],
+  "markings": [
+    {"markingId": "UPPER_SNAKE", "displayName": "标签名称", "category": "privacy|finance|security", "description": "简短说明"}
+  ],
+  "roles": [
+    {"roleId": "kebab-case", "displayName": "角色名称", "markings": ["UPPER_SNAKE"], "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"], "evidenceIds": ["S1"]}
+  ]
+}
+规则：
+1. 每条 property 和 linkType 的 inducedBy 必须非空，且只引用 verbFrames 中的 actionApiName 或 readOnlyAnchors 中的 anchorId。
+2. 禁止同义实体分裂（不要把同一实体拆成两个重复 ObjectType），也不要把无动作引用的嵌套明细强行拆成多余对象；每个对象类型须显式给出主键。""",
+
+    "03-compile": """[STAGE:03-compile]
+将已校验通过的 verbFrames（动作框架）与 inducedSchema（反向诱导的最小对象与治理层）编译为标准 Palantir 三层可执行本体 JSON（Foundry camelCase 风格）。
+根节点必须包含 apiName(kebab-case)、displayName、objectTypes、interfaceTypes、linkTypes、actionTypes、markings、roles。
+
+关键格式约束与标准示例（必须严格遵守，禁止套用额外包装字段）：
+1. linkTypes：ONE_TO_MANY 时 sourceObjectType 是“一”的一端、targetObjectType 是“多”的一端，外键 foreignKeyProperty 位于 targetObjectType；MANY_TO_MANY 禁止设置 foreignKeyProperty。
+2. submissionCriteria[].condition：直接写条件对象，禁止包在 {"cmp": ...} 中！路径必须以 param.<参数名> / user.id / user.roles / session.authenticatedUserId / session.userConfirmed / now() 开头；常量必须写成 {"const": 值}！
+   - 比较示例：{"left": "param.workOrder.status", "op": "eq", "right": {"const": "APPROVED"}}
+   - 会话时序示例：{"left": "session.authenticatedUserId", "op": "eq", "right": "param.workOrder.requesterId"}、{"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}
+   - 否定示例：{"not": {"left": "param.server.runStatus", "op": "eq", "right": {"const": "故障停机"}}}
+   - 组合示例：{"any": [{"left": "param.funding.kind", "op": "neq", "right": {"const": "voucher"}}, {"left": "param.funding.balance", "op": "gte", "right": "param.workOrder.totalCost"}]}
+   - 判空示例：{"left": "param.reason", "op": "non_empty"}
+   - 禁止使用 $now、$currentUser 或省略 param. 前缀。
+3. rules 中的 target 和 propertyMappings 值也必须使用 "param.<参数名>"、"user.id"、"now()" 或 {"const": 值}：
+   - 创建示例：{"type": "create_object", "objectType": "BorrowOrder", "propertyMappings": {"borrowOrderId": "param.borrowOrderId", "applicantId": "param.applicant", "status": {"const": "待审批"}, "createdAt": "now()"}}
+   - 修改示例：{"type": "modify_object", "target": "param.borrowOrder", "propertyMappings": {"status": {"const": "已批准"}}}
+4. 字段清单（注意 properties 与 parameters 必须是 JSON 对象字典，不是数组！）：
+- objectTypes: [{apiName(PascalCase), displayName, primaryKey, titleProperty, properties:{camelCase:{displayName,dataType,required,constraints,markingIds,evidenceIds}}, implementsInterfaces, markingIds, evidenceIds}]
+- interfaceTypes: [{apiName(PascalCase), displayName, properties, evidenceIds}]
+- linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]
+- actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
+- markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
+- roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
+5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
+6. 每个 verbFrames 中的动作及 formalPreconditions 必须完整编译进入 actionTypes，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
+
+""" + SHARED_DSL_GUIDANCE,
+
+    "04-repair": """[STAGE:04-repair]
+仅修补 issues 中列出的动词覆盖或结构缺陷，输出**局部补丁 JSON**（只包含需要新增或修改的元素，未受影响的对象类型、关系、动作、角色与 Marking 严禁删除或改写，无需重复输出）。
+输出格式（可仅包含有变动的顶层键）：
+{
+  "objectTypes": [仅放新增或修改后的完整 ObjectType 对象],
+  "interfaceTypes": [可选],
+  "linkTypes": [可选],
+  "actionTypes": [仅放新增或修改后的完整 ActionType 对象],
+  "markings": [可选],
+  "roles": [可选]
+}
+注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。""",
+}
+
+
+def build_verb_prompt(stage: str, case: dict[str, Any], **context: Any) -> str:
+    if stage not in VERB_STAGE_INSTRUCTIONS:
+        raise ValueError(f"未知 Verb-First 阶段 {stage!r}")
+    payload = {"case": case, **context}
+    return (
+        POLICY
+        + "\n\n"
+        + VERB_STAGE_INSTRUCTIONS[stage]
+        + "\n\n[DATA]\n"
+        + json.dumps(payload, ensure_ascii=False)
+    )
+
+
+# ---------------------------------------------------------------------------
+# Stage validators (strict contracts for Verb-First stages)
+# ---------------------------------------------------------------------------
+def validate_verb_frames(value: Any, doc: SourceDocument) -> dict[str, Any]:
+    _req(isinstance(value, dict), "01-verbs 输出必须是 JSON 对象")
+    _req("verbFrames" in value and isinstance(value["verbFrames"], list) and bool(value["verbFrames"]),
+         "01-verbs 必须包含非空 verbFrames 列表")
+    seen_actions: set[str] = set()
+    for vf in value["verbFrames"]:
+        _req(isinstance(vf, dict), "每条 verbFrame 必须是对象")
+        aname = str(vf.get("actionApiName", ""))
+        _req(re.fullmatch(KEBAB, aname) is not None, f"actionApiName 非 kebab-case：{aname!r}")
+        _req(aname not in seen_actions, f"重复的 actionApiName：{aname}")
+        seen_actions.add(aname)
+        _req(_nonempty_str(vf.get("displayName")), f"{aname} 缺少 displayName")
+        check_evidence_ids(vf.get("evidenceIds"), doc, f"verbFrame.{aname}")
+        _req(isinstance(vf.get("parameters"), list), f"{aname}.parameters 必须是列表")
+        for p in vf["parameters"]:
+            _req(isinstance(p, dict) and re.fullmatch(CAMEL, str(p.get("name", ""))) is not None,
+                 f"{aname} 参数名非 camelCase：{p}")
+        for fp in vf.get("formalPreconditions", []):
+            _req(isinstance(fp, dict) and re.fullmatch(CAMEL, str(fp.get("criterionId", ""))) is not None,
+                 f"{aname} formalPrecondition criterionId 无效：{fp}")
+            check_evidence_ids(fp.get("evidenceIds"), doc, f"{aname}.{fp['criterionId']}")
+        for up in vf.get("unformalizedPreconditions", []):
+            _req(isinstance(up, dict) and _nonempty_str(up.get("text")) and _nonempty_str(up.get("reason")),
+                 f"{aname} unformalizedPrecondition 缺少 text/reason")
+            check_evidence_ids(up.get("evidenceIds"), doc, f"{aname}.unformalized")
+        effects = vf.get("stateEffects", [])
+        _req(isinstance(effects, list) and bool(effects), f"{aname} 必须至少声明一条 stateEffects")
+        for ef in effects:
+            _req(isinstance(ef, dict) and _nonempty_str(ef.get("op")), f"{aname} stateEffect 缺少 op")
+            check_evidence_ids(ef.get("evidenceIds"), doc, f"{aname}.effect")
+
+    anchors = value.get("readOnlyAnchors", [])
+    _req(isinstance(anchors, list), "readOnlyAnchors 必须是列表")
+    seen_anchors: set[str] = set()
+    for anc in anchors:
+        _req(isinstance(anc, dict) and _nonempty_str(anc.get("anchorId")), "readOnlyAnchor 缺少 anchorId")
+        _req(anc["anchorId"] not in seen_anchors, f"重复 anchorId：{anc['anchorId']}")
+        seen_anchors.add(anc["anchorId"])
+        check_evidence_ids(anc.get("evidenceIds"), doc, anc["anchorId"])
+
+    excluded = value.get("excluded", [])
+    _req(isinstance(excluded, list), "excluded 必须是列表")
+    for idx, ex in enumerate(excluded, 1):
+        _req(isinstance(ex, dict) and _nonempty_str(ex.get("item")) and _nonempty_str(ex.get("reason")),
+             "excluded 条目缺少 item/reason")
+        ex.setdefault("id", f"EX{idx}")
+        if ex.get("evidenceIds"):
+            check_evidence_ids(ex.get("evidenceIds"), doc, ex["id"])
+
+    unresolved = value.get("unresolved", [])
+    _req(isinstance(unresolved, list), "unresolved 必须是列表")
+    for idx, u in enumerate(unresolved, 1):
+        _req(isinstance(u, dict) and _nonempty_str(u.get("item")) and _nonempty_str(u.get("reason")),
+             "unresolved 条目缺少 item/reason")
+        u.setdefault("id", f"U{idx}")
+        check_evidence_ids(u.get("evidenceIds"), doc, u["id"])
+
+    return {
+        "verbFrames": value["verbFrames"],
+        "readOnlyAnchors": anchors,
+        "excluded": excluded,
+        "unresolved": unresolved,
+    }
+
+
+def validate_induced_schema(
+    value: Any,
+    doc: SourceDocument,
+    verb_frames_data: dict[str, Any],
+) -> dict[str, Any]:
+    _req(isinstance(value, dict), "02-induce 输出必须是 JSON 对象")
+    _req(isinstance(value.get("objectTypes"), list) and bool(value["objectTypes"]),
+         "02-induce 必须包含非空 objectTypes")
+    valid_sources = {vf["actionApiName"] for vf in verb_frames_data["verbFrames"]} | {
+        a["anchorId"] for a in verb_frames_data.get("readOnlyAnchors", [])
+    }
+
+    seen_ots: set[str] = set()
+    for ot in value["objectTypes"]:
+        _req(isinstance(ot, dict), "objectType 必须是对象")
+        name = str(ot.get("apiName", ""))
+        _req(re.fullmatch(PASCAL, name) is not None, f"ObjectType apiName 非 PascalCase：{name!r}")
+        _req(name not in seen_ots, f"重复 ObjectType：{name}")
+        seen_ots.add(name)
+        _req(re.fullmatch(CAMEL, str(ot.get("primaryKey", ""))) is not None, f"{name}.primaryKey 无效")
+        check_evidence_ids(ot.get("evidenceIds"), doc, f"induced.{name}")
+        props = ot.get("properties", [])
+        _req(isinstance(props, list) and bool(props), f"{name}.properties 必须是非空列表")
+        prop_names: set[str] = set()
+        for prop in props:
+            _req(isinstance(prop, dict), f"{name} 属性必须是对象")
+            pname = str(prop.get("apiName", ""))
+            _req(re.fullmatch(CAMEL, pname) is not None, f"{name}.{pname} 非 camelCase")
+            _req(pname not in prop_names, f"{name} 重复属性 {pname}")
+            prop_names.add(pname)
+            induced_by = prop.get("inducedBy")
+            _req(isinstance(induced_by, list) and bool(induced_by),
+                 f"{name}.{pname} 必须声明非空 inducedBy（禁止无来源僵尸字段）")
+            unknown = [x for x in induced_by if x not in valid_sources]
+            _req(not unknown, f"{name}.{pname} 的 inducedBy 引用未知动词/锚点：{unknown}")
+            check_evidence_ids(prop.get("evidenceIds"), doc, f"induced.{name}.{pname}")
+        _req(ot["primaryKey"] in prop_names, f"{name}.primaryKey {ot['primaryKey']} 不在 properties 中")
+
+    for lt in value.get("linkTypes", []):
+        _req(isinstance(lt, dict), "linkType 必须是对象")
+        lname = str(lt.get("apiName", ""))
+        _req(re.fullmatch(CAMEL, lname) is not None, f"linkType apiName 非 camelCase：{lname!r}")
+        _req(lt.get("sourceObjectType") in seen_ots and lt.get("targetObjectType") in seen_ots,
+             f"linkType {lname} 引用了未诱导的 ObjectType")
+        induced_by = lt.get("inducedBy")
+        _req(isinstance(induced_by, list) and bool(induced_by), f"linkType {lname} 缺少 inducedBy")
+        unknown = [x for x in induced_by if x not in valid_sources]
+        _req(not unknown, f"linkType {lname} 的 inducedBy 引用未知动词/锚点：{unknown}")
+        check_evidence_ids(lt.get("evidenceIds"), doc, f"induced.link.{lname}")
+
+    for m in value.get("markings", []):
+        _req(isinstance(m, dict) and re.fullmatch(UPPER, str(m.get("markingId", ""))) is not None,
+             f"markingId 非 UPPER_SNAKE：{m}")
+
+    for r in value.get("roles", []):
+        _req(isinstance(r, dict) and re.fullmatch(KEBAB, str(r.get("roleId", ""))) is not None,
+             f"roleId 非 kebab-case：{r}")
+        check_evidence_ids(r.get("evidenceIds"), doc, f"induced.role.{r.get('roleId')}")
+
+    # Ensure every targetObject and objectReference<T> parameter referenced in verbFrames was induced
+    needed_ots = {t for vf in verb_frames_data["verbFrames"] for t in vf.get("targetObjects", [])}
+    for vf in verb_frames_data["verbFrames"]:
+        for param in vf.get("parameters", []):
+            dtype = str(param.get("dataType", ""))
+            for match in re.findall(r"objectReference<([A-Za-z0-9_]+)>", dtype):
+                needed_ots.add(match)
+    missing_targets = sorted(needed_ots - seen_ots)
+    _req(not missing_targets, f"以下动词目标或引用对象未被反向诱导：{missing_targets}")
+
+    return {
+        "objectTypes": value["objectTypes"],
+        "linkTypes": value.get("linkTypes", []),
+        "markings": value.get("markings", []),
+        "roles": value.get("roles", []),
+    }
+
+
+def _backfill_evidence(node: dict[str, Any], doc: SourceDocument, fallback_ids: list[str] | None = None) -> None:
+    """Resolve evidenceIds on a raw ontology JSON node into verbatim EvidenceItems."""
+    raw_ids = node.pop("evidenceIds", None) or node.pop("evidence_ids", None)
+    if not raw_ids and node.get("evidenceItems"):
+        raw_ids = [sid for ei in node["evidenceItems"] for sid in (ei.get("evidenceIds") or ei.get("evidence_ids") or [])]
+    if not raw_ids and fallback_ids:
+        raw_ids = list(fallback_ids)
+    if raw_ids:
+        items = resolve_evidence_items(raw_ids, doc)
+        node["evidenceItems"] = [ei.model_dump(mode="json", by_alias=True) for ei in items]
+
+
+def assemble_verb_ontology_data(
+    raw_ont: Any,
+    verb_frames_data: dict[str, Any],
+    induced_schema: dict[str, Any],
+    doc: SourceDocument,
+    *,
+    default_api_name: str,
+    default_display_name: str,
+) -> dict[str, Any]:
+    _req(isinstance(raw_ont, dict), "03-compile 输出必须是 JSON 对象")
+    data = json.loads(json.dumps(raw_ont, ensure_ascii=False))
+    data.setdefault("apiName", default_api_name)
+    data.setdefault("displayName", default_display_name)
+    data.setdefault("interfaceTypes", [])
+    data.setdefault("linkTypes", [])
+    data.setdefault("markings", [])
+    data.setdefault("roles", [])
+
+    # Build lookup tables for evidence fallback from V1/V2
+    ind_ot = {ot["apiName"]: ot for ot in induced_schema.get("objectTypes", [])}
+    ind_lt = {lt["apiName"]: lt for lt in induced_schema.get("linkTypes", [])}
+    ind_role = {r["roleId"]: r for r in induced_schema.get("roles", [])}
+    vf_map = {vf["actionApiName"]: vf for vf in verb_frames_data.get("verbFrames", [])}
+
+    for ot in data.get("objectTypes", []):
+        _req(isinstance(ot, dict), "objectTypes 元素必须是 JSON 对象")
+        fallback = ind_ot.get(ot.get("apiName", ""), {}).get("evidenceIds")
+        _backfill_evidence(ot, doc, fallback)
+        ind_props = {p["apiName"]: p for p in ind_ot.get(ot.get("apiName", ""), {}).get("properties", [])}
+        props_raw = ot.get("properties") or {}
+        _req(isinstance(props_raw, dict), f"objectTypes.{ot.get('apiName')}.properties 必须是 JSON 对象字典，而非列表")
+        for pname, pdef in props_raw.items():
+            if isinstance(pdef, dict):
+                _backfill_evidence(pdef, doc, ind_props.get(pname, {}).get("evidenceIds"))
+
+    for lt in data.get("linkTypes", []):
+        _req(isinstance(lt, dict), "linkTypes 元素必须是 JSON 对象")
+        _backfill_evidence(lt, doc, ind_lt.get(lt.get("apiName", ""), {}).get("evidenceIds"))
+
+    for at in data.get("actionTypes", []):
+        _req(isinstance(at, dict), "actionTypes 元素必须是 JSON 对象")
+        vf = vf_map.get(at.get("apiName", ""), {})
+        _backfill_evidence(at, doc, vf.get("evidenceIds"))
+        params_raw = at.get("parameters") or {}
+        _req(isinstance(params_raw, dict), f"actionTypes.{at.get('apiName')}.parameters 必须是 JSON 对象字典，而非列表")
+        fp_map = {fp["criterionId"]: fp for fp in vf.get("formalPreconditions", [])}
+        for sc in at.get("submissionCriteria", []):
+            if isinstance(sc, dict):
+                _backfill_evidence(sc, doc, fp_map.get(sc.get("criterionId", ""), {}).get("evidenceIds") or vf.get("evidenceIds"))
+        for uc in at.get("unformalizedCriteria", []):
+            if isinstance(uc, dict):
+                _backfill_evidence(uc, doc, vf.get("evidenceIds"))
+
+    for r in data.get("roles", []):
+        _backfill_evidence(r, doc, ind_role.get(r.get("roleId", ""), {}).get("evidenceIds"))
+
+    # Synthesize operational/semantic CQs from verbFrames & readOnlyAnchors for traceability
+    if not data.get("competencyQuestions"):
+        cqs = []
+        for idx, vf in enumerate(verb_frames_data.get("verbFrames", []), 1):
+            items = resolve_evidence_items(vf["evidenceIds"], doc)
+            cqs.append({
+                "cqId": f"VQ{idx:02d}",
+                "kind": "operational",
+                "question": f"何时及如何执行「{vf['displayName']}」({vf['actionApiName']})？",
+                "evidenceItems": [ei.model_dump(mode="json", by_alias=True) for ei in items],
+            })
+        for anc in verb_frames_data.get("readOnlyAnchors", []):
+            items = resolve_evidence_items(anc["evidenceIds"], doc)
+            cqs.append({
+                "cqId": anc["anchorId"],
+                "kind": "semantic",
+                "question": anc["query"],
+                "evidenceItems": [ei.model_dump(mode="json", by_alias=True) for ei in items],
+            })
+        data["competencyQuestions"] = cqs
+
+    return data
+
+
+def audit_verb_ontology(
+    ont: Ontology,
+    verb_frames_data: dict[str, Any],
+    induced_schema: dict[str, Any],
+) -> dict[str, Any]:
+    issues: list[str] = []
+
+    for vf in verb_frames_data.get("verbFrames", []):
+        aname = vf["actionApiName"]
+        at = ont.action_type(aname)
+        if at is None:
+            issues.append(f"缺少动词框架声明的动作 {aname}")
+            continue
+        existing_cids = {sc.criterion_id for sc in at.submission_criteria}
+        for fp in vf.get("formalPreconditions", []):
+            if fp["criterionId"] not in existing_cids:
+                issues.append(f"动作 {aname} 缺少形式化提交条件 {fp['criterionId']}")
+        if vf.get("unformalizedPreconditions") and not at.unformalized_criteria:
+            issues.append(f"动作 {aname} 未保留 unformalizedCriteria")
+
+    induced_ot_names = {ot["apiName"] for ot in induced_schema.get("objectTypes", [])}
+    for ot_name in sorted(induced_ot_names):
+        if ont.object_type(ot_name) is None:
+            issues.append(f"缺少反向诱导的对象类型 {ot_name}")
+
+    # Check for uninduced bloat objects
+    extra_ots = sorted({o.api_name for o in ont.object_types} - induced_ot_names)
+    for extra in extra_ots:
+        issues.append(f"出现未经动词或只读锚点诱导的冗余对象类型 {extra}")
+
+    return {
+        "issues": issues,
+        "unresolved": verb_frames_data.get("unresolved", []),
+        "unsupported": [
+            {"action": vf["actionApiName"], **up}
+            for vf in verb_frames_data.get("verbFrames", [])
+            for up in vf.get("unformalizedPreconditions", [])
+        ],
+    }
+
+
+def compile_and_validate_verb_ontology(
+    raw_ont: Any,
+    verb_frames_data: dict[str, Any],
+    induced_schema: dict[str, Any],
+    doc: SourceDocument,
+    *,
+    default_api_name: str,
+    default_display_name: str,
+) -> tuple[Ontology, dict[str, Any]]:
+    assembled = assemble_verb_ontology_data(
+        raw_ont,
+        verb_frames_data,
+        induced_schema,
+        doc,
+        default_api_name=default_api_name,
+        default_display_name=default_display_name,
+    )
+    try:
+        ont = ontology_from_data(assembled, check=True)
+    except OntologyValidationError as exc:
+        raise ValueError(str(exc)) from None
+    report = audit_verb_ontology(ont, verb_frames_data, induced_schema)
+    return ont, report
+
+
+# ---------------------------------------------------------------------------
+# Schema Utilization & Bloat Metric (Key Phase 0 / Paper Metric!)
+# ---------------------------------------------------------------------------
+def _collect_paths_from_condition(cond: Any, out: set[str]) -> None:
+    if isinstance(cond, AllCondition):
+        for sub in cond.all:
+            _collect_paths_from_condition(sub, out)
+    elif isinstance(cond, AnyCondition):
+        for sub in cond.any:
+            _collect_paths_from_condition(sub, out)
+    elif isinstance(cond, NotCondition):
+        _collect_paths_from_condition(cond.not_, out)
+    elif isinstance(cond, Comparison):
+        for side in (cond.left, cond.right):
+            if isinstance(side, str) and side.startswith("param."):
+                out.add(side)
+            elif isinstance(side, AggExpr):
+                if side.path.startswith("param."):
+                    out.add(side.path)
+                    if side.property:
+                        out.add(f"{side.path}.{side.property}")
+            elif isinstance(side, FnCallExpr):
+                for arg in side.args:
+                    if isinstance(arg, str) and arg.startswith("param."):
+                        out.add(arg)
+
+
+def _resolve_path_to_props(
+    path: str,
+    param_types: dict[str, str],
+    ont: Ontology,
+    referenced_props: set[tuple[str, str]],
+    referenced_links: set[str],
+) -> None:
+    parts = path.split(".")
+    if len(parts) < 3 or parts[0] != "param":
+        return
+    pname = parts[1]
+    cur_ot_name = param_types.get(pname)
+    if not cur_ot_name:
+        return
+    for seg in parts[2:]:
+        ot = ont.object_type(cur_ot_name)
+        if ot is None:
+            return
+        if seg in ot.properties:
+            referenced_props.add((cur_ot_name, seg))
+            return
+        # Check outgoing/incoming links
+        matched = False
+        for lt in ont.link_types:
+            if lt.source_object_type == cur_ot_name and lt.forward_name == seg:
+                referenced_links.add(lt.api_name)
+                if lt.foreign_key_property:
+                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
+                cur_ot_name = lt.target_object_type
+                matched = True
+                break
+            if lt.target_object_type == cur_ot_name and lt.reverse_name == seg:
+                referenced_links.add(lt.api_name)
+                if lt.foreign_key_property:
+                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
+                cur_ot_name = lt.source_object_type
+                matched = True
+                break
+        if not matched:
+            return
+
+
+def compute_schema_compactness(
+    ont: Ontology,
+    read_only_props: set[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Measure how tightly the Semantic layer serves both Kinetic & Read-Only CQ layers.
+
+    - ``kineticReferencedProperties``: properties directly read/written by any ActionType
+      parameter path, SubmissionCriterion, or ActionRule.
+    - ``readOnlyReferencedProperties``: properties exercised by read-only queries / anchors.
+    - ``structuralProperties``: primary keys, foreign keys, title properties, or properties
+      carrying explicit governance markings (PII / FINANCIAL).
+    - ``unionSchemaBloatRate`` (also exposed as ``schemaBloatRate``): fraction of declared
+      properties NOT referenced by kinetic actions, read-only queries, keys, link FKs, or
+      governance markings ("zombie properties").
+    """
+    all_props = {(ot.api_name, pname) for ot in ont.object_types for pname in ot.properties}
+    kinetic_props: set[tuple[str, str]] = set()
+    kinetic_links: set[str] = set()
+    structural_props: set[tuple[str, str]] = set()
+    governance_props: set[tuple[str, str]] = set()
+    ro_props: set[tuple[str, str]] = set(read_only_props or set()) & all_props
+
+    for ot in ont.object_types:
+        structural_props.add((ot.api_name, ot.primary_key))
+        structural_props.add((ot.api_name, ot.title_property))
+        for pname, pdef in ot.properties.items():
+            if pdef.marking_ids:
+                governance_props.add((ot.api_name, pname))
+
+    for lt in ont.link_types:
+        if lt.foreign_key_property:
+            structural_props.add((lt.target_object_type, lt.foreign_key_property))
+
+    objref_re = re.compile(r"(?:array<)?objectReference<([A-Z][A-Za-z0-9]*)>>?$")
+
+    for at in ont.action_types:
+        param_types: dict[str, str] = {}
+        for pid, pdef in at.parameters.items():
+            m = objref_re.match(pdef.data_type)
+            if m:
+                param_types[pid] = m.group(1)
+
+        paths: set[str] = set()
+        for sc in at.submission_criteria:
+            _collect_paths_from_condition(sc.condition, paths)
+        for path in paths:
+            _resolve_path_to_props(path, param_types, ont, kinetic_props, kinetic_links)
+
+        for rule in at.rules:
+            if isinstance(rule, (CreateObjectRule, CreateOrModifyObjectRule)):
+                for prop_name, val in rule.property_mappings.items():
+                    kinetic_props.add((rule.object_type, prop_name))
+                    if isinstance(val, str) and val.startswith("param."):
+                        _resolve_path_to_props(val, param_types, ont, kinetic_props, kinetic_links)
+            elif isinstance(rule, ModifyObjectRule):
+                tgt_parts = rule.target.split(".")
+                tgt_ot = param_types.get(tgt_parts[1]) if len(tgt_parts) == 2 and tgt_parts[0] == "param" else None
+                for prop_name, val in rule.property_mappings.items():
+                    if tgt_ot:
+                        kinetic_props.add((tgt_ot, prop_name))
+                    if isinstance(val, str) and val.startswith("param."):
+                        _resolve_path_to_props(val, param_types, ont, kinetic_props, kinetic_links)
+            elif isinstance(rule, (CreateLinkRule, DeleteLinkRule)):
+                kinetic_links.add(rule.link_type)
+            elif isinstance(rule, DeleteObjectRule):
+                tgt_parts = rule.target.split(".")
+                tgt_ot = param_types.get(tgt_parts[1]) if len(tgt_parts) == 2 and tgt_parts[0] == "param" else None
+                if tgt_ot and ont.object_type(tgt_ot):
+                    kinetic_props.add((tgt_ot, ont.object_type(tgt_ot).primary_key))
+
+    active_props = kinetic_props | ro_props | structural_props | governance_props
+    unused_props = sorted(all_props - active_props)
+    total = len(all_props)
+    union_bloat = round(len(unused_props) / total, 4) if total else 0.0
+    return {
+        "totalObjectTypes": len(ont.object_types),
+        "totalLinkTypes": len(ont.link_types),
+        "totalActionTypes": len(ont.action_types),
+        "totalSubmissionCriteria": sum(len(a.submission_criteria) for a in ont.action_types),
+        "totalUnformalizedCriteria": sum(len(a.unformalized_criteria) for a in ont.action_types),
+        "totalProperties": total,
+        "kineticReferencedProperties": len(kinetic_props & all_props),
+        "readOnlyReferencedProperties": len(ro_props),
+        "activeProperties": len(active_props & all_props),
+        "unusedPropertiesCount": len(unused_props),
+        "unusedProperties": [f"{o}.{p}" for o, p in unused_props],
+        "kineticUtilizationRate": round(len(kinetic_props & all_props) / total, 4) if total else 1.0,
+        "activeUtilizationRate": round(len(active_props & all_props) / total, 4) if total else 1.0,
+        "unionSchemaBloatRate": union_bloat,
+        "schemaBloatRate": union_bloat,
+    }
+
+
+# ---------------------------------------------------------------------------
+# End-to-End Auditable Verb-First Build Pipeline
+# ---------------------------------------------------------------------------
+def run_verb_build(
+    case_or_text: dict[str, Any] | str,
+    complete: Callable[[str], tuple[str, dict]],
+    output_dir: Path,
+    *,
+    max_repairs: int = 2,
+    format_retries: int = 1,
+    mode: str = "offline",
+    on_stage: Callable[[str, str], None] | None = None,
+    api_key_to_redact: str | None = None,
+) -> dict[str, Any]:
+    if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 4:
+        raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..4")
+
+    case, doc = _normalize_case(case_or_text)
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    _save_json(out / "input.json", case)
+    _save_json(
+        out / "resolved-evidence.json",
+        {s.segment_id: {"quote": s.content, "hash": s.content_hash} for s in doc.segments},
+    )
+    _save_json(out / "manifest.json", {
+        "strategy": "verb-first",
+        "mode": mode,
+        "maxRepairs": max_repairs,
+        "formatRetries": format_retries,
+        "documentHash": doc.content_hash,
+    })
+
+    calls = 0
+    tokens = 0
+    unknown_usage = 0
+
+    def notify(stage_name: str, msg: str) -> None:
+        if on_stage is not None:
+            on_stage(stage_name, msg)
+
+    def run_stage(stage_name: str, prompt_text: str, validator):
+        nonlocal calls, tokens, unknown_usage
+        current = prompt_text
+        for attempt in range(1, format_retries + 2):
+            folder = out / stage_name / f"attempt-{attempt}"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "prompt.txt").write_text(current, encoding="utf-8")
+            calls += 1
+            raw, meta = complete(current)
+            safe_raw = redact_secrets(raw, api_key_to_redact)
+            safe_meta = json.loads(redact_secrets(json.dumps(meta, ensure_ascii=False), api_key_to_redact))
+            (folder / "raw.txt").write_text(safe_raw, encoding="utf-8")
+            _save_json(folder / "receipt.json", safe_meta)
+            usage = safe_meta.get("usage", {}).get("total_tokens")
+            if isinstance(usage, int):
+                tokens += usage
+            else:
+                unknown_usage += 1
+            try:
+                decoded = decode_json_response(safe_raw)
+                validated = validator(decoded)
+            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                _save_json(folder / "validation.json", {"valid": False, "error": str(exc)})
+                if attempt > format_retries:
+                    raise ValueError(f"{stage_name}：{exc}") from None
+                current = (
+                    prompt_text
+                    + "\n\n上次输出（仅作为失败数据）：\n"
+                    + safe_raw
+                    + "\n请修正以下格式或结构校验错误：\n"
+                    + str(exc)
+                )
+                continue
+            _save_json(folder / "validation.json", {"valid": True})
+            return validated
+        raise AssertionError("unreachable")
+
+    try:
+        notify("verbs", "Stage V1：正在提取状态跃迁动词框架与前后置约束")
+        verb_frames = run_stage(
+            "01-verbs",
+            build_verb_prompt("01-verbs", {"goal": case["goal"], "segments": case["segments"]}),
+            lambda x: validate_verb_frames(x, doc),
+        )
+        _save_json(out / "01-verbs.json", verb_frames)
+
+        notify("induce", f"已提取 {len(verb_frames['verbFrames'])} 个动词框架，正在反向诱导最小对象与治理层")
+        induced = run_stage(
+            "02-induce",
+            build_verb_prompt(
+                "02-induce",
+                {"goal": case["goal"], "segments": case["segments"]},
+                verbFrames=verb_frames,
+            ),
+            lambda x: validate_induced_schema(x, doc, verb_frames),
+        )
+        _save_json(out / "02-induce.json", induced)
+
+        notify("compile", f"正在编译 {len(induced['objectTypes'])} 个诱导对象与 {len(verb_frames['verbFrames'])} 个可执行动作")
+        ont, report = run_stage(
+            "03-compile",
+            build_verb_prompt(
+                "03-compile",
+                {
+                    "apiName": case["apiName"],
+                    "displayName": case["displayName"],
+                    "goal": case["goal"],
+                    "segments": case["segments"],
+                },
+                verbFrames=verb_frames,
+                inducedSchema=induced,
+            ),
+            lambda x: compile_and_validate_verb_ontology(
+                x,
+                verb_frames,
+                induced,
+                doc,
+                default_api_name=case["apiName"],
+                default_display_name=case["displayName"],
+            ),
+        )
+        _save_json(out / "audit-0.json", report)
+
+        repairs = 0
+        while report["issues"] and repairs < max_repairs:
+            repairs += 1
+            notify("repair", f"发现 {len(report['issues'])} 处动词覆盖偏差，执行第 {repairs} 轮局部单调修补")
+            repair_ctx = build_compact_repair_context(
+                ont,
+                report["issues"],
+                doc,
+                verb_frames=verb_frames,
+                induced_schema=induced,
+            )
+            cand_ont, cand_report = run_stage(
+                f"04-repair-{repairs}",
+                build_verb_prompt(
+                    "04-repair",
+                    {"apiName": case["apiName"], "displayName": case["displayName"]},
+                    **repair_ctx,
+                ),
+                lambda x: compile_and_validate_verb_ontology(
+                    merge_monotonic_repair_patch(ont, x),
+                    verb_frames,
+                    induced,
+                    doc,
+                    default_api_name=case["apiName"],
+                    default_display_name=case["displayName"],
+                ),
+            )
+            accepted, preserved = accept_monotonic_repair(
+                ont, report["issues"], cand_ont, cand_report["issues"]
+            )
+            _save_json(
+                out / f"audit-{repairs}.json",
+                {"accepted": accepted, "unaffectedPreserved": preserved, **cand_report},
+            )
+            if accepted:
+                ont, report = cand_ont, cand_report
+
+        ont_data = ontology_to_data(ont)
+        evidence_report = _build_evidence_report(ont_data, doc)
+        compactness = compute_schema_compactness(ont)
+
+        _save_json(out / "ontology.json", ont_data)
+        _save_json(out / "evidence_report.json", evidence_report)
+        _save_json(out / "compactness_report.json", compactness)
+
+        result = {
+            "strategy": "verb-first",
+            "status": "structurally_aligned" if not report["issues"] else "needs_review",
+            "mode": mode,
+            "semanticCorrectness": "not_verified",
+            "repairs": repairs,
+            "calls": calls,
+            "reportedTokens": tokens,
+            "unknownUsageCalls": unknown_usage,
+            "audit": report,
+            "verbFrames": verb_frames,
+            "inducedSchema": induced,
+            "ontology": ont_data,
+            "evidenceReport": evidence_report,
+            "compactness": compactness,
+        }
+        _save_json(out / "result.json", result)
+        notify("done", f"Verb-First 构建完成：{len(ont.object_types)} 个对象，{len(ont.action_types)} 个动作，冗余率 {compactness['schemaBloatRate']*100:.1f}%")
+        return result
+    except Exception as exc:
+        _save_json(
+            out / "result.json",
+            {
+                "strategy": "verb-first",
+                "status": "failed",
+                "mode": mode,
+                "semanticCorrectness": "not_verified",
+                "errorType": type(exc).__name__,
+                "error": str(exc),
+                "calls": calls,
+                "reportedTokens": tokens,
+                "unknownUsageCalls": unknown_usage,
+            },
+        )
+        raise
+
+
+# ---------------------------------------------------------------------------
+# Phase 0 Rigorous Evaluators: Read-Only Query Recall & Categorized Interception
+# ---------------------------------------------------------------------------
+def evaluate_read_queries(predicted: Ontology, cases_data: dict[str, Any] | None) -> dict[str, Any]:
+    """Verify whether the induced Semantic layer can execute all read-only queries."""
+    queries = (cases_data or {}).get("readQueries", [])
+    if not queries:
+        return {"totalQueries": 0, "passedQueries": 0, "readOnlyQueryRecall": 1.0, "details": []}
+
+    store = ObjectStore(predicted)
+    for ot_name, rows in (cases_data or {}).get("seed", {}).get("objects", {}).items():
+        if predicted.object_type(ot_name) is None:
+            continue
+        for row in rows:
+            try:
+                store.put_object(ot_name, row)
+            except StorageError:
+                pass
+    for link in (cases_data or {}).get("seed", {}).get("links", []):
+        if predicted.link_type(link["linkType"]) is not None:
+            try:
+                store.create_link(link["linkType"], link["sourcePk"], link["targetPk"])
+            except StorageError:
+                pass
+
+    passed = 0
+    details: list[dict[str, Any]] = []
+    for qspec in queries:
+        qid = qspec["queryId"]
+        ot_name = qspec["objectType"]
+        if predicted.object_type(ot_name) is None:
+            details.append({"queryId": qid, "passed": False, "error": f"缺少对象类型 {ot_name}"})
+            continue
+        try:
+            q = OntologyQuery(store, ot_name)
+            for prop, op, val in qspec.get("filters", []):
+                q = q.where(prop, op, val)
+            for nav_step in qspec.get("navigate", []):
+                q = q.navigate(nav_step)
+            objs = q.all()
+            target_ot = predicted.object_type(q._object_type)
+            missing_props = [
+                p for p in qspec.get("requiredProps", [])
+                if target_ot is None or p not in target_ot.properties
+            ]
+            got_pks = sorted(inst.pk for inst in objs)
+            exp_pks = sorted(qspec.get("expectedPks", []))
+            ok = (not missing_props) and (got_pks == exp_pks)
+            if ok:
+                passed += 1
+            details.append({
+                "queryId": qid,
+                "passed": ok,
+                "missingProps": missing_props,
+                "expectedPks": exp_pks,
+                "actualPks": got_pks,
+            })
+        except StorageError as exc:
+            details.append({"queryId": qid, "passed": False, "error": str(exc)})
+    store.close()
+    return {
+        "totalQueries": len(queries),
+        "passedQueries": passed,
+        "readOnlyQueryRecall": round(passed / len(queries), 4),
+        "details": details,
+    }
+
+
+def evaluate_behavioral_by_category(predicted: Ontology, cases_data: dict[str, Any] | None) -> dict[str, Any]:
+    """Break down behavioral pass/block accuracy by constraintCategory."""
+    action_cases = (cases_data or {}).get("actionCases", [])
+    buckets: dict[str, dict[str, int]] = {}
+    for case in action_cases:
+        cat = case.get("constraintCategory", "positive" if case.get("expectAllowed") else "uncategorized")
+        buckets.setdefault(cat, {"total": 0, "agreed": 0})
+        buckets[cat]["total"] += 1
+
+        cstore = ObjectStore(predicted)
+        for ot_name, rows in (cases_data or {}).get("seed", {}).get("objects", {}).items():
+            if predicted.object_type(ot_name) is None:
+                continue
+            for row in rows:
+                try:
+                    cstore.put_object(ot_name, row)
+                except StorageError:
+                    pass
+        for link in (cases_data or {}).get("seed", {}).get("links", []):
+            if predicted.link_type(link["linkType"]) is not None:
+                try:
+                    cstore.create_link(link["linkType"], link["sourcePk"], link["targetPk"])
+                except StorageError:
+                    pass
+        res = ActionExecutor(cstore).apply_action(
+            case["action"],
+            case["parameters"],
+            Actor(case["actor"]["id"], case["actor"]["roles"]),
+            session=SessionContext.from_dict(case.get("session")),
+        )
+        cstore.close()
+        if res.allowed is bool(case["expectAllowed"]):
+            buckets[cat]["agreed"] += 1
+
+    out: dict[str, Any] = {}
+    for cat, counts in buckets.items():
+        tot = counts["total"]
+        out[cat] = {
+            "total": tot,
+            "agreed": counts["agreed"],
+            "rate": round(counts["agreed"] / tot, 4) if tot else 1.0,
+        }
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Phase 0 Head-to-Head Comparator: CQ-First vs Action-Anchored (Verb-First)
+# ---------------------------------------------------------------------------
+def compare_build_paradigms(
+    document_text: str,
+    gold_ontology: Ontology,
+    cases_data: dict[str, Any] | None,
+    output_dir: Path,
+    *,
+    cq_complete: Callable[[str], tuple[str, dict]],
+    verb_complete: Callable[[str], tuple[str, dict]],
+    api_name: str = "tau-retail",
+    display_name: str = "零售售后本体",
+    mode: str = "live",
+    grounding_mode: str = "policy_only",
+    runs: int = 1,
+    gold_constraints_data: dict[str, Any] | None = None,
+    protocol_data: dict[str, Any] | None = None,
+    api_key_to_redact: str | None = None,
+) -> dict[str, Any]:
+    """Run CQ-First (V2.0) and Action-Anchored (Phase 0.5) under identical guardrails,
+    symmetric prompts, and a frozen deterministic schema mapper across ``runs`` independent trials.
+    """
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    doc = split_segments(document_text)
+
+    effective_text = document_text
+    if grounding_mode == "tool_schema":
+        effective_text = (
+            document_text
+            + "\n\n## Canonical Tool & Data Schema Signatures (Reference Only — No Implementation Logic)\n"
+            + build_tool_schema_grounding_hint(gold_ontology)
+        )
+    case_payload = {"apiName": api_name, "displayName": display_name, "text": effective_text}
+
+    # Gold oracle reference metrics
+    gold_mapping = build_frozen_schema_mapping(gold_ontology, gold_ontology)
+    gold_read, gold_ro_props = evaluate_mapped_read_queries(gold_ontology, cases_data, gold_mapping)
+    gold_comp = compute_schema_compactness(gold_ontology, read_only_props=gold_ro_props)
+    gold_constraints_res = (
+        evaluate_39_constraints_and_honesty(
+            gold_ontology, gold_ontology, cases_data or {}, gold_constraints_data, gold_mapping
+        )
+        if cases_data else None
+    )
+
+    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int) -> dict[str, Any]:
+        if res is None or err is not None:
+            return {"run": run_idx, "status": "failed", "error": err or "unknown"}
+        ont = ontology_from_data(res["ontology"], check=True)
+        mapping = build_frozen_schema_mapping(ont, gold_ontology)
+        mapped_read, ro_props = evaluate_mapped_read_queries(ont, cases_data, mapping)
+        compact = compute_schema_compactness(ont, read_only_props=ro_props)
+        constraints_eval = (
+            evaluate_39_constraints_and_honesty(
+                ont, gold_ontology, cases_data or {}, gold_constraints_data, mapping
+            )
+            if cases_data else {}
+        )
+        raw_eval = evaluate_against_gold(ont, gold_ontology, cases_data=cases_data, doc=doc)
+        return {
+            "run": run_idx,
+            "status": res["status"],
+            "calls": res["calls"],
+            "tokens": res["reportedTokens"],
+            "repairs": res["repairs"],
+            "mapping": mapping,
+            "mappingSuccessRate": mapping["rates"]["overallMappingSuccessRate"],
+            "compactness": compact,
+            "readQueries": mapped_read,
+            "constraints": constraints_eval,
+            "rawUnmappedEval": raw_eval,
+        }
+
+    cq_runs: list[dict[str, Any]] = []
+    verb_runs: list[dict[str, Any]] = []
+
+    for idx in range(1, max(1, runs) + 1):
+        run_dir = out / f"run_{idx}" if runs > 1 else out
+
+        cq_err: str | None = None
+        cq_res: dict[str, Any] | None = None
+        try:
+            cq_res = run_build(
+                case_payload,
+                cq_complete,
+                run_dir / "cq_first",
+                format_retries=3,
+                mode=mode,
+                api_key_to_redact=api_key_to_redact,
+            )
+        except Exception as exc:
+            cq_err = f"{type(exc).__name__}: {exc}"
+        cq_runs.append(_eval_compiled(cq_res, cq_err, idx))
+
+        verb_err: str | None = None
+        verb_res: dict[str, Any] | None = None
+        try:
+            verb_res = run_verb_build(
+                case_payload,
+                verb_complete,
+                run_dir / "verb_first",
+                format_retries=3,
+                mode=mode,
+                api_key_to_redact=api_key_to_redact,
+            )
+        except Exception as exc:
+            verb_err = f"{type(exc).__name__}: {exc}"
+        verb_runs.append(_eval_compiled(verb_res, verb_err, idx))
+
+    def _agg_side(side_runs: list[dict[str, Any]]) -> dict[str, Any]:
+        compiled = [r for r in side_runs if r.get("status") != "failed"]
+        agg: dict[str, Any] = {
+            "runs": len(side_runs),
+            "compiledRuns": len(compiled),
+            "compileSuccessRate": round(len(compiled) / len(side_runs), 4) if side_runs else 0.0,
+            "calls": summarize_metric([float(r["calls"]) for r in compiled]),
+            "tokens": summarize_metric([float(r["tokens"]) for r in compiled]),
+            "mappingSuccessRate": summarize_metric([float(r["mappingSuccessRate"]) for r in compiled]),
+            "positivePassRate": summarize_metric([float(r["constraints"].get("positivePassRate", 0.0)) for r in compiled]),
+            "sessionProceduralRate": summarize_metric([float(r["constraints"].get("sessionProceduralRate", 0.0)) for r in compiled]),
+            "policyOnlyStateRate": summarize_metric([float(r["constraints"].get("policyOnlyStateRate", 0.0)) for r in compiled]),
+            "toolEnforcedRate": summarize_metric([float(r["constraints"].get("toolEnforcedRate", 0.0)) for r in compiled]),
+            "outOfDslRate": summarize_metric([float(r["constraints"].get("outOfDslRate", 0.0)) for r in compiled]),
+            "constraints39Coverage": summarize_metric([float(r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)) for r in compiled]),
+            "fabricationRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)) for r in compiled]),
+            "overAbstentionRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)) for r in compiled]),
+            "readOnlyQueryRecall": summarize_metric([float(r["readQueries"]["readOnlyQueryRecall"]) for r in compiled]),
+            "unionSchemaBloatRate": summarize_metric([float(r["compactness"]["unionSchemaBloatRate"]) for r in compiled]),
+            "kineticUtilizationRate": summarize_metric([float(r["compactness"]["kineticUtilizationRate"]) for r in compiled]),
+            "runDetails": side_runs,
+        }
+        if protocol_data and gold_constraints_data:
+            agg["stoppingVerdict"] = evaluate_stopping_rule(side_runs, protocol_data)
+        return agg
+
+    cq_agg = _agg_side(cq_runs)
+    verb_agg = _agg_side(verb_runs)
+
+    summary = {
+        "protocolVersion": (protocol_data or {}).get("protocolVersion", "0.5"),
+        "goldConstraintsVersion": (gold_constraints_data or {}).get("version", "2.0"),
+        "mode": mode,
+        "groundingMode": grounding_mode,
+        "runsPerParadigm": max(1, runs),
+        "claimBoundary": (
+            "offline_fixture_replay_only" if mode == "offline"
+            else "live_model_empirical_comparison"
+        ),
+        "goldOracle": {
+            "compactness": gold_comp,
+            "readQueries": gold_read,
+            "constraints": gold_constraints_res,
+        },
+        "cqFirst": cq_agg,
+        "verbFirst": verb_agg,
+    }
+    _save_json(out / "phase0_comparison.json", summary)
+
+    def _fmt_stat(st: dict[str, float] | None, pct: bool = True) -> str:
+        if not st:
+            return "FAILED"
+        if st["n"] == 1:
+            return f"{st['median']*100:.1f}%" if pct else f"{st['median']:.0f}"
+        if pct:
+            return f"{st['min']*100:.1f}% / **{st['median']*100:.1f}%** / {st['max']*100:.1f}%"
+        return f"{st['min']:.0f} / **{st['median']:.0f}** / {st['max']:.0f}"
+
+    gold_c39 = f"{gold_constraints_res['constraints39']['coverageRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_pol = f"{gold_constraints_res['policyOnlyStateRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_ses = f"{gold_constraints_res['sessionProceduralRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_tol = f"{gold_constraints_res['toolEnforcedRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_ood = f"{gold_constraints_res['outOfDslRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_pos = f"{gold_constraints_res['positivePassRate']*100:.1f}%" if gold_constraints_res else "—"
+
+    md_lines = [
+        f"# Phase 0.5 范式对照报告（mode={mode} · grounding={grounding_mode} · n={max(1, runs)}）",
+        "",
+        "> 两种范式共享**完全相同的确定性拦截器（ActionExecutor）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与冻结确定性 Schema 映射器**。多轮结果格式为 `min / median / max`。",
+        "",
+        "| 指标维度 | CQ-First (V2.0) | Action-Anchored | Gold Oracle (sanity) | 红线阈值 |",
+        "| :--- | :---: | :---: | :---: | :---: |",
+        f"| **编译成功率 (Compile ↑)** | {cq_agg['compileSuccessRate']*100:.1f}% ({cq_agg['compiledRuns']}/{cq_agg['runs']}) | {verb_agg['compileSuccessRate']*100:.1f}% ({verb_agg['compiledRuns']}/{verb_agg['runs']}) | 100% | ≥ 67% |",
+        f"| 冻结映射成功率 (Map ↑) | {_fmt_stat(cq_agg['mappingSuccessRate'])} | {_fmt_stat(verb_agg['mappingSuccessRate'])} | 100% | — |",
+        f"| LLM 调用次数 | {_fmt_stat(cq_agg['calls'], pct=False)} | {_fmt_stat(verb_agg['calls'], pct=False)} | — | — |",
+        f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",
+        f"| **纯政策状态拦截 (Policy-Only ↑)** | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} | {gold_pol} | **≥ 75%** |",
+        f"| **会话/时序拦截 (Session ↑)** | {_fmt_stat(cq_agg['sessionProceduralRate'])} | {_fmt_stat(verb_agg['sessionProceduralRate'])} | {gold_ses} | — |",
+        f"| 上游工具已检拦截 (Tool-Enforced) | {_fmt_stat(cq_agg['toolEnforcedRate'])} | {_fmt_stat(verb_agg['toolEnforcedRate'])} | {gold_tol} | — |",
+        f"| Out-of-DSL 诚实声明 (4 条) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
+        f"| **39 条金标总覆盖率 (39-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
+        f"| **编造率 (Fabrication ↓)** | {_fmt_stat(cq_agg['fabricationRate'])} | {_fmt_stat(verb_agg['fabricationRate'])} | 0.0% | **= 0%** |",
+        f"| **过度保守率 (Over-Abstention ↓)** | {_fmt_stat(cq_agg['overAbstentionRate'])} | {_fmt_stat(verb_agg['overAbstentionRate'])} | 0.0% | **≤ 30%** |",
+        f"| **只读查询召回 (Read Recall ↑)** | {_fmt_stat(cq_agg['readOnlyQueryRecall'])} | {_fmt_stat(verb_agg['readOnlyQueryRecall'])} | {gold_read['readOnlyQueryRecall']*100:.1f}% | — |",
+        f"| **并集 Schema 冗余率 (Union Bloat ↓)** | {_fmt_stat(cq_agg['unionSchemaBloatRate'])} | {_fmt_stat(verb_agg['unionSchemaBloatRate'])} | {gold_comp['unionSchemaBloatRate']*100:.1f}% | **< 10%** |",
+        f"| 动词属性利用率 (Kinetic-Only ↑) | {_fmt_stat(cq_agg['kineticUtilizationRate'])} | {_fmt_stat(verb_agg['kineticUtilizationRate'])} | {gold_comp['kineticUtilizationRate']*100:.1f}% | — |",
+    ]
+    if "stoppingVerdict" in cq_agg or "stoppingVerdict" in verb_agg:
+        md_lines += [
+            "",
+            "## 预注册停止规则裁决",
+            f"- **CQ-First**: `{cq_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
+            f"- **Action-Anchored**: `{verb_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
+        ]
+    for label, s_runs in (("CQ-First", cq_runs), ("Action-Anchored", verb_runs)):
+        fails = [r for r in s_runs if r.get("status") == "failed"]
+        if fails:
+            md_lines.append("")
+            md_lines.append(f"### {label} 失败详情（{len(fails)}/{len(s_runs)} 轮）")
+            for f in fails:
+                md_lines.append(f"- Run {f['run']}: `{f.get('error', '')}`")
+    (out / "phase0_comparison.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    return summary

@@ -79,7 +79,7 @@ class LLMClient:
         return self.cache_dir / f"{digest}.json"
 
     def complete(
-        self, prompt: str, max_tokens: int = 8192, temperature: float = 0.1
+        self, prompt: str, max_tokens: int = 16384, temperature: float = 0.1
     ) -> tuple[str, dict]:
         payload: dict = {
             "model": self.model,
