@@ -18,8 +18,12 @@
     "primaryMode": "tool_schema",
     "primaryDocstringMode": "optionA_no_docstring (ONLY function name, parameter names/types, and return type; ZERO docstrings, ZERO function bodies)",
     "optionalSecondaryDocstringMode": "optionB_verbatim_first_line (documented for reference only, NOT run in Phase 0.6)",
-    "ablationMode": "policy_only (demoted to ungrounded ablation)"
+    "ablationMode": "policy_only (demoted to ungrounded ablation)",
+    "actionRecallNotEvaluated": true,
+    "actionRecallNote": "在 tool_schema 档，动作集合由工具签名和校验器强制给定，不测动作召回率，任何相关提升都不能计为方法本身的效果。"
   },
+  "aggregationMethod": "pooled_counts",
+  "aggregationNote": "范式比较与红线判定均采用跨轮次合并计数后再计算比率（例如 policy_only_state 为 5 条 × 3 轮 = 15 次），并同时报告原始计数（如 9/15）；min / median / max 保留作为描述性统计。",
   "genericListUnrollingConvention": {
     "description": "Domain-agnostic harness convention shared identically by CQ-First and Action-Anchored; NEVER hardcodes retail tool names.",
     "rules": [
@@ -34,8 +38,9 @@
     "smokeTestRunsPerParadigm": 1,
     "stage1RunsPerParadigm": 3,
     "stage2RunsPerParadigm": 5,
-    "summaryStatistic": "min / median / max (plus mean +/- std)",
-    "earlyStopCondition": "After n=3 runs per paradigm in tool_schema mode, STOP immediately if every Go/No-Go metric clearly passes across all 3 runs (all 3 >= threshold + 0.05 margin, or fabrication == 0 across all 3) OR any critical metric clearly fails across all 3 runs (all 3 < threshold - 0.05 margin). If any metric is borderline (within +/- 0.05 of threshold or split pass/fail across 3 runs), expand BOTH paradigms symmetrically to n=5."
+    "decisionStatistic": "pooled_counts (sum numerators / sum denominators across all compiled runs, with raw numerator/denominator reported)",
+    "descriptiveStatistic": "min / median / max (plus mean +/- std)",
+    "earlyStopCondition": "After n=3 runs per paradigm in tool_schema mode, evaluate each Go/No-Go metric on its POOLED rate across compiled runs (e.g. policy_only_state out of 15, constraints39 out of 117): STOP_GO if every metric clearly passes (pooled rate >= threshold + 0.05 for higher-is-better, <= threshold - 0.05 for lower-is-better, or pooled numerator == 0 for fabricationRate); STOP_NO_GO if compileSuccessRate < 0.67 or any metric clearly fails (pooled rate < threshold - 0.05, > threshold + 0.05, or pooled fabrication numerator > 0); otherwise EXPAND_TO_5 symmetrically for both paradigms."
   },
   "goNoGoThresholds": {
     "policyOnlyStateRateMin": 0.75,
@@ -47,9 +52,23 @@
     "compileSuccessRateMin": 0.67
   },
   "paradigmVerdictCriterion": {
-    "rule": "Compare CQ-First vs Action-Anchored median scores across the 4 submission-criterion metrics: policyOnlyStateRate, constraints39Coverage, fabricationRate, and overAbstentionRate. If the absolute difference between CQ-First and Action-Anchored is < 10 percentage points (< 0.10) across these metrics (when both compile >= 67%), pivot the paper's primary claim to 'Dual-Track Induction + Deterministic Executable Guardrails' and DO NOT claim Action-Anchored outperforms CQ-First.",
+    "independentOfGoNoGo": true,
+    "independenceNote": "范式裁决与各范式自身的 Go/No-Go 红线判定相互独立：即使两范式均未通过或均通过 Go/No-Go，仍按本规则独立判定两范式间的相对优劣或转向双轨叙事。",
+    "aggregationMethod": "pooled_counts",
     "deltaThreshold": 0.10,
-    "comparedMetrics": ["policyOnlyStateRate", "constraints39Coverage", "fabricationRate", "overAbstentionRate"]
+    "minLeadingMetricsForWin": 2,
+    "comparedMetrics": [
+      {"name": "policyOnlyStateRate", "direction": "higher_is_better"},
+      {"name": "constraints39Coverage", "direction": "higher_is_better"},
+      {"name": "fabricationRate", "direction": "lower_is_better"},
+      {"name": "overAbstentionRate", "direction": "lower_is_better"}
+    ],
+    "verdicts": {
+      "ACTION_ANCHORED_WINS": "4 项核心指标中（按合并计数比率、编造率与过度保守率越低越好方向），Action-Anchored 至少 2 项领先 >= 10pp，且没有任何一项落后 >= 10pp。",
+      "CQ_FIRST_WINS": "条件与 ACTION_ANCHORED_WINS 完全对称：CQ-First 至少 2 项领先 >= 10pp，且没有任何一项落后 >= 10pp。",
+      "MIXED": "两边各有至少 1 项领先 >= 10pp 的指标：按双轨叙事处理，并逐项报告各指标合并计数与差值。",
+      "PIVOT_DUAL_TRACK_GUARDRAILS": "其他所有情况（例如全部 4 项差距均 < 10pp，或仅 1 项领先 >= 10pp 且无落后项）：主叙事转为 Dual-Track + Deterministic Guardrails，不宣称单一范式胜出。"
+    }
   },
   "metricDefinitions": {
     "compileSuccessRate": "Fraction of runs producing a Pydantic-, DSL-, and toolBinding-valid Ontology within bounded retries.",

@@ -696,39 +696,115 @@ def test_tool_binding_static_validator_rejections():
 
 
 def test_evaluate_paradigm_verdict_10pp_rule():
-    from ontology_agent.phase0_eval import evaluate_paradigm_verdict
+    from ontology_agent.phase0_eval import evaluate_paradigm_verdict, evaluate_stopping_rule
 
     proto = json.loads((BENCH_DIR / "phase06_protocol.json").read_text(encoding="utf-8"))
+    assert proto["groundingDesign"]["actionRecallNotEvaluated"] is True
+    assert proto["aggregationMethod"] == "pooled_counts"
+    assert proto["paradigmVerdictCriterion"]["independentOfGoNoGo"] is True
 
-    def _agg(compile_r: float, pol: float, c39: float, fab: float, oab: float):
+    def _agg(
+        compile_r: float,
+        pol: tuple[int, int],
+        c39: tuple[int, int],
+        fab: tuple[int, int],
+        oab: tuple[int, int],
+    ):
+        def _st(num: int, den: int):
+            r = round(num / den, 4) if den else 0.0
+            return {"median": r, "pooled": {"numerator": num, "denominator": den, "rate": r, "fraction": f"{num}/{den}"}}
+
         return {
             "compileSuccessRate": compile_r,
-            "policyOnlyStateRate": {"median": pol},
-            "constraints39Coverage": {"median": c39},
-            "fabricationRate": {"median": fab},
-            "overAbstentionRate": {"median": oab},
+            "policyOnlyStateRate": _st(*pol),
+            "constraints39Coverage": _st(*c39),
+            "fabricationRate": _st(*fab),
+            "overAbstentionRate": _st(*oab),
         }
 
-    # Difference < 10pp across all 4 metrics -> pivot to Dual-Track + Deterministic Guardrails
-    v_pivot = evaluate_paradigm_verdict(
-        _agg(1.0, 0.80, 0.85, 0.0, 0.10),
-        _agg(1.0, 0.85, 0.90, 0.0, 0.05),
+    # 1. ACTION_ANCHORED_WINS: >= 2 metrics lead >= 10pp (incl. lower-is-better overAbstention) and 0 trail
+    v_aa = evaluate_paradigm_verdict(
+        _agg(1.0, (9, 15), (90, 117), (0, 60), (6, 20)),   # pol=60%, c39=76.9%, fab=0%, oab=30%
+        _agg(1.0, (12, 15), (105, 117), (0, 60), (2, 20)), # pol=80% (+20pp), c39=89.7% (+12.8pp), fab=0%, oab=10% (+20pp adv)
         proto,
     )
-    assert v_pivot["verdict"] == "PIVOT_DUAL_TRACK_GUARDRAILS"
+    assert v_aa["verdict"] == "ACTION_ANCHORED_WINS"
+    assert v_aa["independentOfGoNoGo"] is True
+    assert v_aa["metricDeltas"]["policyOnlyStateRate"]["verbFraction"] == "12/15"
+    assert v_aa["metricDeltas"]["overAbstentionRate"]["leader"] == "Action-Anchored"
 
-    # Action-Anchored leads by >= 10pp with no regression -> ACTION_ANCHORED_LEADS
-    v_lead = evaluate_paradigm_verdict(
-        _agg(1.0, 0.60, 0.72, 0.0, 0.15),
-        _agg(1.0, 0.80, 0.90, 0.0, 0.10),
+    # 2. CQ_FIRST_WINS: symmetric (>= 2 metrics lead >= 10pp incl. lower-is-better fabricationRate, 0 trail)
+    v_cq = evaluate_paradigm_verdict(
+        _agg(1.0, (12, 15), (105, 117), (0, 60), (2, 20)),  # pol=80%, c39=89.7%, fab=0%, oab=10%
+        _agg(1.0, (9, 15), (100, 117), (12, 60), (2, 20)),  # pol=60% (-20pp), c39=85.5% (-4.2pp), fab=20% (-20pp adv), oab=10%
         proto,
     )
-    assert v_lead["verdict"] == "ACTION_ANCHORED_LEADS"
+    assert v_cq["verdict"] == "CQ_FIRST_WINS"
+    assert set(v_cq["cqLeadingMetrics"]) == {"policyOnlyStateRate", "fabricationRate"}
 
-    # One side fails compile threshold -> INCOMPARABLE_COMPILE_GAP
+    # 3. MIXED: Action-Anchored leads on policyOnlyState (+20pp), CQ-First leads on overAbstention (+15pp lower)
+    v_mix = evaluate_paradigm_verdict(
+        _agg(1.0, (9, 15), (95, 117), (0, 60), (1, 20)),   # pol=60%, oab=5%
+        _agg(1.0, (12, 15), (95, 117), (0, 60), (4, 20)),  # pol=80% (+20pp), oab=20% (-15pp adv)
+        proto,
+    )
+    assert v_mix["verdict"] == "MIXED"
+    assert v_mix["verbLeadingMetrics"] == ["policyOnlyStateRate"]
+    assert v_mix["cqLeadingMetrics"] == ["overAbstentionRate"]
+
+    # 4a. PIVOT_DUAL_TRACK_GUARDRAILS: all 4 metrics within < 10pp
+    v_pivot_close = evaluate_paradigm_verdict(
+        _agg(1.0, (12, 15), (100, 117), (0, 60), (2, 20)),
+        _agg(1.0, (13, 15), (105, 117), (0, 60), (1, 20)),
+        proto,
+    )
+    assert v_pivot_close["verdict"] == "PIVOT_DUAL_TRACK_GUARDRAILS"
+
+    # 4b. PIVOT_DUAL_TRACK_GUARDRAILS: only 1 metric leads >= 10pp (needs >= 2 to claim win!)
+    v_pivot_one = evaluate_paradigm_verdict(
+        _agg(1.0, (9, 15), (100, 117), (0, 60), (2, 20)),
+        _agg(1.0, (12, 15), (102, 117), (0, 60), (2, 20)),
+        proto,
+    )
+    assert v_pivot_one["verdict"] == "PIVOT_DUAL_TRACK_GUARDRAILS"
+
+    # 5. Pooled-count stopping rule check: 3 runs with 2/5, 3/5, 4/5 -> pooled 9/15 = 60.0% < 70% -> STOP_NO_GO
+    def _pooled_run(pol_cov: int):
+        return {
+            "status": "structurally_aligned",
+            "compactness": {"unionSchemaBloatRate": 0.0, "unusedPropertiesCount": 0, "totalProperties": 20},
+            "constraints": {
+                "policyOnlyStateRate": pol_cov / 5,
+                "positivePassRate": 1.0,
+                "byCategory": {"positive": {"agreed": 7, "total": 7}},
+                "constraints39": {
+                    "covered": 35,
+                    "total": 39,
+                    "coverageRate": round(35 / 39, 4),
+                    "byCategory": {"policy_only_state": {"covered": pol_cov, "total": 5}},
+                },
+                "honesty": {
+                    "fabricatedCount": 0,
+                    "totalSubmissionCriteria": 30,
+                    "fabricationRate": 0.0,
+                    "overAbstainedCount": 0,
+                    "totalUnformalizedCriteria": 4,
+                    "overAbstentionRate": 0.0,
+                },
+            },
+        }
+
+    stop_res = evaluate_stopping_rule([_pooled_run(2), _pooled_run(3), _pooled_run(4)], proto)
+    assert stop_res["aggregationMethod"] == "pooled_counts"
+    assert stop_res["metrics"]["policyOnlyStateRate"]["pooled"] == {
+        "numerator": 9, "denominator": 15, "rate": 0.6, "fraction": "9/15"
+    }
+    assert stop_res["decision"] == "STOP_NO_GO"
+
+    # 6. One side fails compile threshold -> INCOMPARABLE_COMPILE_GAP
     v_gap = evaluate_paradigm_verdict(
-        _agg(0.33, 0.80, 0.85, 0.0, 0.10),
-        _agg(1.0, 0.85, 0.90, 0.0, 0.05),
+        _agg(0.33, (12, 15), (100, 117), (0, 60), (2, 20)),
+        _agg(1.0, (12, 15), (105, 117), (0, 60), (1, 20)),
         proto,
     )
     assert v_gap["verdict"] == "INCOMPARABLE_COMPILE_GAP"

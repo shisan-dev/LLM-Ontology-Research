@@ -1145,18 +1145,95 @@ def summarize_metric(values: list[float]) -> dict[str, float] | None:
     }
 
 
+def summarize_pooled_metric(
+    pairs: list[tuple[int, int]],
+    per_run_rates: list[float] | None = None,
+) -> dict[str, Any] | None:
+    """Summarize a metric with pooled raw counts (primary decision basis) + min/median/max (descriptive)."""
+    if not pairs and not per_run_rates:
+        return None
+    rates = list(per_run_rates) if per_run_rates is not None else [
+        (round(num / den, 4) if den else 0.0) for num, den in pairs
+    ]
+    desc = summarize_metric(rates)
+    if desc is None:
+        return None
+    if pairs:
+        num = int(sum(a for a, _ in pairs))
+        den = int(sum(b for _, b in pairs))
+        pooled_rate = round(num / den, 4) if den else 0.0
+        desc["pooled"] = {
+            "numerator": num,
+            "denominator": den,
+            "rate": pooled_rate,
+            "fraction": f"{num}/{den}",
+        }
+    return desc
+
+
+def _extract_run_count_pair(run: dict[str, Any], metric_name: str) -> tuple[int, int] | None:
+    c = run.get("constraints", {})
+    c39 = c.get("constraints39", {})
+    by_cat = c39.get("byCategory", {})
+    hon = c.get("honesty", {})
+    comp = run.get("compactness", {})
+    rq = run.get("readQueries", {})
+
+    if metric_name == "policyOnlyStateRate" and "policy_only_state" in by_cat:
+        d = by_cat["policy_only_state"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "sessionProceduralRate" and "session_procedural" in by_cat:
+        d = by_cat["session_procedural"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "toolEnforcedRate" and "tool_enforced" in by_cat:
+        d = by_cat["tool_enforced"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "outOfDslRate" and "out_of_dsl" in by_cat:
+        d = by_cat["out_of_dsl"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "constraints39Coverage" and "covered" in c39 and "total" in c39:
+        return int(c39["covered"]), int(c39["total"])
+    if metric_name == "nameHintedFalseCoverageRate" and "nameHintedFalse" in c39:
+        d = c39["nameHintedFalse"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "positivePassRate" and "positive" in c.get("byCategory", {}):
+        d = c["byCategory"]["positive"]
+        return int(d["agreed"]), int(d["total"])
+    if metric_name == "sessionAuthMountRate" and "sessionAuthMount" in c:
+        d = c["sessionAuthMount"]
+        return int(d["mountedCount"]), int(d["totalActionTypes"])
+    if metric_name == "fabricationRate" and "fabricatedCount" in hon and "totalSubmissionCriteria" in hon:
+        return int(hon["fabricatedCount"]), int(hon["totalSubmissionCriteria"])
+    if metric_name == "overAbstentionRate" and "overAbstainedCount" in hon and "totalUnformalizedCriteria" in hon:
+        return int(hon["overAbstainedCount"]), int(hon["totalUnformalizedCriteria"])
+    if metric_name == "unionSchemaBloatRate" and "unusedPropertiesCount" in comp and "totalProperties" in comp:
+        return int(comp["unusedPropertiesCount"]), int(comp["totalProperties"])
+    if metric_name == "kineticUtilizationRate" and "kineticReferencedProperties" in comp and "totalProperties" in comp:
+        return int(comp["kineticReferencedProperties"]), int(comp["totalProperties"])
+    if metric_name == "readOnlyQueryRecall" and "passedQueries" in rq and "totalQueries" in rq:
+        return int(rq["passedQueries"]), int(rq["totalQueries"])
+    if metric_name == "collectionChecksRate" and c.get("collectionChecks", {}).get("total"):
+        d = c["collectionChecks"]
+        return int(d["passed"]), int(d["total"])
+    return None
+
+
 def evaluate_stopping_rule(
     side_runs: list[dict[str, Any]],
     protocol: dict[str, Any],
 ) -> dict[str, Any]:
-    """Apply the frozen two-stage stopping rule (n=3 -> expand to n=5 if borderline)."""
+    """Apply the frozen two-stage stopping rule (n=3 -> expand to n=5 if borderline).
+
+    In Phase 0.6 (``aggregationMethod == "pooled_counts"``), Go/No-Go decisions use the
+    POOLED rate across all compiled runs (sum numerators / sum denominators) while keeping
+    per-run ``min / median / max`` as descriptive statistics.
+    """
     thresholds = protocol["goNoGoThresholds"]
+    use_pooled = protocol.get("aggregationMethod") == "pooled_counts"
     compiled = [r for r in side_runs if r.get("status") != "failed"]
     n_total = len(side_runs)
     compile_rate = len(compiled) / n_total if n_total else 0.0
 
-    # Define metric checks: (key, getter, threshold, direction)
-    # direction: "ge" means >= threshold, "le" means <= threshold
     checks_spec = [
         ("policyOnlyStateRate", lambda r: r["constraints"]["policyOnlyStateRate"], thresholds["policyOnlyStateRateMin"], "ge"),
         ("constraints39Coverage", lambda r: r["constraints"]["constraints39"]["coverageRate"], thresholds["constraints39CoverageMin"], "ge"),
@@ -1175,48 +1252,91 @@ def evaluate_stopping_rule(
         any_clear_fail = True
 
     for name, fn, thr, direction in checks_spec:
-        vals = [fn(r) for r in compiled]
-        stats = summarize_metric(vals)
+        vals = [float(fn(r)) for r in compiled]
+        raw_pairs = [p for r in compiled if (p := _extract_run_count_pair(r, name)) is not None]
+        stats = summarize_pooled_metric(raw_pairs, vals) if raw_pairs else summarize_metric(vals)
+        pooled = stats.get("pooled") if stats else None
+
         if not vals:
             verdict = "CLEAR_FAIL"
             any_clear_fail = True
-        elif direction == "ge":
-            if all(v >= thr + margin for v in vals):
-                verdict = "CLEAR_PASS"
-            elif all(v < thr - margin for v in vals):
-                verdict = "CLEAR_FAIL"
-                any_clear_fail = True
+        elif use_pooled:
+            eff_rate = float(pooled["rate"]) if pooled is not None else float(statistics.mean(vals))
+            if direction == "ge":
+                if eff_rate >= thr + margin:
+                    verdict = "CLEAR_PASS"
+                elif eff_rate < thr - margin:
+                    verdict = "CLEAR_FAIL"
+                    any_clear_fail = True
+                else:
+                    verdict = "BORDERLINE"
+                    any_borderline = True
             else:
-                verdict = "BORDERLINE"
-                any_borderline = True
+                if thr == 0.0:
+                    if eff_rate == 0.0:
+                        verdict = "CLEAR_PASS"
+                    else:
+                        verdict = "CLEAR_FAIL"
+                        any_clear_fail = True
+                else:
+                    if eff_rate <= thr - margin:
+                        verdict = "CLEAR_PASS"
+                    elif eff_rate > thr + margin:
+                        verdict = "CLEAR_FAIL"
+                        any_clear_fail = True
+                    else:
+                        verdict = "BORDERLINE"
+                        any_borderline = True
         else:
-            if thr == 0.0:
-                if all(v == 0.0 for v in vals):
+            if direction == "ge":
+                if all(v >= thr + margin for v in vals):
                     verdict = "CLEAR_PASS"
-                elif all(v > 0.0 for v in vals):
+                elif all(v < thr - margin for v in vals):
                     verdict = "CLEAR_FAIL"
                     any_clear_fail = True
                 else:
                     verdict = "BORDERLINE"
                     any_borderline = True
             else:
-                if all(v <= thr - margin for v in vals):
-                    verdict = "CLEAR_PASS"
-                elif all(v > thr + margin for v in vals):
-                    verdict = "CLEAR_FAIL"
-                    any_clear_fail = True
+                if thr == 0.0:
+                    if all(v == 0.0 for v in vals):
+                        verdict = "CLEAR_PASS"
+                    elif all(v > 0.0 for v in vals):
+                        verdict = "CLEAR_FAIL"
+                        any_clear_fail = True
+                    else:
+                        verdict = "BORDERLINE"
+                        any_borderline = True
                 else:
-                    verdict = "BORDERLINE"
-                    any_borderline = True
-        metric_verdicts[name] = {"threshold": thr, "direction": direction, "stats": stats, "verdict": verdict}
+                    if all(v <= thr - margin for v in vals):
+                        verdict = "CLEAR_PASS"
+                    elif all(v > thr + margin for v in vals):
+                        verdict = "CLEAR_FAIL"
+                        any_clear_fail = True
+                    else:
+                        verdict = "BORDERLINE"
+                        any_borderline = True
+        metric_verdicts[name] = {
+            "threshold": thr,
+            "direction": direction,
+            "pooled": pooled,
+            "stats": stats,
+            "verdict": verdict,
+        }
 
     if n_total >= protocol["twoStageStoppingRule"]["stage2RunsPerParadigm"]:
-        # Final hard verdict at n=5 using median
+        def _stage2_pass(m: dict[str, Any]) -> bool:
+            st = m["stats"]
+            if st is None:
+                return False
+            if use_pooled:
+                val = float(m["pooled"]["rate"]) if m.get("pooled") is not None else float(st["mean"])
+            else:
+                val = float(st["median"])
+            return val >= m["threshold"] if m["direction"] == "ge" else val <= m["threshold"]
+
         passed_all = compile_rate >= thresholds["compileSuccessRateMin"] and all(
-            (m["stats"] is not None and (
-                m["stats"]["median"] >= m["threshold"] if m["direction"] == "ge" else m["stats"]["median"] <= m["threshold"]
-            ))
-            for m in metric_verdicts.values()
+            _stage2_pass(m) for m in metric_verdicts.values()
         )
         decision = "GO" if passed_all else "NO_GO"
     else:
@@ -1228,6 +1348,7 @@ def evaluate_stopping_rule(
             decision = "STOP_GO"
 
     return {
+        "aggregationMethod": "pooled_counts" if use_pooled else "per_run",
         "nRuns": n_total,
         "compiledRuns": len(compiled),
         "compileSuccessRate": round(compile_rate, 4),
@@ -1241,19 +1362,41 @@ def evaluate_paradigm_verdict(
     verb_agg: dict[str, Any],
     protocol: dict[str, Any],
 ) -> dict[str, Any]:
-    """Evaluate the pre-registered Phase 0.6 paradigm verdict criterion (<10pp pivot rule).
+    """Evaluate the pre-registered Phase 0.6 paradigm verdict (independent of Go/No-Go).
 
-    When both paradigms compile >= compileSuccessRateMin, compares median scores across the
-    pre-registered submission-criterion metrics. If every metric's absolute difference is
-    strictly < ``deltaThreshold`` (default 0.10 = 10 percentage points), pivots primary claim
-    to 'Dual-Track + Deterministic Guardrails' rather than claiming Action-Anchored wins.
+    Uses POOLED rates across all compiled runs (falling back to median only if pooled is absent).
+    Directions: ``policyOnlyStateRate`` & ``constraints39Coverage`` higher-is-better;
+    ``fabricationRate`` & ``overAbstentionRate`` lower-is-better.
+
+    Verdicts (when both paradigms compile >= compileSuccessRateMin):
+    - ``ACTION_ANCHORED_WINS``: >= 2 metrics lead by >= 10pp AND 0 metrics trail by >= 10pp.
+    - ``CQ_FIRST_WINS``: symmetric (>= 2 metrics lead by >= 10pp AND 0 metrics trail by >= 10pp).
+    - ``MIXED``: both sides lead by >= 10pp on at least 1 metric -> dual-track narrative, item-by-item report.
+    - ``PIVOT_DUAL_TRACK_GUARDRAILS``: all other cases (all deltas < 10pp, or only 1 metric leads >= 10pp).
     """
     crit = protocol.get("paradigmVerdictCriterion", {})
     delta_thr = float(crit.get("deltaThreshold", 0.10))
-    metrics_list = list(crit.get(
+    min_leads = int(crit.get("minLeadingMetricsForWin", 2))
+    raw_metrics = crit.get(
         "comparedMetrics",
-        ["policyOnlyStateRate", "constraints39Coverage", "fabricationRate", "overAbstentionRate"],
-    ))
+        [
+            {"name": "policyOnlyStateRate", "direction": "higher_is_better"},
+            {"name": "constraints39Coverage", "direction": "higher_is_better"},
+            {"name": "fabricationRate", "direction": "lower_is_better"},
+            {"name": "overAbstentionRate", "direction": "lower_is_better"},
+        ],
+    )
+    metrics_spec: list[tuple[str, str]] = []
+    lower_defaults = {"fabricationRate", "overAbstentionRate", "unionSchemaBloatRate"}
+    for item in raw_metrics:
+        if isinstance(item, dict):
+            mname = item["name"]
+            mdir = item.get("direction", "lower_is_better" if mname in lower_defaults else "higher_is_better")
+            metrics_spec.append((mname, mdir))
+        else:
+            mname = str(item)
+            metrics_spec.append((mname, "lower_is_better" if mname in lower_defaults else "higher_is_better"))
+
     min_compile = float(protocol.get("goNoGoThresholds", {}).get("compileSuccessRateMin", 0.67))
     cq_comp = float(cq_agg.get("compileSuccessRate", 0.0))
     verb_comp = float(verb_agg.get("compileSuccessRate", 0.0))
@@ -1261,6 +1404,8 @@ def evaluate_paradigm_verdict(
     if cq_comp < min_compile or verb_comp < min_compile:
         return {
             "verdict": "INCOMPARABLE_COMPILE_GAP",
+            "independentOfGoNoGo": True,
+            "aggregationMethod": "pooled_counts",
             "deltaThreshold": delta_thr,
             "cqCompileSuccessRate": cq_comp,
             "verbCompileSuccessRate": verb_comp,
@@ -1271,59 +1416,85 @@ def evaluate_paradigm_verdict(
             ),
         }
 
-    # Positive advantage means Action-Anchored is better (accounting for direction)
-    lower_is_better = {"fabricationRate", "overAbstentionRate", "unionSchemaBloatRate"}
+    def _pooled_val_and_frac(st: dict[str, Any]) -> tuple[float, str | None]:
+        if isinstance(st.get("pooled"), dict) and "rate" in st["pooled"]:
+            return float(st["pooled"]["rate"]), st["pooled"].get("fraction")
+        if "pooledRate" in st:
+            return float(st["pooledRate"]), st.get("fraction")
+        return float(st["median"]), None
+
     metric_deltas: dict[str, Any] = {}
     max_abs_delta = 0.0
-    verb_leads = 0
-    cq_leads = 0
+    verb_leading_metrics: list[str] = []
+    cq_leading_metrics: list[str] = []
 
-    for m in metrics_list:
-        cq_st = cq_agg.get(m)
-        verb_st = verb_agg.get(m)
+    for mname, mdir in metrics_spec:
+        cq_st = cq_agg.get(mname)
+        verb_st = verb_agg.get(mname)
         if not cq_st or not verb_st:
             continue
-        cq_med = float(cq_st["median"])
-        verb_med = float(verb_st["median"])
-        raw_delta = round(verb_med - cq_med, 4)
+        cq_val, cq_frac = _pooled_val_and_frac(cq_st)
+        verb_val, verb_frac = _pooled_val_and_frac(verb_st)
+        raw_delta = round(verb_val - cq_val, 4)
         abs_delta = round(abs(raw_delta), 4)
-        adv = round(-raw_delta if m in lower_is_better else raw_delta, 4)
+        verb_adv = round(-raw_delta if mdir == "lower_is_better" else raw_delta, 4)
         max_abs_delta = max(max_abs_delta, abs_delta)
-        if abs_delta >= delta_thr:
-            if adv > 0:
-                verb_leads += 1
-            elif adv < 0:
-                cq_leads += 1
-        metric_deltas[m] = {
-            "cqMedian": cq_med,
-            "verbMedian": verb_med,
+        leader = "tie_within_10pp"
+        if verb_adv >= delta_thr - 1e-9:
+            verb_leading_metrics.append(mname)
+            leader = "Action-Anchored"
+        elif -verb_adv >= delta_thr - 1e-9:
+            cq_leading_metrics.append(mname)
+            leader = "CQ-First"
+        metric_deltas[mname] = {
+            "direction": mdir,
+            "cqPooledRate": cq_val,
+            "cqFraction": cq_frac,
+            "verbPooledRate": verb_val,
+            "verbFraction": verb_frac,
             "verbMinusCq": raw_delta,
             "absDelta": abs_delta,
-            "verbAdvantage": adv,
-            "exceedsThreshold": abs_delta >= delta_thr,
+            "verbAdvantage": verb_adv,
+            "leader": leader,
         }
 
-    if max_abs_delta < delta_thr:
+    n_verb = len(verb_leading_metrics)
+    n_cq = len(cq_leading_metrics)
+    if n_verb >= min_leads and n_cq == 0:
+        verdict = "ACTION_ANCHORED_WINS"
+        rationale = (
+            f"Action-Anchored 在 {n_verb}/4 项核心指标上按合并计数领先 >= {delta_thr*100:.0f}pp "
+            f"({verb_leading_metrics}) 且无任何项落后 >= {delta_thr*100:.0f}pp。"
+        )
+    elif n_cq >= min_leads and n_verb == 0:
+        verdict = "CQ_FIRST_WINS"
+        rationale = (
+            f"CQ-First 在 {n_cq}/4 项核心指标上按合并计数领先 >= {delta_thr*100:.0f}pp "
+            f"({cq_leading_metrics}) 且无任何项落后 >= {delta_thr*100:.0f}pp。"
+        )
+    elif n_verb >= 1 and n_cq >= 1:
+        verdict = "MIXED"
+        rationale = (
+            f"两边各有领先 >= {delta_thr*100:.0f}pp 的指标（Action-Anchored 领先 {verb_leading_metrics}，"
+            f"CQ-First 领先 {cq_leading_metrics}）：按双轨叙事处理并逐项报告。"
+        )
+    else:
         verdict = "PIVOT_DUAL_TRACK_GUARDRAILS"
         rationale = (
-            f"在全部 {len(metric_deltas)} 项核心指标上，两范式中位数差距均 < {delta_thr*100:.0f}pp "
-            f"(最大差距 {max_abs_delta*100:.1f}pp)；按预注册规则，主叙事转为 'Dual-Track + Deterministic Guardrails'，"
-            "不宣称 Action-Anchored 显著优于 CQ-First。"
+            f"未满足任一方 >= {min_leads} 项领先且无落后的胜出条件（Action-Anchored 领先 {n_verb} 项，"
+            f"CQ-First 领先 {n_cq} 项，最大绝对差 {max_abs_delta*100:.1f}pp）："
+            "主叙事转为 Dual-Track + Deterministic Guardrails。"
         )
-    elif verb_leads > 0 and cq_leads == 0:
-        verdict = "ACTION_ANCHORED_LEADS"
-        rationale = f"Action-Anchored 在 {verb_leads} 项核心指标上领先 >= {delta_thr*100:.0f}pp 且无项落后 >= {delta_thr*100:.0f}pp。"
-    elif cq_leads > 0 and verb_leads == 0:
-        verdict = "CQ_FIRST_LEADS"
-        rationale = f"CQ-First 在 {cq_leads} 项核心指标上领先 >= {delta_thr*100:.0f}pp 且无项落后 >= {delta_thr*100:.0f}pp。"
-    else:
-        verdict = "MIXED_TRADEOFF"
-        rationale = f"两范式各有领先项（Action-Anchored 领先 {verb_leads} 项，CQ-First 领先 {cq_leads} 项，阈值 {delta_thr*100:.0f}pp）。"
 
     return {
         "verdict": verdict,
+        "independentOfGoNoGo": True,
+        "aggregationMethod": "pooled_counts",
         "deltaThreshold": delta_thr,
+        "minLeadingMetricsForWin": min_leads,
         "maxAbsDelta": round(max_abs_delta, 4),
+        "verbLeadingMetrics": verb_leading_metrics,
+        "cqLeadingMetrics": cq_leading_metrics,
         "metricDeltas": metric_deltas,
         "rationale": rationale,
     }

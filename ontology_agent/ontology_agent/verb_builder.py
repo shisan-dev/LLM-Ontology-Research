@@ -41,6 +41,7 @@ from .builder import (
 from .llm import redact_secrets
 from .phase0_eval import (
     SHARED_DSL_GUIDANCE,
+    _extract_run_count_pair,
     build_frozen_schema_mapping,
     build_tool_schema_grounding_hint,
     evaluate_39_constraints_and_honesty,
@@ -48,6 +49,7 @@ from .phase0_eval import (
     evaluate_paradigm_verdict,
     evaluate_stopping_rule,
     summarize_metric,
+    summarize_pooled_metric,
 )
 from .tool_guardrail import (
     SHARED_TOOL_BINDING_GUIDANCE,
@@ -1181,10 +1183,16 @@ def compare_build_paradigms(
 
     def _agg_side(side_runs: list[dict[str, Any]]) -> dict[str, Any]:
         compiled = [r for r in side_runs if r.get("status") != "failed"]
-        col_rates = [
-            float(r["constraints"]["collectionChecks"]["rate"])
+
+        def _pooled(metric_name: str, rate_getter) -> dict[str, Any] | None:
+            pairs = [p for r in compiled if (p := _extract_run_count_pair(r, metric_name)) is not None]
+            rates = [float(rate_getter(r)) for r in compiled if rate_getter(r) is not None]
+            return summarize_pooled_metric(pairs, rates) if (pairs or rates) else None
+
+        eval_pairs = [
+            (int(r["constraints"].get("evaluableCaseCount", 0)), int(r["constraints"].get("totalCaseCount", 0)))
             for r in compiled
-            if r.get("constraints", {}).get("collectionChecks", {}).get("rate") is not None
+            if r.get("constraints", {}).get("totalCaseCount")
         ]
         agg: dict[str, Any] = {
             "runs": len(side_runs),
@@ -1196,21 +1204,29 @@ def compare_build_paradigms(
             "objectTypeMapRate": summarize_metric([float(r["objectTypeMapRate"]) for r in compiled]),
             "propertyMapRate": summarize_metric([float(r["propertyMapRate"]) for r in compiled]),
             "evaluableCaseCount": summarize_metric([float(r["constraints"].get("evaluableCaseCount", 0)) for r in compiled]),
+            "evaluableCasesPooled": (
+                {
+                    "numerator": sum(a for a, _ in eval_pairs),
+                    "denominator": sum(b for _, b in eval_pairs),
+                    "fraction": f"{sum(a for a, _ in eval_pairs)}/{sum(b for _, b in eval_pairs)}",
+                }
+                if eval_pairs else None
+            ),
             "totalCaseCount": compiled[0]["constraints"].get("totalCaseCount", 0) if compiled else 0,
-            "positivePassRate": summarize_metric([float(r["constraints"].get("positivePassRate", 0.0)) for r in compiled]),
-            "sessionProceduralRate": summarize_metric([float(r["constraints"].get("sessionProceduralRate", 0.0)) for r in compiled]),
-            "policyOnlyStateRate": summarize_metric([float(r["constraints"].get("policyOnlyStateRate", 0.0)) for r in compiled]),
-            "toolEnforcedRate": summarize_metric([float(r["constraints"].get("toolEnforcedRate", 0.0)) for r in compiled]),
-            "outOfDslRate": summarize_metric([float(r["constraints"].get("outOfDslRate", 0.0)) for r in compiled]),
-            "constraints39Coverage": summarize_metric([float(r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)) for r in compiled]),
-            "nameHintedFalseCoverageRate": summarize_metric([float(r["constraints"].get("nameHintedFalseCoverageRate", 0.0)) for r in compiled]),
-            "sessionAuthMountRate": summarize_metric([float(r["constraints"].get("sessionAuthMountRate", 0.0)) for r in compiled]),
-            "collectionChecksRate": summarize_metric(col_rates),
-            "fabricationRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)) for r in compiled]),
-            "overAbstentionRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)) for r in compiled]),
-            "readOnlyQueryRecall": summarize_metric([float(r["readQueries"]["readOnlyQueryRecall"]) for r in compiled]),
-            "unionSchemaBloatRate": summarize_metric([float(r["compactness"]["unionSchemaBloatRate"]) for r in compiled]),
-            "kineticUtilizationRate": summarize_metric([float(r["compactness"]["kineticUtilizationRate"]) for r in compiled]),
+            "positivePassRate": _pooled("positivePassRate", lambda r: r["constraints"].get("positivePassRate", 0.0)),
+            "sessionProceduralRate": _pooled("sessionProceduralRate", lambda r: r["constraints"].get("sessionProceduralRate", 0.0)),
+            "policyOnlyStateRate": _pooled("policyOnlyStateRate", lambda r: r["constraints"].get("policyOnlyStateRate", 0.0)),
+            "toolEnforcedRate": _pooled("toolEnforcedRate", lambda r: r["constraints"].get("toolEnforcedRate", 0.0)),
+            "outOfDslRate": _pooled("outOfDslRate", lambda r: r["constraints"].get("outOfDslRate", 0.0)),
+            "constraints39Coverage": _pooled("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "nameHintedFalseCoverageRate": _pooled("nameHintedFalseCoverageRate", lambda r: r["constraints"].get("nameHintedFalseCoverageRate", 0.0)),
+            "sessionAuthMountRate": _pooled("sessionAuthMountRate", lambda r: r["constraints"].get("sessionAuthMountRate", 0.0)),
+            "collectionChecksRate": _pooled("collectionChecksRate", lambda r: r.get("constraints", {}).get("collectionChecks", {}).get("rate")),
+            "fabricationRate": _pooled("fabricationRate", lambda r: r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)),
+            "overAbstentionRate": _pooled("overAbstentionRate", lambda r: r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)),
+            "readOnlyQueryRecall": _pooled("readOnlyQueryRecall", lambda r: r["readQueries"]["readOnlyQueryRecall"]),
+            "unionSchemaBloatRate": _pooled("unionSchemaBloatRate", lambda r: r["compactness"]["unionSchemaBloatRate"]),
+            "kineticUtilizationRate": _pooled("kineticUtilizationRate", lambda r: r["compactness"]["kineticUtilizationRate"]),
             "runDetails": side_runs,
         }
         if protocol_data and gold_constraints_data:
@@ -1226,13 +1242,16 @@ def compare_build_paradigms(
     )
 
     proto_ver = (protocol_data or {}).get("protocolVersion", "0.6" if active_tool_sigs else "0.5")
+    action_recall_not_eval = bool(active_tool_sigs is not None)
     summary = {
         "protocolVersion": proto_ver,
+        "aggregationMethod": (protocol_data or {}).get("aggregationMethod", "pooled_counts" if active_tool_sigs else "per_run"),
         "goldConstraintsVersion": (gold_constraints_data or {}).get("version", "2.0"),
         "mode": mode,
         "groundingMode": grounding_mode,
         "docstringMode": docstring_mode if active_tool_sigs is not None else None,
         "actionBindingMode": "exact_toolBinding" if active_tool_sigs is not None else "frozen_mapper",
+        "actionRecallNotEvaluated": action_recall_not_eval,
         "runsPerParadigm": max(1, runs),
         "claimBoundary": (
             "offline_fixture_replay_only" if mode == "offline"
@@ -1249,9 +1268,15 @@ def compare_build_paradigms(
     }
     _save_json(out / "phase0_comparison.json", summary)
 
-    def _fmt_stat(st: dict[str, float] | None, pct: bool = True) -> str:
+    def _fmt_stat(st: dict[str, Any] | None, pct: bool = True) -> str:
         if not st:
             return "FAILED"
+        pooled = st.get("pooled")
+        if pct and isinstance(pooled, dict):
+            pooled_str = f"**{pooled['rate']*100:.1f}%** ({pooled['fraction']})"
+            if st["n"] == 1:
+                return pooled_str
+            return f"{pooled_str} · [{st['min']*100:.1f}%/{st['median']*100:.1f}%/{st['max']*100:.1f}%]"
         if st["n"] == 1:
             return f"{st['median']*100:.1f}%" if pct else f"{st['median']:.0f}"
         if pct:
@@ -1282,10 +1307,15 @@ def compare_build_paradigms(
         else "冻结确定性 Schema 映射器用于对象、属性、动作与参数对齐。"
     )
 
+    action_recall_note = (
+        " （`actionRecallNotEvaluated=true`：在 `tool_schema` 档，动作集合由工具签名和校验器强制给定，不测动作召回率，任何相关提升均不计为方法本身效果。）"
+        if action_recall_not_eval else ""
+    )
+
     md_lines = [
         f"# Phase {proto_ver} 范式对照报告（mode={mode} · grounding={grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
         "",
-        f"> 两种范式共享**完全相同的确定性拦截器（ActionExecutor + ToolGuardrailWrapper）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与校验器**。{mapper_scope_note}多轮结果格式为 `min / median / max`。",
+        f"> 两种范式共享**完全相同的确定性拦截器（ActionExecutor + ToolGuardrailWrapper）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与校验器**。{mapper_scope_note}{action_recall_note}多轮比率优先报告**合并计数** `pooled% (num/den)`，方括号内 `[min/median/max]` 为描述性统计。",
         "",
         "| 指标维度 | CQ-First (V2.0) | Action-Anchored | Gold Oracle (sanity) | 红线阈值 |",
         "| :--- | :---: | :---: | :---: | :---: |",
@@ -1321,10 +1351,17 @@ def compare_build_paradigms(
     if paradigm_verdict is not None:
         md_lines += [
             "",
-            "## 预注册范式优劣裁决（10pp 阈值）",
+            "## 预注册范式优劣裁决（独立于 Go/No-Go · 合并计数 · 10pp 阈值）",
             f"- **判定结论**: `{paradigm_verdict['verdict']}`",
             f"- **说明**: {paradigm_verdict['rationale']}",
         ]
+        for mname, md in (paradigm_verdict.get("metricDeltas") or {}).items():
+            cq_f = f" ({md['cqFraction']})" if md.get("cqFraction") else ""
+            vb_f = f" ({md['verbFraction']})" if md.get("verbFraction") else ""
+            md_lines.append(
+                f"  - `{mname}` ({md['direction']}): CQ-First={md['cqPooledRate']*100:.1f}%{cq_f} vs "
+                f"Action-Anchored={md['verbPooledRate']*100:.1f}%{vb_f} | advantage={md['verbAdvantage']*100:+.1f}pp -> `{md['leader']}`"
+            )
     for label, s_runs in (("CQ-First", cq_runs), ("Action-Anchored", verb_runs)):
         fails = [r for r in s_runs if r.get("status") == "failed"]
         if fails:
