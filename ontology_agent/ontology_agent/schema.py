@@ -513,6 +513,12 @@ ActionRule = Annotated[
 ]
 
 
+class ToolBindingDef(IRModel):
+    """Explicit IR binding from an ActionType to an upstream tool signature."""
+    tool_name: str = Field(min_length=1)
+    parameter_bindings: dict[str, str] = Field(default_factory=dict)  # ActionType paramId -> tool param name
+
+
 class ActionTypeDef(Provenanced):
     api_name: str = Field(pattern=KEBAB)
     display_name: str = Field(min_length=1)
@@ -523,6 +529,7 @@ class ActionTypeDef(Provenanced):
     submission_criteria: list[SubmissionCriterion] = Field(default_factory=list)
     rules: list[ActionRule] = Field(min_length=1)
     unformalized_criteria: list[UnformalizedCriterion] = Field(default_factory=list)
+    tool_binding: ToolBindingDef | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1083,6 +1090,12 @@ def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
     for c in at.submission_criteria:
         errors += check_condition(idx, c.condition, params, f"{where} 条件 {c.criterion_id}")
     errors += _dupes([c.criterion_id for c in at.submission_criteria], f"{where} 条件")
+    if at.tool_binding is not None:
+        for param_id, tool_param in at.tool_binding.parameter_bindings.items():
+            if param_id not in at.parameters:
+                errors.append(f"{where} toolBinding：参数 {param_id} 未在 parameters 中声明")
+            if not isinstance(tool_param, str) or not tool_param.strip():
+                errors.append(f"{where} toolBinding：工具参数名不能为空")
 
     created: dict[str, str] = {}
     for i, rule in enumerate(at.rules, 1):

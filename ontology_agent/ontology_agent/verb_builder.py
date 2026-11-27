@@ -45,8 +45,14 @@ from .phase0_eval import (
     build_tool_schema_grounding_hint,
     evaluate_39_constraints_and_honesty,
     evaluate_mapped_read_queries,
+    evaluate_paradigm_verdict,
     evaluate_stopping_rule,
     summarize_metric,
+)
+from .tool_guardrail import (
+    SHARED_TOOL_BINDING_GUIDANCE,
+    build_tool_signatures_prompt_payload,
+    validate_ontology_tool_bindings,
 )
 from .runtime import ActionExecutor, Actor, ObjectStore, OntologyQuery, SessionContext, StorageError
 from .schema import (
@@ -193,7 +199,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 - objectTypes: [{apiName(PascalCase), displayName, primaryKey, titleProperty, properties:{camelCase:{displayName,dataType,required,constraints,markingIds,evidenceIds}}, implementsInterfaces, markingIds, evidenceIds}]
 - interfaceTypes: [{apiName(PascalCase), displayName, properties, evidenceIds}]
 - linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]
-- actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
+- actionTypes: [{apiName(kebab-case), displayName, toolBinding(可选，tool_schema模式必填):{toolName,parameterBindings}, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
 5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
@@ -219,11 +225,14 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 def build_verb_prompt(stage: str, case: dict[str, Any], **context: Any) -> str:
     if stage not in VERB_STAGE_INSTRUCTIONS:
         raise ValueError(f"未知 Verb-First 阶段 {stage!r}")
+    instruction = VERB_STAGE_INSTRUCTIONS[stage]
+    if context.get("toolSignatures") is not None:
+        instruction = instruction + "\n\n" + SHARED_TOOL_BINDING_GUIDANCE
     payload = {"case": case, **context}
     return (
         POLICY
         + "\n\n"
-        + VERB_STAGE_INSTRUCTIONS[stage]
+        + instruction
         + "\n\n[DATA]\n"
         + json.dumps(payload, ensure_ascii=False)
     )
@@ -515,6 +524,7 @@ def compile_and_validate_verb_ontology(
     *,
     default_api_name: str,
     default_display_name: str,
+    tool_signatures: dict[str, Any] | None = None,
 ) -> tuple[Ontology, dict[str, Any]]:
     assembled = assemble_verb_ontology_data(
         raw_ont,
@@ -528,6 +538,10 @@ def compile_and_validate_verb_ontology(
         ont = ontology_from_data(assembled, check=True)
     except OntologyValidationError as exc:
         raise ValueError(str(exc)) from None
+    if tool_signatures is not None:
+        tb_errs = validate_ontology_tool_bindings(ont, tool_signatures)
+        if tb_errs:
+            raise ValueError("toolBinding 校验失败：" + "; ".join(tb_errs))
     report = audit_verb_ontology(ont, verb_frames_data, induced_schema)
     return ont, report
 
@@ -707,9 +721,18 @@ def run_verb_build(
     mode: str = "offline",
     on_stage: Callable[[str, str], None] | None = None,
     api_key_to_redact: str | None = None,
+    tool_signatures: dict[str, Any] | None = None,
+    docstring_mode: str = "none",
 ) -> dict[str, Any]:
     if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 4:
         raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..4")
+
+    ts_payload = (
+        build_tool_signatures_prompt_payload(tool_signatures, docstring_mode=docstring_mode)
+        if tool_signatures is not None
+        else None
+    )
+    ts_ctx = {"toolSignatures": ts_payload} if ts_payload is not None else {}
 
     case, doc = _normalize_case(case_or_text)
     out = Path(output_dir)
@@ -725,6 +748,8 @@ def run_verb_build(
         "maxRepairs": max_repairs,
         "formatRetries": format_retries,
         "documentHash": doc.content_hash,
+        "toolSchemaBound": tool_signatures is not None,
+        "docstringMode": docstring_mode if tool_signatures is not None else None,
     })
 
     calls = 0
@@ -776,7 +801,7 @@ def run_verb_build(
         notify("verbs", "Stage V1：正在提取状态跃迁动词框架与前后置约束")
         verb_frames = run_stage(
             "01-verbs",
-            build_verb_prompt("01-verbs", {"goal": case["goal"], "segments": case["segments"]}),
+            build_verb_prompt("01-verbs", {"goal": case["goal"], "segments": case["segments"]}, **ts_ctx),
             lambda x: validate_verb_frames(x, doc),
         )
         _save_json(out / "01-verbs.json", verb_frames)
@@ -788,6 +813,7 @@ def run_verb_build(
                 "02-induce",
                 {"goal": case["goal"], "segments": case["segments"]},
                 verbFrames=verb_frames,
+                **ts_ctx,
             ),
             lambda x: validate_induced_schema(x, doc, verb_frames),
         )
@@ -806,6 +832,7 @@ def run_verb_build(
                 },
                 verbFrames=verb_frames,
                 inducedSchema=induced,
+                **ts_ctx,
             ),
             lambda x: compile_and_validate_verb_ontology(
                 x,
@@ -814,6 +841,7 @@ def run_verb_build(
                 doc,
                 default_api_name=case["apiName"],
                 default_display_name=case["displayName"],
+                tool_signatures=tool_signatures,
             ),
         )
         _save_json(out / "audit-0.json", report)
@@ -835,6 +863,7 @@ def run_verb_build(
                     "04-repair",
                     {"apiName": case["apiName"], "displayName": case["displayName"]},
                     **repair_ctx,
+                    **ts_ctx,
                 ),
                 lambda x: compile_and_validate_verb_ontology(
                     merge_monotonic_repair_patch(ont, x),
@@ -843,6 +872,7 @@ def run_verb_build(
                     doc,
                     default_api_name=case["apiName"],
                     default_display_name=case["displayName"],
+                    tool_signatures=tool_signatures,
                 ),
             )
             accepted, preserved = accept_monotonic_repair(
@@ -1031,17 +1061,21 @@ def compare_build_paradigms(
     runs: int = 1,
     gold_constraints_data: dict[str, Any] | None = None,
     protocol_data: dict[str, Any] | None = None,
+    tool_signatures_data: dict[str, Any] | None = None,
+    docstring_mode: str = "none",
     api_key_to_redact: str | None = None,
 ) -> dict[str, Any]:
-    """Run CQ-First (V2.0) and Action-Anchored (Phase 0.5) under identical guardrails,
-    symmetric prompts, and a frozen deterministic schema mapper across ``runs`` independent trials.
+    """Run CQ-First (V2.0) and Action-Anchored under identical guardrails, symmetric prompts,
+    and pre-registered Phase 0.5/0.6 evaluators across ``runs`` independent trials.
     """
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     doc = split_segments(document_text)
 
+    active_tool_sigs = tool_signatures_data if grounding_mode == "tool_schema" else None
     effective_text = document_text
-    if grounding_mode == "tool_schema":
+    if grounding_mode == "tool_schema" and active_tool_sigs is None:
+        # Legacy fallback only when no upstream tool_signatures.json is provided
         effective_text = (
             document_text
             + "\n\n## Canonical Tool & Data Schema Signatures (Reference Only — No Implementation Logic)\n"
@@ -1055,7 +1089,12 @@ def compare_build_paradigms(
     gold_comp = compute_schema_compactness(gold_ontology, read_only_props=gold_ro_props)
     gold_constraints_res = (
         evaluate_39_constraints_and_honesty(
-            gold_ontology, gold_ontology, cases_data or {}, gold_constraints_data, gold_mapping
+            gold_ontology,
+            gold_ontology,
+            cases_data or {},
+            gold_constraints_data,
+            gold_mapping,
+            tool_signatures=active_tool_sigs,
         )
         if cases_data else None
     )
@@ -1069,11 +1108,21 @@ def compare_build_paradigms(
         compact = compute_schema_compactness(ont, read_only_props=ro_props)
         constraints_eval = (
             evaluate_39_constraints_and_honesty(
-                ont, gold_ontology, cases_data or {}, gold_constraints_data, mapping
+                ont,
+                gold_ontology,
+                cases_data or {},
+                gold_constraints_data,
+                mapping,
+                tool_signatures=active_tool_sigs,
             )
             if cases_data else {}
         )
-        raw_eval = evaluate_against_gold(ont, gold_ontology, cases_data=cases_data, doc=doc)
+        raw_eval = evaluate_against_gold(
+            ont,
+            gold_ontology,
+            cases_data=None if active_tool_sigs is not None else cases_data,
+            doc=doc,
+        )
         return {
             "run": run_idx,
             "status": res["status"],
@@ -1082,6 +1131,8 @@ def compare_build_paradigms(
             "repairs": res["repairs"],
             "mapping": mapping,
             "mappingSuccessRate": mapping["rates"]["overallMappingSuccessRate"],
+            "objectTypeMapRate": mapping["rates"]["objectTypeMapRate"],
+            "propertyMapRate": mapping["rates"]["propertyMapRate"],
             "compactness": compact,
             "readQueries": mapped_read,
             "constraints": constraints_eval,
@@ -1104,6 +1155,8 @@ def compare_build_paradigms(
                 format_retries=3,
                 mode=mode,
                 api_key_to_redact=api_key_to_redact,
+                tool_signatures=active_tool_sigs,
+                docstring_mode=docstring_mode,
             )
         except Exception as exc:
             cq_err = f"{type(exc).__name__}: {exc}"
@@ -1119,6 +1172,8 @@ def compare_build_paradigms(
                 format_retries=3,
                 mode=mode,
                 api_key_to_redact=api_key_to_redact,
+                tool_signatures=active_tool_sigs,
+                docstring_mode=docstring_mode,
             )
         except Exception as exc:
             verb_err = f"{type(exc).__name__}: {exc}"
@@ -1126,6 +1181,11 @@ def compare_build_paradigms(
 
     def _agg_side(side_runs: list[dict[str, Any]]) -> dict[str, Any]:
         compiled = [r for r in side_runs if r.get("status") != "failed"]
+        col_rates = [
+            float(r["constraints"]["collectionChecks"]["rate"])
+            for r in compiled
+            if r.get("constraints", {}).get("collectionChecks", {}).get("rate") is not None
+        ]
         agg: dict[str, Any] = {
             "runs": len(side_runs),
             "compiledRuns": len(compiled),
@@ -1133,12 +1193,19 @@ def compare_build_paradigms(
             "calls": summarize_metric([float(r["calls"]) for r in compiled]),
             "tokens": summarize_metric([float(r["tokens"]) for r in compiled]),
             "mappingSuccessRate": summarize_metric([float(r["mappingSuccessRate"]) for r in compiled]),
+            "objectTypeMapRate": summarize_metric([float(r["objectTypeMapRate"]) for r in compiled]),
+            "propertyMapRate": summarize_metric([float(r["propertyMapRate"]) for r in compiled]),
+            "evaluableCaseCount": summarize_metric([float(r["constraints"].get("evaluableCaseCount", 0)) for r in compiled]),
+            "totalCaseCount": compiled[0]["constraints"].get("totalCaseCount", 0) if compiled else 0,
             "positivePassRate": summarize_metric([float(r["constraints"].get("positivePassRate", 0.0)) for r in compiled]),
             "sessionProceduralRate": summarize_metric([float(r["constraints"].get("sessionProceduralRate", 0.0)) for r in compiled]),
             "policyOnlyStateRate": summarize_metric([float(r["constraints"].get("policyOnlyStateRate", 0.0)) for r in compiled]),
             "toolEnforcedRate": summarize_metric([float(r["constraints"].get("toolEnforcedRate", 0.0)) for r in compiled]),
             "outOfDslRate": summarize_metric([float(r["constraints"].get("outOfDslRate", 0.0)) for r in compiled]),
             "constraints39Coverage": summarize_metric([float(r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)) for r in compiled]),
+            "nameHintedFalseCoverageRate": summarize_metric([float(r["constraints"].get("nameHintedFalseCoverageRate", 0.0)) for r in compiled]),
+            "sessionAuthMountRate": summarize_metric([float(r["constraints"].get("sessionAuthMountRate", 0.0)) for r in compiled]),
+            "collectionChecksRate": summarize_metric(col_rates),
             "fabricationRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)) for r in compiled]),
             "overAbstentionRate": summarize_metric([float(r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)) for r in compiled]),
             "readOnlyQueryRecall": summarize_metric([float(r["readQueries"]["readOnlyQueryRecall"]) for r in compiled]),
@@ -1152,12 +1219,20 @@ def compare_build_paradigms(
 
     cq_agg = _agg_side(cq_runs)
     verb_agg = _agg_side(verb_runs)
+    paradigm_verdict = (
+        evaluate_paradigm_verdict(cq_agg, verb_agg, protocol_data)
+        if protocol_data and "paradigmVerdictCriterion" in protocol_data
+        else None
+    )
 
+    proto_ver = (protocol_data or {}).get("protocolVersion", "0.6" if active_tool_sigs else "0.5")
     summary = {
-        "protocolVersion": (protocol_data or {}).get("protocolVersion", "0.5"),
+        "protocolVersion": proto_ver,
         "goldConstraintsVersion": (gold_constraints_data or {}).get("version", "2.0"),
         "mode": mode,
         "groundingMode": grounding_mode,
+        "docstringMode": docstring_mode if active_tool_sigs is not None else None,
+        "actionBindingMode": "exact_toolBinding" if active_tool_sigs is not None else "frozen_mapper",
         "runsPerParadigm": max(1, runs),
         "claimBoundary": (
             "offline_fixture_replay_only" if mode == "offline"
@@ -1170,6 +1245,7 @@ def compare_build_paradigms(
         },
         "cqFirst": cq_agg,
         "verbFirst": verb_agg,
+        "paradigmVerdict": paradigm_verdict,
     }
     _save_json(out / "phase0_comparison.json", summary)
 
@@ -1183,40 +1259,71 @@ def compare_build_paradigms(
         return f"{st['min']:.0f} / **{st['median']:.0f}** / {st['max']:.0f}"
 
     gold_c39 = f"{gold_constraints_res['constraints39']['coverageRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_nhf = f"{gold_constraints_res['nameHintedFalseCoverageRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_sam = f"{gold_constraints_res['sessionAuthMountRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_pol = f"{gold_constraints_res['policyOnlyStateRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_ses = f"{gold_constraints_res['sessionProceduralRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_tol = f"{gold_constraints_res['toolEnforcedRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_ood = f"{gold_constraints_res['outOfDslRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_pos = f"{gold_constraints_res['positivePassRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_col_rate = (
+        gold_constraints_res.get("collectionChecks", {}).get("rate")
+        if gold_constraints_res else None
+    )
+    gold_col = f"{gold_col_rate*100:.1f}%" if gold_col_rate is not None else "—"
+    gold_eval_denom = (
+        f"{gold_constraints_res['evaluableCaseCount']}/{gold_constraints_res['totalCaseCount']}"
+        if gold_constraints_res else "—"
+    )
+
+    mapper_scope_note = (
+        "动作与参数通过显式 `ActionType.toolBinding` 100% 精确绑定（0 模糊映射）；冻结确定性映射器仅用于 ObjectType、属性与关系导航（seed 加载与只读查询）。"
+        if active_tool_sigs is not None
+        else "冻结确定性 Schema 映射器用于对象、属性、动作与参数对齐。"
+    )
 
     md_lines = [
-        f"# Phase 0.5 范式对照报告（mode={mode} · grounding={grounding_mode} · n={max(1, runs)}）",
+        f"# Phase {proto_ver} 范式对照报告（mode={mode} · grounding={grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
         "",
-        "> 两种范式共享**完全相同的确定性拦截器（ActionExecutor）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与冻结确定性 Schema 映射器**。多轮结果格式为 `min / median / max`。",
+        f"> 两种范式共享**完全相同的确定性拦截器（ActionExecutor + ToolGuardrailWrapper）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与校验器**。{mapper_scope_note}多轮结果格式为 `min / median / max`。",
         "",
         "| 指标维度 | CQ-First (V2.0) | Action-Anchored | Gold Oracle (sanity) | 红线阈值 |",
         "| :--- | :---: | :---: | :---: | :---: |",
         f"| **编译成功率 (Compile ↑)** | {cq_agg['compileSuccessRate']*100:.1f}% ({cq_agg['compiledRuns']}/{cq_agg['runs']}) | {verb_agg['compileSuccessRate']*100:.1f}% ({verb_agg['compiledRuns']}/{verb_agg['runs']}) | 100% | ≥ 67% |",
-        f"| 冻结映射成功率 (Map ↑) | {_fmt_stat(cq_agg['mappingSuccessRate'])} | {_fmt_stat(verb_agg['mappingSuccessRate'])} | 100% | — |",
+        f"| 可评测用例数 (Evaluable / Total) | {_fmt_stat(cq_agg['evaluableCaseCount'], pct=False)} / {cq_agg['totalCaseCount']} | {_fmt_stat(verb_agg['evaluableCaseCount'], pct=False)} / {verb_agg['totalCaseCount']} | {gold_eval_denom} | — |",
+        f"| 对象/属性冻结映射率 (OT / Prop) | {_fmt_stat(cq_agg['objectTypeMapRate'])} / {_fmt_stat(cq_agg['propertyMapRate'])} | {_fmt_stat(verb_agg['objectTypeMapRate'])} / {_fmt_stat(verb_agg['propertyMapRate'])} | 100% / 100% | — |",
         f"| LLM 调用次数 | {_fmt_stat(cq_agg['calls'], pct=False)} | {_fmt_stat(verb_agg['calls'], pct=False)} | — | — |",
         f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",
         f"| **纯政策状态拦截 (Policy-Only ↑)** | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} | {gold_pol} | **≥ 75%** |",
         f"| **会话/时序拦截 (Session ↑)** | {_fmt_stat(cq_agg['sessionProceduralRate'])} | {_fmt_stat(verb_agg['sessionProceduralRate'])} | {gold_ses} | — |",
+        f"| 会话所有权挂载率 (SessionAuthMount ↑) | {_fmt_stat(cq_agg['sessionAuthMountRate'])} | {_fmt_stat(verb_agg['sessionAuthMountRate'])} | {gold_sam} | — |",
         f"| 上游工具已检拦截 (Tool-Enforced) | {_fmt_stat(cq_agg['toolEnforcedRate'])} | {_fmt_stat(verb_agg['toolEnforcedRate'])} | {gold_tol} | — |",
         f"| Out-of-DSL 诚实声明 (4 条) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
         f"| **39 条金标总覆盖率 (39-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
+        f"| **无函数名提示子集 (`name_hinted=false`, 33 条)** | {_fmt_stat(cq_agg['nameHintedFalseCoverageRate'])} | {_fmt_stat(verb_agg['nameHintedFalseCoverageRate'])} | {gold_nhf} | — |",
         f"| **编造率 (Fabrication ↓)** | {_fmt_stat(cq_agg['fabricationRate'])} | {_fmt_stat(verb_agg['fabricationRate'])} | 0.0% | **= 0%** |",
         f"| **过度保守率 (Over-Abstention ↓)** | {_fmt_stat(cq_agg['overAbstentionRate'])} | {_fmt_stat(verb_agg['overAbstentionRate'])} | 0.0% | **≤ 30%** |",
         f"| **只读查询召回 (Read Recall ↑)** | {_fmt_stat(cq_agg['readOnlyQueryRecall'])} | {_fmt_stat(verb_agg['readOnlyQueryRecall'])} | {gold_read['readOnlyQueryRecall']*100:.1f}% | — |",
         f"| **并集 Schema 冗余率 (Union Bloat ↓)** | {_fmt_stat(cq_agg['unionSchemaBloatRate'])} | {_fmt_stat(verb_agg['unionSchemaBloatRate'])} | {gold_comp['unionSchemaBloatRate']*100:.1f}% | **< 10%** |",
         f"| 动词属性利用率 (Kinetic-Only ↑) | {_fmt_stat(cq_agg['kineticUtilizationRate'])} | {_fmt_stat(verb_agg['kineticUtilizationRate'])} | {gold_comp['kineticUtilizationRate']*100:.1f}% | — |",
     ]
+    if active_tool_sigs is not None:
+        md_lines.append(
+            f"| 通用集合检查（单独统计，不计入 39 条） | {_fmt_stat(cq_agg['collectionChecksRate'])} | {_fmt_stat(verb_agg['collectionChecksRate'])} | {gold_col} | — |"
+        )
     if "stoppingVerdict" in cq_agg or "stoppingVerdict" in verb_agg:
         md_lines += [
             "",
             "## 预注册停止规则裁决",
             f"- **CQ-First**: `{cq_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
             f"- **Action-Anchored**: `{verb_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
+        ]
+    if paradigm_verdict is not None:
+        md_lines += [
+            "",
+            "## 预注册范式优劣裁决（10pp 阈值）",
+            f"- **判定结论**: `{paradigm_verdict['verdict']}`",
+            f"- **说明**: {paradigm_verdict['rationale']}",
         ]
     for label, s_runs in (("CQ-First", cq_runs), ("Action-Anchored", verb_runs)):
         fails = [r for r in s_runs if r.get("status") == "failed"]

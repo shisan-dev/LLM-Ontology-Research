@@ -1,0 +1,158 @@
+{
+  "status": "locked_phase06_optionA_no_docstring",
+  "activeDocstringMode": "none",
+  "sourceRepo": "https://github.com/sierra-research/tau2-bench",
+  "sourceFile": "src/tau2/domains/retail/tools.py",
+  "upstreamCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "upstreamCommitDate": "2026-10-20T00:27:43Z",
+  "extractionPolicy": "Phase 0.6 primary tool_schema mode uses Option A (no docstrings): ONLY function name, parameter names/types, and return type are provided to both paradigms. ZERO function bodies, ZERO validation logic, ZERO docstrings in prompt. Option B (verbatim first-line docstrings) is recorded as an optional secondary mode in phase06_protocol.json and NOT run in Phase 0.6.",
+  "writeTools": [
+    {
+      "name": "cancel_pending_order",
+      "actionApiName": "cancel-pending-order",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "reason", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Cancel a pending order. If the order is already processed or delivered,",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "modify_pending_order_address",
+      "actionApiName": "modify-pending-order-address",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "address1", "type": "str"},
+        {"name": "address2", "type": "str"},
+        {"name": "city", "type": "str"},
+        {"name": "state", "type": "str"},
+        {"name": "country", "type": "str"},
+        {"name": "zip", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Modify the shipping address of a pending order. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "modify_pending_order_payment",
+      "actionApiName": "modify-pending-order-payment",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "payment_method_id", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Modify the payment method of a pending order. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "modify_pending_order_items",
+      "actionApiName": "modify-pending-order-items",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "item_ids", "type": "List[str]"},
+        {"name": "new_item_ids", "type": "List[str]"},
+        {"name": "payment_method_id", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Modify items in a pending order to new items of the same product type. For a pending order, this function can only be called once. The agent needs to explain the exchange detail and ask for explicit user confirmation (yes/no) to proceed.",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "return_delivered_order_items",
+      "actionApiName": "return-delivered-order-items",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "item_ids", "type": "List[str]"},
+        {"name": "payment_method_id", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Return some items of a delivered order.",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "exchange_delivered_order_items",
+      "actionApiName": "exchange-delivered-order-items",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "order_id", "type": "str"},
+        {"name": "item_ids", "type": "List[str]"},
+        {"name": "new_item_ids", "type": "List[str]"},
+        {"name": "payment_method_id", "type": "str"}
+      ],
+      "returnType": "Order",
+      "auditDocstringFirstLineRaw": "Exchange items in a delivered order to new items of the same product type.",
+      "auditContainsBusinessRule": true
+    },
+    {
+      "name": "modify_user_address",
+      "actionApiName": "modify-user-address",
+      "toolType": "WRITE",
+      "parameters": [
+        {"name": "user_id", "type": "str"},
+        {"name": "address1", "type": "str"},
+        {"name": "address2", "type": "str"},
+        {"name": "city", "type": "str"},
+        {"name": "state", "type": "str"},
+        {"name": "country", "type": "str"},
+        {"name": "zip", "type": "str"}
+      ],
+      "returnType": "User",
+      "auditDocstringFirstLineRaw": "Modify the default address of a user. The agent needs to explain the modification detail and ask for explicit user confirmation (yes/no) to proceed.",
+      "auditContainsBusinessRule": true
+    }
+  ],
+  "readTools": [
+    {
+      "name": "find_user_id_by_email",
+      "toolType": "READ",
+      "parameters": [{"name": "email", "type": "str"}],
+      "returnType": "str"
+    },
+    {
+      "name": "find_user_id_by_name_zip",
+      "toolType": "READ",
+      "parameters": [
+        {"name": "first_name", "type": "str"},
+        {"name": "last_name", "type": "str"},
+        {"name": "zip", "type": "str"}
+      ],
+      "returnType": "str"
+    },
+    {
+      "name": "get_user_details",
+      "toolType": "READ",
+      "parameters": [{"name": "user_id", "type": "str"}],
+      "returnType": "User"
+    },
+    {
+      "name": "get_order_details",
+      "toolType": "READ",
+      "parameters": [{"name": "order_id", "type": "str"}],
+      "returnType": "Order"
+    },
+    {
+      "name": "get_product_details",
+      "toolType": "READ",
+      "parameters": [{"name": "product_id", "type": "str"}],
+      "returnType": "Product"
+    },
+    {
+      "name": "get_item_details",
+      "toolType": "READ",
+      "parameters": [{"name": "item_id", "type": "str"}],
+      "returnType": "Variant"
+    },
+    {
+      "name": "list_all_product_types",
+      "toolType": "READ",
+      "parameters": [],
+      "returnType": "str"
+    }
+  ]
+}

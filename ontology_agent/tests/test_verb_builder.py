@@ -423,3 +423,314 @@ def test_compact_repair_context_and_monotonic_partial_merge():
     assert merged_ont.action_type("cancel-pending-order").display_name == "取消待处理订单（已修补）"
     assert merged_ont.action_type("modify-user-address") == ont.action_type("modify-user-address")
 
+
+def test_phase06_tool_schema_gold_oracle_and_metrics():
+    from ontology_agent.phase0_eval import build_frozen_schema_mapping, evaluate_39_constraints_and_honesty
+    from ontology_agent.tool_guardrail import (
+        build_tool_signatures_prompt_payload,
+        validate_ontology_tool_bindings,
+    )
+
+    tool_sigs = json.loads((BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
+    gold_ts = load_ontology(BENCH_DIR / "ontology_tool_schema.json")
+    cases_ts = json.loads((BENCH_DIR / "cases_tool_schema.json").read_text(encoding="utf-8"))
+    gold_constraints = json.loads((BENCH_DIR / "policy_constraints_gold.json").read_text(encoding="utf-8"))
+
+    # Option A prompt payload must strip ALL docstrings and audit fields
+    payload_a = build_tool_signatures_prompt_payload(tool_sigs, docstring_mode="none")
+    assert payload_a["docstringMode"] == "none"
+    assert len(payload_a["writeTools"]) == 7
+    assert len(payload_a["readTools"]) == 7
+    for t in payload_a["writeTools"] + payload_a["readTools"]:
+        assert "docstring" not in t
+        assert "auditDocstringFirstLineRaw" not in t
+
+    # Static toolBinding validation passes cleanly on tool_schema gold
+    assert validate_ontology_tool_bindings(gold_ts, tool_sigs) == []
+
+    # Full behavioral + 39-constraint + name_hinted=false + sessionAuthMount + collectionChecks sanity check
+    mapping = build_frozen_schema_mapping(gold_ts, gold_ts)
+    res = evaluate_39_constraints_and_honesty(
+        gold_ts, gold_ts, cases_ts, gold_constraints, mapping, tool_signatures=tool_sigs
+    )
+    assert res["actionBindingMode"] == "exact_toolBinding"
+    assert res["totalCaseCount"] == 43
+    assert res["evaluableCaseCount"] == 43
+    assert res["positivePassRate"] == 1.0
+    assert res["policyOnlyStateRate"] == 1.0
+    assert res["sessionProceduralRate"] == 1.0
+    assert res["toolEnforcedRate"] == 1.0
+    assert res["outOfDslRate"] == 1.0
+    assert res["constraints39"]["total"] == 39
+    assert res["constraints39"]["covered"] == 39
+    assert res["constraints39"]["nameHintedFalse"] == {"total": 33, "covered": 33, "rate": 1.0}
+    assert res["constraints39"]["nameHintedTrue"] == {"total": 6, "covered": 6, "rate": 1.0}
+    assert res["nameHintedFalseCoverageRate"] == 1.0
+    assert res["sessionAuthMountRate"] == 1.0
+    assert res["sessionAuthMount"]["mountedCount"] == 7
+    assert res["honesty"]["fabricationRate"] == 0.0
+    assert res["honesty"]["overAbstentionRate"] == 0.0
+    # Generic collection checks reported separately, NOT counted in 39 constraints
+    assert res["collectionChecks"]["countedInConstraints39"] is False
+    assert res["collectionChecks"]["total"] == 2
+    assert res["collectionChecks"]["passed"] == 2
+    assert res["collectionChecks"]["rate"] == 1.0
+
+
+def test_generic_list_unrolling_non_retail_fictional_tool():
+    """Verify generic List[T] unrolling and collection checks on a completely fictional non-retail domain."""
+    from ontology_agent.runtime import Actor, ObjectStore, SessionContext
+    from ontology_agent.tool_guardrail import ToolGuardrailWrapper, validate_ontology_tool_bindings
+
+    fictional_sigs = {
+        "writeTools": [
+            {
+                "name": "batch_replace_turbine_parts",
+                "actionApiName": "batch-replace-turbine-parts",
+                "parameters": [
+                    {"name": "work_order_id", "type": "str"},
+                    {"name": "old_part_ids", "type": "List[str]"},
+                    {"name": "new_part_ids", "type": "List[str]"},
+                ],
+                "returnType": "str",
+            },
+            {
+                "name": "decommission_sensors",
+                "actionApiName": "decommission-sensors",
+                "parameters": [
+                    {"name": "site_id", "type": "str"},
+                    {"name": "sensor_ids", "type": "List[str]"},
+                ],
+                "returnType": "str",
+            },
+        ],
+        "readTools": [],
+    }
+    fictional_ont = ontology_from_data({
+        "apiName": "wind-turbine-ops",
+        "displayName": "风电机组维护本体",
+        "objectTypes": [
+            {
+                "apiName": "WorkOrder",
+                "displayName": "工单",
+                "primaryKey": "workOrderId",
+                "titleProperty": "workOrderId",
+                "properties": {
+                    "workOrderId": {"displayName": "工单号", "dataType": "string", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "SparePart",
+                "displayName": "备件",
+                "primaryKey": "partId",
+                "titleProperty": "partId",
+                "properties": {
+                    "partId": {"displayName": "备件号", "dataType": "string", "required": True},
+                    "equipmentTypeId": {"displayName": "机型", "dataType": "string", "required": True},
+                    "inStock": {"displayName": "有库存", "dataType": "boolean", "required": True},
+                },
+            },
+            {
+                "apiName": "Site",
+                "displayName": "场站",
+                "primaryKey": "siteId",
+                "titleProperty": "siteId",
+                "properties": {
+                    "siteId": {"displayName": "场站号", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "Sensor",
+                "displayName": "传感器",
+                "primaryKey": "sensorId",
+                "titleProperty": "sensorId",
+                "properties": {
+                    "sensorId": {"displayName": "传感器号", "dataType": "string", "required": True},
+                    "siteId": {"displayName": "所属场站", "dataType": "string", "required": True},
+                    "retired": {"displayName": "已退役", "dataType": "boolean", "required": True},
+                },
+            },
+        ],
+        "actionTypes": [
+            {
+                "apiName": "batch-replace-turbine-parts",
+                "displayName": "批量更换风机备件",
+                "toolBinding": {
+                    "toolName": "batch_replace_turbine_parts",
+                    "parameterBindings": {
+                        "workOrder": "work_order_id",
+                        "oldPart": "old_part_ids",
+                        "newPart": "new_part_ids",
+                    },
+                },
+                "parameters": {
+                    "workOrder": {"displayName": "工单", "dataType": "objectReference<WorkOrder>"},
+                    "oldPart": {"displayName": "旧备件", "dataType": "objectReference<SparePart>"},
+                    "newPart": {"displayName": "新备件", "dataType": "objectReference<SparePart>"},
+                },
+                "submissionCriteria": [
+                    {"criterionId": "woOpen", "failureMessage": "工单必须开放", "condition": {"left": "param.workOrder.status", "op": "eq", "right": {"const": "OPEN"}}},
+                    {"criterionId": "sameEquipment", "failureMessage": "必须同机型", "condition": {"left": "param.newPart.equipmentTypeId", "op": "eq", "right": "param.oldPart.equipmentTypeId"}},
+                    {"criterionId": "partInStock", "failureMessage": "新备件需有库存", "condition": {"left": "param.newPart.inStock", "op": "eq", "right": {"const": True}}},
+                ],
+                "rules": [{"type": "modify_object", "target": "param.workOrder", "propertyMappings": {"status": {"const": "REPLACED"}}}],
+            },
+            {
+                "apiName": "decommission-sensors",
+                "displayName": "批量退役传感器",
+                "toolBinding": {
+                    "toolName": "decommission_sensors",
+                    "parameterBindings": {"site": "site_id", "sensor": "sensor_ids"},
+                },
+                "parameters": {
+                    "site": {"displayName": "场站", "dataType": "objectReference<Site>"},
+                    "sensor": {"displayName": "传感器", "dataType": "objectReference<Sensor>"},
+                },
+                "submissionCriteria": [
+                    {"criterionId": "sensorBelongsToSite", "failureMessage": "传感器必须属于该场站", "condition": {"left": "param.sensor.siteId", "op": "eq", "right": "param.site.siteId"}},
+                    {"criterionId": "notAlreadyRetired", "failureMessage": "不可重复退役", "condition": {"left": "param.sensor.retired", "op": "eq", "right": {"const": False}}},
+                ],
+                "rules": [{"type": "modify_object", "target": "param.sensor", "propertyMappings": {"retired": {"const": True}}}],
+            },
+        ],
+        "roles": [{"roleId": "field-eng", "displayName": "现场工程师", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+
+    assert validate_ontology_tool_bindings(fictional_ont, fictional_sigs) == []
+
+    store = ObjectStore(fictional_ont)
+    store.put_object("WorkOrder", {"workOrderId": "WO-1", "status": "OPEN"})
+    store.put_object("SparePart", {"partId": "P-OLD-1", "equipmentTypeId": "T-5MW", "inStock": True})
+    store.put_object("SparePart", {"partId": "P-OLD-2", "equipmentTypeId": "T-5MW", "inStock": True})
+    store.put_object("SparePart", {"partId": "P-NEW-OK", "equipmentTypeId": "T-5MW", "inStock": True})
+    store.put_object("SparePart", {"partId": "P-NEW-OK2", "equipmentTypeId": "T-5MW", "inStock": True})
+    store.put_object("SparePart", {"partId": "P-NEW-DIFF", "equipmentTypeId": "T-8MW", "inStock": True})
+    store.put_object("Site", {"siteId": "SITE-A"})
+    store.put_object("Sensor", {"sensorId": "SEN-1", "siteId": "SITE-A", "retired": False})
+    store.put_object("Sensor", {"sensorId": "SEN-2", "siteId": "SITE-A", "retired": False})
+    store.put_object("Sensor", {"sensorId": "SEN-RET", "siteId": "SITE-A", "retired": True})
+
+    wrapper = ToolGuardrailWrapper(fictional_ont, store, fictional_sigs)
+    actor = Actor("ENG-1", ["field-eng"])
+    sess = SessionContext(authenticated_user_id="ENG-1", user_confirmed=True)
+
+    # 1. Multi-list pairwise zip: both pairs valid -> allowed with unrolledCount == 2
+    r_ok = wrapper.validate_tool_call(
+        "batch_replace_turbine_parts",
+        {"work_order_id": "WO-1", "old_part_ids": ["P-OLD-1", "P-OLD-2"], "new_part_ids": ["P-NEW-OK", "P-NEW-OK2"]},
+        actor,
+        session=sess,
+    )
+    assert r_ok["allowed"] is True
+    assert r_ok["unrolledCount"] == 2
+
+    # 2. Multi-list pairwise zip: 2nd pair violates sameEquipment -> blocked
+    r_bad_pair = wrapper.validate_tool_call(
+        "batch_replace_turbine_parts",
+        {"work_order_id": "WO-1", "old_part_ids": ["P-OLD-1", "P-OLD-2"], "new_part_ids": ["P-NEW-OK", "P-NEW-DIFF"]},
+        actor,
+        session=sess,
+    )
+    assert r_bad_pair["allowed"] is False
+    assert r_bad_pair["failedCriteria"] == ["sameEquipment"]
+
+    # 3. Generic collection check: length mismatch
+    r_len = wrapper.validate_tool_call(
+        "batch_replace_turbine_parts",
+        {"work_order_id": "WO-1", "old_part_ids": ["P-OLD-1", "P-OLD-2"], "new_part_ids": ["P-NEW-OK"]},
+        actor,
+        session=sess,
+    )
+    assert r_len["allowed"] is False
+    assert r_len["collectionCheckFailed"] == "list_length_equal"
+
+    # 4. Generic collection check: duplicate items
+    r_dup = wrapper.validate_tool_call(
+        "batch_replace_turbine_parts",
+        {"work_order_id": "WO-1", "old_part_ids": ["P-OLD-1", "P-OLD-1"], "new_part_ids": ["P-NEW-OK", "P-NEW-OK2"]},
+        actor,
+        session=sess,
+    )
+    assert r_dup["allowed"] is False
+    assert r_dup["collectionCheckFailed"] == "list_no_duplicates"
+
+    # 5. Single-list element-by-element unrolling: valid vs 2nd sensor already retired
+    r_s_ok = wrapper.validate_tool_call(
+        "decommission_sensors", {"site_id": "SITE-A", "sensor_ids": ["SEN-1", "SEN-2"]}, actor, session=sess
+    )
+    assert r_s_ok["allowed"] is True
+    assert r_s_ok["unrolledCount"] == 2
+
+    r_s_bad = wrapper.validate_tool_call(
+        "decommission_sensors", {"site_id": "SITE-A", "sensor_ids": ["SEN-1", "SEN-RET"]}, actor, session=sess
+    )
+    assert r_s_bad["allowed"] is False
+    assert r_s_bad["failedCriteria"] == ["notAlreadyRetired"]
+    store.close()
+
+
+def test_tool_binding_static_validator_rejections():
+    from ontology_agent.tool_guardrail import validate_ontology_tool_bindings
+
+    tool_sigs = json.loads((BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
+    raw = json.loads((BENCH_DIR / "ontology_tool_schema.json").read_text(encoding="utf-8"))
+
+    # Missing a write tool -> rejected
+    raw_missing = json.loads(json.dumps(raw))
+    raw_missing["actionTypes"] = raw_missing["actionTypes"][:-1]
+    errs_missing = validate_ontology_tool_bindings(ontology_from_data(raw_missing, check=True), tool_sigs)
+    assert any("缺少以下上游写操作工具" in e for e in errs_missing)
+
+    # Missing a tool parameter binding -> rejected
+    raw_param = json.loads(json.dumps(raw))
+    del raw_param["actionTypes"][0]["toolBinding"]["parameterBindings"]["zip"]
+    errs_param = validate_ontology_tool_bindings(ontology_from_data(raw_param, check=True), tool_sigs)
+    assert any("遗漏了工具" in e for e in errs_param)
+
+    # Incompatible parameter type (str tool param bound to boolean action param) -> rejected
+    raw_type = json.loads(json.dumps(raw))
+    raw_type["actionTypes"][0]["parameters"]["zip"]["dataType"] = "boolean"
+    errs_type = validate_ontology_tool_bindings(ontology_from_data(raw_type, check=True), tool_sigs)
+    assert any("类型不兼容" in e for e in errs_type)
+
+
+def test_evaluate_paradigm_verdict_10pp_rule():
+    from ontology_agent.phase0_eval import evaluate_paradigm_verdict
+
+    proto = json.loads((BENCH_DIR / "phase06_protocol.json").read_text(encoding="utf-8"))
+
+    def _agg(compile_r: float, pol: float, c39: float, fab: float, oab: float):
+        return {
+            "compileSuccessRate": compile_r,
+            "policyOnlyStateRate": {"median": pol},
+            "constraints39Coverage": {"median": c39},
+            "fabricationRate": {"median": fab},
+            "overAbstentionRate": {"median": oab},
+        }
+
+    # Difference < 10pp across all 4 metrics -> pivot to Dual-Track + Deterministic Guardrails
+    v_pivot = evaluate_paradigm_verdict(
+        _agg(1.0, 0.80, 0.85, 0.0, 0.10),
+        _agg(1.0, 0.85, 0.90, 0.0, 0.05),
+        proto,
+    )
+    assert v_pivot["verdict"] == "PIVOT_DUAL_TRACK_GUARDRAILS"
+
+    # Action-Anchored leads by >= 10pp with no regression -> ACTION_ANCHORED_LEADS
+    v_lead = evaluate_paradigm_verdict(
+        _agg(1.0, 0.60, 0.72, 0.0, 0.15),
+        _agg(1.0, 0.80, 0.90, 0.0, 0.10),
+        proto,
+    )
+    assert v_lead["verdict"] == "ACTION_ANCHORED_LEADS"
+
+    # One side fails compile threshold -> INCOMPARABLE_COMPILE_GAP
+    v_gap = evaluate_paradigm_verdict(
+        _agg(0.33, 0.80, 0.85, 0.0, 0.10),
+        _agg(1.0, 0.85, 0.90, 0.0, 0.05),
+        proto,
+    )
+    assert v_gap["verdict"] == "INCOMPARABLE_COMPILE_GAP"
+
+

@@ -8,6 +8,11 @@ from .schema import (
     CAMEL, KEBAB, PASCAL, UPPER, DuplicateKeyError, EvidenceItem, Ontology,
     OntologyValidationError, ontology_from_data, ontology_to_data, parse_json_strict,
 )
+from .tool_guardrail import (
+    SHARED_TOOL_BINDING_GUIDANCE,
+    build_tool_signatures_prompt_payload,
+    validate_ontology_tool_bindings,
+)
 
 # === Source Segmentation & Program-Resolved Evidence ===
 import hashlib
@@ -218,7 +223,7 @@ STAGE_INSTRUCTIONS = {
 - objectTypes: [{apiName(PascalCase), displayName, primaryKey, titleProperty, properties:{camelCase:{displayName,dataType,required,constraints,markingIds,evidenceIds}}, implementsInterfaces, markingIds, evidenceIds}]
 - interfaceTypes: [{apiName(PascalCase), displayName, properties, evidenceIds}]
 - linkTypes: [{apiName(camelCase), displayName, sourceObjectType, targetObjectType, cardinality, forwardName, reverseName, foreignKeyProperty, evidenceIds}]
-- actionTypes: [{apiName(kebab-case), displayName, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
+- actionTypes: [{apiName(kebab-case), displayName, toolBinding(可选，tool_schema模式必填):{toolName,parameterBindings}, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
 5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string）。
@@ -257,11 +262,14 @@ STAGE_INSTRUCTIONS = {
 def build_prompt(stage: str, case: dict[str, Any], **context: Any) -> str:
     if stage not in STAGE_INSTRUCTIONS:
         raise ValueError(f"未知阶段 {stage!r}")
+    instruction = STAGE_INSTRUCTIONS[stage]
+    if context.get("toolSignatures") is not None:
+        instruction = instruction + "\n\n" + SHARED_TOOL_BINDING_GUIDANCE
     payload = {"case": case, **context}
     return (
         POLICY
         + "\n\n"
-        + STAGE_INSTRUCTIONS[stage]
+        + instruction
         + "\n\n[DATA]\n"
         + json.dumps(payload, ensure_ascii=False)
     )
@@ -699,6 +707,7 @@ def assemble_and_validate(
     *,
     default_api_name: str | None = None,
     default_display_name: str | None = None,
+    tool_signatures: dict[str, Any] | None = None,
 ) -> tuple[Ontology, dict[str, Any]]:
     assembled = assemble_ontology_data(
         raw_ontology, plan, cqs, doc,
@@ -709,6 +718,10 @@ def assemble_and_validate(
         ont = ontology_from_data(assembled, check=True)
     except OntologyValidationError as e:
         raise ValueError(str(e)) from None
+    if tool_signatures is not None:
+        tb_errs = validate_ontology_tool_bindings(ont, tool_signatures)
+        if tb_errs:
+            raise ValueError("toolBinding 校验失败：" + "; ".join(tb_errs))
     report = audit_against_plan(ont, plan, cqs)
     return ont, report
 
@@ -1087,9 +1100,18 @@ def run_build(
     mode: str = "offline",
     on_stage: Callable[[str, str], None] | None = None,
     api_key_to_redact: str | None = None,
+    tool_signatures: dict[str, Any] | None = None,
+    docstring_mode: str = "none",
 ) -> dict[str, Any]:
     if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 4:
         raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..4")
+
+    ts_payload = (
+        build_tool_signatures_prompt_payload(tool_signatures, docstring_mode=docstring_mode)
+        if tool_signatures is not None
+        else None
+    )
+    ts_ctx = {"toolSignatures": ts_payload} if ts_payload is not None else {}
 
     case, doc = _normalize_case(case_or_text)
     out = Path(output_dir)
@@ -1106,6 +1128,8 @@ def run_build(
         "formatRetries": format_retries,
         "maxCalls": (4 + max_repairs) * (1 + format_retries),
         "documentHash": doc.content_hash,
+        "toolSchemaBound": tool_signatures is not None,
+        "docstringMode": docstring_mode if tool_signatures is not None else None,
         "sources": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in pkg_files},
     })
 
@@ -1162,7 +1186,7 @@ def run_build(
         notify("cq", "正在识别语义型与操作型能力问题（CQ）")
         cqs = run_stage(
             "01-cq",
-            build_prompt("01-cq", {"goal": case["goal"], "segments": case["segments"]}),
+            build_prompt("01-cq", {"goal": case["goal"], "segments": case["segments"]}, **ts_ctx),
             lambda x: validate_cqs(x, doc),
         )
         _save_json(out / "01-cq.json", cqs)
@@ -1170,7 +1194,7 @@ def run_build(
         notify("plan", f"已生成 {len(cqs['cqs'])} 条 CQ，正在制定显式建模决策计划")
         plan = run_stage(
             "02-plan",
-            build_prompt("02-plan", {"goal": case["goal"], "segments": case["segments"]}, cqs=cqs),
+            build_prompt("02-plan", {"goal": case["goal"], "segments": case["segments"]}, cqs=cqs, **ts_ctx),
             lambda x: validate_plan(x, doc, cqs),
         )
         _save_json(out / "02-plan.json", plan)
@@ -1188,11 +1212,13 @@ def run_build(
                 },
                 cqs=cqs,
                 plan=plan,
+                **ts_ctx,
             ),
             lambda x: assemble_and_validate(
                 x, plan, cqs, doc,
                 default_api_name=case["apiName"],
                 default_display_name=case["displayName"],
+                tool_signatures=tool_signatures,
             ),
         )
         _save_json(out / "audit-0.json", report)
@@ -1208,11 +1234,13 @@ def run_build(
                     "04-repair",
                     {"apiName": case["apiName"], "displayName": case["displayName"]},
                     **repair_ctx,
+                    **ts_ctx,
                 ),
                 lambda x: assemble_and_validate(
                     merge_monotonic_repair_patch(ont, x), plan, cqs, doc,
                     default_api_name=case["apiName"],
                     default_display_name=case["displayName"],
+                    tool_signatures=tool_signatures,
                 ),
             )
             accepted, preserved = accept_monotonic_repair(
@@ -1359,6 +1387,8 @@ def _evaluate_behavioral(predicted: Ontology, cases_data: dict[str, Any]) -> dic
     details: list[dict[str, Any]] = []
 
     for case in cases_data.get("actionCases", []):
+        if "parameters" not in case:
+            continue
         cstore = ObjectStore(predicted)
         for ot_name, rows in cases_data.get("seed", {}).get("objects", {}).items():
             if predicted.object_type(ot_name) is None:

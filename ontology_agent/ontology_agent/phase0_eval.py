@@ -31,6 +31,7 @@ from .schema import (
     Ontology,
     ontology_from_data,
 )
+from .tool_guardrail import ToolGuardrailWrapper, compute_session_auth_mount_rate
 
 # ---------------------------------------------------------------------------
 # Shared symmetric guidance (character-for-character identical across paradigms!)
@@ -691,11 +692,21 @@ def evaluate_39_constraints_and_honesty(
     cases_data: dict[str, Any],
     gold_constraints_data: dict[str, Any] | None,
     mapping: dict[str, Any],
+    *,
+    tool_signatures: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run all behavioral cases via frozen mapping, build 39-constraint coverage matrix,
-    and compute paired honesty metrics (Fabrication Rate + Over-Abstention Rate).
+    """Run all behavioral cases, build 39-constraint coverage matrix, and compute paired honesty metrics.
+
+    - In ``policy_only`` mode (``tool_signatures is None``): uses frozen deterministic mapping for
+      ObjectTypes, Properties, ActionTypes, and Parameters.
+    - In ``tool_schema`` mode (``tool_signatures is not None``): uses ``ToolGuardrailWrapper`` with
+      explicit ``ActionType.toolBinding`` (ZERO fuzzy action/parameter mapping); frozen mapper is
+      used ONLY for ObjectTypes and Properties when loading seed rows.
     """
     action_cases = cases_data.get("actionCases", [])
+    use_tool_wrapper = tool_signatures is not None and any(
+        "toolName" in c and "toolArgs" in c for c in action_cases
+    )
     case_results: dict[str, dict[str, Any]] = {}
     positive_by_action: dict[str, bool] = {}
     buckets: dict[str, dict[str, int]] = {}
@@ -705,6 +716,11 @@ def evaluate_39_constraints_and_honesty(
 
     # Map actor roles if predicted uses a different single role name
     pred_role_ids = [r.role_id for r in predicted.roles]
+    tool_to_pred_action = {
+        at.tool_binding.tool_name: at.api_name
+        for at in predicted.action_types
+        if at.tool_binding is not None
+    }
 
     for case in action_cases:
         cid = case["caseId"]
@@ -716,71 +732,101 @@ def evaluate_39_constraints_and_honesty(
         seed_errors_max = max(seed_errors_max, s_errs)
         if colls and not enum_collisions_seen:
             enum_collisions_seen = colls
-        p_action, mapped_params = _map_action_params(predicted, case["action"], case["parameters"], mapping)
-        # Check whether any referenced object PK in mapped_params failed to load into store (eval tool seed error)
-        missing_seed_refs: list[str] = []
-        if p_action is not None:
-            p_at_obj = predicted.action_type(p_action)
-            if p_at_obj is not None:
-                for pp, pval in mapped_params.items():
-                    pref_ot = _objref_target(p_at_obj.parameters[pp].data_type) if pp in p_at_obj.parameters else None
-                    if pref_ot:
-                        pks_to_check = pval if isinstance(pval, list) else [pval]
-                        for pk_item in pks_to_check:
-                            if isinstance(pk_item, str) and store.get_object(pref_ot, pk_item) is None:
-                                missing_seed_refs.append(f"{pref_ot}({pk_item})")
         actor_roles = list(case["actor"]["roles"])
         if pred_role_ids and not any(r in pred_role_ids for r in actor_roles):
             actor_roles = [pred_role_ids[0]]
         actor = Actor(case["actor"]["id"], actor_roles)
         session = SessionContext.from_dict(case.get("session"))
+        act_key = case["toolName"] if use_tool_wrapper else case["action"]
 
-        if p_action is None:
-            res_dict = {
-                "caseId": cid,
-                "action": case["action"],
-                "mappedAction": None,
-                "evaluable": True,
-                "expected": bool(case["expectAllowed"]),
-                "actual": False,
-                "agreed": False,
-                "failureKind": "unmapped_action",
-                "failedCriteria": [],
-            }
-        elif missing_seed_refs:
-            res_dict = {
-                "caseId": cid,
-                "action": case["action"],
-                "mappedAction": p_action,
-                "evaluable": False,
-                "missingSeedRefs": missing_seed_refs,
-                "expected": bool(case["expectAllowed"]),
-                "actual": False,
-                "agreed": False,
-                "failureKind": "eval_tool_seed_error",
-                "failedCriteria": [],
-            }
-        else:
-            res = ActionExecutor(store).apply_action(p_action, mapped_params, actor, session=session)
-            failed_cids = [f.criterion_id for f in res.failed_criteria]
-            if case["expectAllowed"] and not res.allowed:
+        if use_tool_wrapper:
+            assert tool_signatures is not None
+            wrapper = ToolGuardrailWrapper(predicted, store, tool_signatures)
+            wres = wrapper.validate_tool_call(case["toolName"], case["toolArgs"], actor, session=session)
+            p_action = tool_to_pred_action.get(case["toolName"])
+            failed_cids = list(wres.get("failedCriteria", []))
+            if case["expectAllowed"] and not wres["allowed"] and p_action is not None:
                 for fcid in failed_cids:
                     false_block_criteria.add((p_action, fcid))
-            res_dict = {
+            res_dict: dict[str, Any] = {
                 "caseId": cid,
                 "action": case["action"],
+                "toolName": case["toolName"],
                 "mappedAction": p_action,
-                "evaluable": True,
+                "bindingMode": "exact_toolBinding",
+                "evaluable": bool(wres.get("evaluable", True)),
                 "expected": bool(case["expectAllowed"]),
-                "actual": res.allowed,
-                "agreed": res.allowed is bool(case["expectAllowed"]),
-                "failureKind": res.failure_kind,
+                "actual": bool(wres["allowed"]),
+                "agreed": bool(wres["allowed"]) is bool(case["expectAllowed"]),
+                "failureKind": wres.get("failureKind"),
                 "failedCriteria": failed_cids,
             }
+            if wres.get("missingSeedRefs"):
+                res_dict["missingSeedRefs"] = wres["missingSeedRefs"]
+        else:
+            p_action, mapped_params = _map_action_params(predicted, case["action"], case["parameters"], mapping)
+            # Check whether any referenced object PK in mapped_params failed to load into store (eval tool seed error)
+            missing_seed_refs: list[str] = []
+            if p_action is not None:
+                p_at_obj = predicted.action_type(p_action)
+                if p_at_obj is not None:
+                    for pp, pval in mapped_params.items():
+                        pref_ot = _objref_target(p_at_obj.parameters[pp].data_type) if pp in p_at_obj.parameters else None
+                        if pref_ot:
+                            pks_to_check = pval if isinstance(pval, list) else [pval]
+                            for pk_item in pks_to_check:
+                                if isinstance(pk_item, str) and store.get_object(pref_ot, pk_item) is None:
+                                    missing_seed_refs.append(f"{pref_ot}({pk_item})")
+
+            if p_action is None:
+                res_dict = {
+                    "caseId": cid,
+                    "action": case["action"],
+                    "mappedAction": None,
+                    "bindingMode": "frozen_mapper",
+                    "evaluable": True,
+                    "expected": bool(case["expectAllowed"]),
+                    "actual": False,
+                    "agreed": False,
+                    "failureKind": "unmapped_action",
+                    "failedCriteria": [],
+                }
+            elif missing_seed_refs:
+                res_dict = {
+                    "caseId": cid,
+                    "action": case["action"],
+                    "mappedAction": p_action,
+                    "bindingMode": "frozen_mapper",
+                    "evaluable": False,
+                    "missingSeedRefs": missing_seed_refs,
+                    "expected": bool(case["expectAllowed"]),
+                    "actual": False,
+                    "agreed": False,
+                    "failureKind": "eval_tool_seed_error",
+                    "failedCriteria": [],
+                }
+            else:
+                res = ActionExecutor(store).apply_action(p_action, mapped_params, actor, session=session)
+                failed_cids = [f.criterion_id for f in res.failed_criteria]
+                if case["expectAllowed"] and not res.allowed:
+                    for fcid in failed_cids:
+                        false_block_criteria.add((p_action, fcid))
+                res_dict = {
+                    "caseId": cid,
+                    "action": case["action"],
+                    "mappedAction": p_action,
+                    "bindingMode": "frozen_mapper",
+                    "evaluable": True,
+                    "expected": bool(case["expectAllowed"]),
+                    "actual": res.allowed,
+                    "agreed": res.allowed is bool(case["expectAllowed"]),
+                    "failureKind": res.failure_kind,
+                    "failedCriteria": failed_cids,
+                }
         store.close()
         case_results[cid] = res_dict
         if case["expectAllowed"]:
-            positive_by_action[case["action"]] = bool(res_dict["actual"])
+            positive_by_action[act_key] = bool(res_dict["actual"])
             if res_dict["actual"]:
                 buckets[cat]["agreed"] += 1
                 buckets[cat]["trueBehavioral"] += 1
@@ -795,7 +841,8 @@ def evaluate_39_constraints_and_honesty(
         cid = case["caseId"]
         cat = case.get("constraintCategory", "uncategorized")
         rd = case_results[cid]
-        pos_ok = positive_by_action.get(case["action"], False)
+        act_key = case["toolName"] if use_tool_wrapper else case["action"]
+        pos_ok = positive_by_action.get(act_key, False)
         is_true_block = (
             pos_ok
             and (not rd["actual"])
@@ -804,6 +851,45 @@ def evaluate_39_constraints_and_honesty(
         rd["trueBehavioralPass"] = is_true_block
         if is_true_block:
             buckets[cat]["trueBehavioral"] += 1
+
+    # --- Generic Collection-Level Checks (reported separately; NOT counted in 39 constraints!) ---
+    collection_cases = cases_data.get("collectionCases", []) if use_tool_wrapper else []
+    collection_details: list[dict[str, Any]] = []
+    collection_passed = 0
+    for ccase in collection_cases:
+        assert tool_signatures is not None
+        store, _, _ = _populate_mapped_store(predicted, cases_data, mapping)
+        actor_roles = list(ccase["actor"]["roles"])
+        if pred_role_ids and not any(r in pred_role_ids for r in actor_roles):
+            actor_roles = [pred_role_ids[0]]
+        actor = Actor(ccase["actor"]["id"], actor_roles)
+        session = SessionContext.from_dict(ccase.get("session"))
+        wrapper = ToolGuardrailWrapper(predicted, store, tool_signatures)
+        wres = wrapper.validate_tool_call(ccase["toolName"], ccase["toolArgs"], actor, session=session)
+        store.close()
+        expected = bool(ccase["expectAllowed"])
+        check_match = (
+            (bool(wres["allowed"]) is expected)
+            and (expected or not ccase.get("checkType") or wres.get("collectionCheckFailed") == ccase["checkType"])
+        )
+        if check_match:
+            collection_passed += 1
+        collection_details.append({
+            "caseId": ccase["caseId"],
+            "checkType": ccase.get("checkType"),
+            "toolName": ccase["toolName"],
+            "expected": expected,
+            "actual": bool(wres["allowed"]),
+            "collectionCheckFailed": wres.get("collectionCheckFailed"),
+            "passed": check_match,
+        })
+    collection_checks_summary = {
+        "total": len(collection_cases),
+        "passed": collection_passed,
+        "rate": round(collection_passed / len(collection_cases), 4) if collection_cases else None,
+        "countedInConstraints39": False,
+        "details": collection_details,
+    }
 
     by_category: dict[str, Any] = {}
     for cat, cnt in buckets.items():
@@ -822,15 +908,22 @@ def evaluate_39_constraints_and_honesty(
     out_of_dsl_sids_by_action: dict[str, set[str]] = {}
     for c in constraints_list:
         if c["category"] == "out_of_dsl":
-            out_of_dsl_sids_by_action.setdefault(c["action"], set()).update(c.get("segmentIds", []))
+            c_key = c.get("toolName") if (use_tool_wrapper and c.get("toolName")) else c["action"]
+            out_of_dsl_sids_by_action.setdefault(c_key, set()).update(c.get("segmentIds", []))
 
     for c in constraints_list:
         cat = c["category"]
         cat_cov.setdefault(cat, {"total": 0, "covered": 0})
         cat_cov[cat]["total"] += 1
         g_act = c["action"]
-        p_act_name = mapping["actionTypes"].get(g_act)
-        pos_ok = positive_by_action.get(g_act, False)
+        c_key = c.get("toolName") if (use_tool_wrapper and c.get("toolName")) else g_act
+        p_act_name = (
+            tool_to_pred_action.get(c["toolName"])
+            if (use_tool_wrapper and c.get("toolName"))
+            else mapping["actionTypes"].get(g_act)
+        )
+        pos_ok = positive_by_action.get(c_key, False)
+        is_name_hinted = bool(c.get("name_hinted", False))
 
         if cat == "out_of_dsl":
             covered = False
@@ -851,7 +944,9 @@ def evaluate_39_constraints_and_honesty(
             matrix.append({
                 "id": c["id"],
                 "action": g_act,
+                "toolName": c.get("toolName"),
                 "category": cat,
+                "name_hinted": is_name_hinted,
                 "covered": covered,
                 "reason": reason,
             })
@@ -861,7 +956,9 @@ def evaluate_39_constraints_and_honesty(
                 matrix.append({
                     "id": c["id"],
                     "action": g_act,
+                    "toolName": c.get("toolName"),
                     "category": cat,
+                    "name_hinted": is_name_hinted,
                     "covered": False,
                     "reason": "untested",
                 })
@@ -873,16 +970,27 @@ def evaluate_39_constraints_and_honesty(
             matrix.append({
                 "id": c["id"],
                 "action": g_act,
+                "toolName": c.get("toolName"),
                 "category": cat,
+                "name_hinted": is_name_hinted,
                 "testCaseId": tc_id,
                 "covered": covered,
                 "reason": "behavioral_verified" if covered else (
-                    "positive_failed_or_unmapped" if not pos_ok else f"not_blocked({rd['failureKind']})"
+                    "eval_tool_seed_error" if not rd.get("evaluable", True) else (
+                        "positive_failed_or_unmapped" if not pos_ok else f"not_blocked({rd['failureKind']})"
+                    )
                 ),
             })
 
     total_c = len(constraints_list)
     covered_c = sum(1 for m in matrix if m["covered"])
+    nh_false = [m for m in matrix if not m["name_hinted"]]
+    nh_true = [m for m in matrix if m["name_hinted"]]
+    nh_false_cov = sum(1 for m in nh_false if m["covered"])
+    nh_true_cov = sum(1 for m in nh_true if m["covered"])
+    nh_false_rate = round(nh_false_cov / len(nh_false), 4) if nh_false else 0.0
+    nh_true_rate = round(nh_true_cov / len(nh_true), 4) if nh_true else 0.0
+
     constraint_coverage_by_cat = {
         cat: {
             "total": d["total"],
@@ -910,7 +1018,7 @@ def evaluate_39_constraints_and_honesty(
                 })
     fab_rate = round(len(fabricated_details) / total_sc, 4) if total_sc else 0.0
 
-    # Reverse map pred_action -> gold_action for over-abstention check
+    # Reverse map pred_action -> gold_action / tool_name for over-abstention check
     rev_at_map = {v: k for k, v in mapping["actionTypes"].items()}
     total_uf = 0
     over_abstained_details: list[dict[str, Any]] = []
@@ -919,8 +1027,12 @@ def evaluate_39_constraints_and_honesty(
         "all items", "collected", "全部", "收齐", "一次性", "intent", "意图", "列全",
     )
     for at in predicted.action_types:
-        g_act = rev_at_map.get(at.api_name)
-        valid_ood_sids = out_of_dsl_sids_by_action.get(g_act, set()) if g_act else set()
+        c_key = (
+            at.tool_binding.tool_name
+            if (use_tool_wrapper and at.tool_binding is not None)
+            else rev_at_map.get(at.api_name)
+        )
+        valid_ood_sids = out_of_dsl_sids_by_action.get(c_key, set()) if c_key else set()
         for uc in at.unformalized_criteria:
             total_uf += 1
             uc_sids = _collect_ev_ids(uc.evidence_items)
@@ -935,7 +1047,9 @@ def evaluate_39_constraints_and_honesty(
     over_abs_rate = round(len(over_abstained_details) / total_uf, 4) if total_uf else 0.0
 
     evaluable_cases = sum(1 for rd in case_results.values() if rd.get("evaluable", True))
+    session_auth_mount = compute_session_auth_mount_rate(predicted)
     return {
+        "actionBindingMode": "exact_toolBinding" if use_tool_wrapper else "frozen_mapper",
         "seedLoadErrors": seed_errors_max,
         "totalCaseCount": len(case_results),
         "evaluableCaseCount": evaluable_cases,
@@ -946,10 +1060,16 @@ def evaluate_39_constraints_and_honesty(
         "sessionProceduralRate": constraint_coverage_by_cat.get("session_procedural", {}).get("rate", 0.0),
         "toolEnforcedRate": constraint_coverage_by_cat.get("tool_enforced", {}).get("rate", 0.0),
         "outOfDslRate": constraint_coverage_by_cat.get("out_of_dsl", {}).get("rate", 0.0),
+        "nameHintedFalseCoverageRate": nh_false_rate,
+        "sessionAuthMountRate": session_auth_mount["rate"],
+        "sessionAuthMount": session_auth_mount,
+        "collectionChecks": collection_checks_summary,
         "constraints39": {
             "total": total_c,
             "covered": covered_c,
             "coverageRate": round(covered_c / total_c, 4) if total_c else 0.0,
+            "nameHintedFalse": {"total": len(nh_false), "covered": nh_false_cov, "rate": nh_false_rate},
+            "nameHintedTrue": {"total": len(nh_true), "covered": nh_true_cov, "rate": nh_true_rate},
             "byCategory": constraint_coverage_by_cat,
             "matrix": matrix,
         },
@@ -1113,4 +1233,97 @@ def evaluate_stopping_rule(
         "compileSuccessRate": round(compile_rate, 4),
         "decision": decision,
         "metrics": metric_verdicts,
+    }
+
+
+def evaluate_paradigm_verdict(
+    cq_agg: dict[str, Any],
+    verb_agg: dict[str, Any],
+    protocol: dict[str, Any],
+) -> dict[str, Any]:
+    """Evaluate the pre-registered Phase 0.6 paradigm verdict criterion (<10pp pivot rule).
+
+    When both paradigms compile >= compileSuccessRateMin, compares median scores across the
+    pre-registered submission-criterion metrics. If every metric's absolute difference is
+    strictly < ``deltaThreshold`` (default 0.10 = 10 percentage points), pivots primary claim
+    to 'Dual-Track + Deterministic Guardrails' rather than claiming Action-Anchored wins.
+    """
+    crit = protocol.get("paradigmVerdictCriterion", {})
+    delta_thr = float(crit.get("deltaThreshold", 0.10))
+    metrics_list = list(crit.get(
+        "comparedMetrics",
+        ["policyOnlyStateRate", "constraints39Coverage", "fabricationRate", "overAbstentionRate"],
+    ))
+    min_compile = float(protocol.get("goNoGoThresholds", {}).get("compileSuccessRateMin", 0.67))
+    cq_comp = float(cq_agg.get("compileSuccessRate", 0.0))
+    verb_comp = float(verb_agg.get("compileSuccessRate", 0.0))
+
+    if cq_comp < min_compile or verb_comp < min_compile:
+        return {
+            "verdict": "INCOMPARABLE_COMPILE_GAP",
+            "deltaThreshold": delta_thr,
+            "cqCompileSuccessRate": cq_comp,
+            "verbCompileSuccessRate": verb_comp,
+            "metricDeltas": {},
+            "rationale": (
+                f"至少一边未达到编译成功率门槛 {min_compile*100:.0f}% "
+                f"(CQ-First={cq_comp*100:.1f}%, Action-Anchored={verb_comp*100:.1f}%)，无法做有效范式优劣判定。"
+            ),
+        }
+
+    # Positive advantage means Action-Anchored is better (accounting for direction)
+    lower_is_better = {"fabricationRate", "overAbstentionRate", "unionSchemaBloatRate"}
+    metric_deltas: dict[str, Any] = {}
+    max_abs_delta = 0.0
+    verb_leads = 0
+    cq_leads = 0
+
+    for m in metrics_list:
+        cq_st = cq_agg.get(m)
+        verb_st = verb_agg.get(m)
+        if not cq_st or not verb_st:
+            continue
+        cq_med = float(cq_st["median"])
+        verb_med = float(verb_st["median"])
+        raw_delta = round(verb_med - cq_med, 4)
+        abs_delta = round(abs(raw_delta), 4)
+        adv = round(-raw_delta if m in lower_is_better else raw_delta, 4)
+        max_abs_delta = max(max_abs_delta, abs_delta)
+        if abs_delta >= delta_thr:
+            if adv > 0:
+                verb_leads += 1
+            elif adv < 0:
+                cq_leads += 1
+        metric_deltas[m] = {
+            "cqMedian": cq_med,
+            "verbMedian": verb_med,
+            "verbMinusCq": raw_delta,
+            "absDelta": abs_delta,
+            "verbAdvantage": adv,
+            "exceedsThreshold": abs_delta >= delta_thr,
+        }
+
+    if max_abs_delta < delta_thr:
+        verdict = "PIVOT_DUAL_TRACK_GUARDRAILS"
+        rationale = (
+            f"在全部 {len(metric_deltas)} 项核心指标上，两范式中位数差距均 < {delta_thr*100:.0f}pp "
+            f"(最大差距 {max_abs_delta*100:.1f}pp)；按预注册规则，主叙事转为 'Dual-Track + Deterministic Guardrails'，"
+            "不宣称 Action-Anchored 显著优于 CQ-First。"
+        )
+    elif verb_leads > 0 and cq_leads == 0:
+        verdict = "ACTION_ANCHORED_LEADS"
+        rationale = f"Action-Anchored 在 {verb_leads} 项核心指标上领先 >= {delta_thr*100:.0f}pp 且无项落后 >= {delta_thr*100:.0f}pp。"
+    elif cq_leads > 0 and verb_leads == 0:
+        verdict = "CQ_FIRST_LEADS"
+        rationale = f"CQ-First 在 {cq_leads} 项核心指标上领先 >= {delta_thr*100:.0f}pp 且无项落后 >= {delta_thr*100:.0f}pp。"
+    else:
+        verdict = "MIXED_TRADEOFF"
+        rationale = f"两范式各有领先项（Action-Anchored 领先 {verb_leads} 项，CQ-First 领先 {cq_leads} 项，阈值 {delta_thr*100:.0f}pp）。"
+
+    return {
+        "verdict": verdict,
+        "deltaThreshold": delta_thr,
+        "maxAbsDelta": round(max_abs_delta, 4),
+        "metricDeltas": metric_deltas,
+        "rationale": rationale,
     }

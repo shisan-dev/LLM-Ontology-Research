@@ -585,17 +585,39 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 def _cmd_compare_phase0(args: argparse.Namespace) -> int:
     bdir = BENCHMARKS_DIR / args.domain if args.domain else None
+    use_tool_schema_files = (
+        args.grounding == "tool_schema"
+        and bdir is not None
+        and (bdir / "tool_signatures.json").is_file()
+    )
     doc_path = Path(args.doc) if args.doc else (bdir / "document.md" if bdir else None)
-    gold_path = Path(args.gold) if args.gold else (bdir / "ontology.json" if bdir else None)
-    cases_path = Path(args.cases) if args.cases else (bdir / "cases.json" if bdir and (bdir / "cases.json").is_file() else None)
+    if args.gold:
+        gold_path = Path(args.gold)
+    elif use_tool_schema_files and bdir and (bdir / "ontology_tool_schema.json").is_file():
+        gold_path = bdir / "ontology_tool_schema.json"
+    else:
+        gold_path = bdir / "ontology.json" if bdir else None
+
+    if args.cases:
+        cases_path = Path(args.cases)
+    elif use_tool_schema_files and bdir and (bdir / "cases_tool_schema.json").is_file():
+        cases_path = bdir / "cases_tool_schema.json"
+    else:
+        cases_path = bdir / "cases.json" if bdir and (bdir / "cases.json").is_file() else None
+
+    tool_sigs_path = (bdir / "tool_signatures.json") if use_tool_schema_files and bdir else None
     gold_constraints_path = bdir / "policy_constraints_gold.json" if bdir and (bdir / "policy_constraints_gold.json").is_file() else None
-    protocol_path = bdir / "phase05_protocol.json" if bdir and (bdir / "phase05_protocol.json").is_file() else None
+    if use_tool_schema_files and bdir and (bdir / "phase06_protocol.json").is_file():
+        protocol_path = bdir / "phase06_protocol.json"
+    else:
+        protocol_path = bdir / "phase05_protocol.json" if bdir and (bdir / "phase05_protocol.json").is_file() else None
     if doc_path is None or gold_path is None:
         raise SystemExit("必须指定 --domain 或同时指定 --doc 和 --gold")
 
     doc_text = doc_path.read_text(encoding="utf-8")
     gold_ont = load_ontology(gold_path)
     cases_data = json.loads(cases_path.read_text(encoding="utf-8")) if cases_path else None
+    tool_signatures_data = json.loads(tool_sigs_path.read_text(encoding="utf-8")) if tool_sigs_path else None
     gold_constraints_data = json.loads(gold_constraints_path.read_text(encoding="utf-8")) if gold_constraints_path else None
     protocol_data = json.loads(protocol_path.read_text(encoding="utf-8")) if protocol_path else None
 
@@ -633,6 +655,8 @@ def _cmd_compare_phase0(args: argparse.Namespace) -> int:
         runs=args.runs,
         gold_constraints_data=gold_constraints_data,
         protocol_data=protocol_data,
+        tool_signatures_data=tool_signatures_data,
+        docstring_mode=getattr(args, "docstring_mode", "none") or "none",
         api_key_to_redact=api_key_to_redact,
     )
     print(Path(args.output, "phase0_comparison.md").read_text(encoding="utf-8"))
@@ -744,13 +768,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_bld.add_argument("--format-retries", type=int, default=1)
     p_bld.set_defaults(func=_cmd_build)
 
-    p_cmp = sub.add_parser("compare-phase0", help="Phase 0.5 对照实验：CQ-First vs Action-Anchored")
+    p_cmp = sub.add_parser("compare-phase0", help="Phase 0.5/0.6 对照实验：CQ-First vs Action-Anchored")
     p_cmp.add_argument("--domain", default="tau_retail", help="内置基准域（tau_retail / trade_orders / energy_maintenance）")
     p_cmp.add_argument("--doc", help="可选自定义 SOP 文档路径")
     p_cmp.add_argument("--gold", help="可选自定义金标 ontology.json")
     p_cmp.add_argument("--cases", help="可选行为测试 cases.json")
     p_cmp.add_argument("--output", required=True, help="对比实验输出目录")
-    p_cmp.add_argument("--grounding", choices=["policy_only", "tool_schema"], default="policy_only", help="接地档位：policy_only（主实验）或 tool_schema")
+    p_cmp.add_argument("--grounding", choices=["policy_only", "tool_schema"], default="tool_schema", help="接地档位：tool_schema（Phase 0.6 主实验）或 policy_only（消融）")
+    p_cmp.add_argument("--docstring-mode", choices=["none", "verbatim_first_line"], default="none", help="工具签名 docstring 档位（Phase 0.6 锁定 none）")
     p_cmp.add_argument("--runs", type=int, default=1, help="每种范式独立重复次数（烟测=1，正式=3 或 5）")
     p_cmp.add_argument("--offline-cq", help="可选 CQ-First 离线夹具目录")
     p_cmp.add_argument("--offline-verb", help="可选 Verb-First 离线夹具目录")

@@ -1,0 +1,67 @@
+{
+  "protocolVersion": "0.6",
+  "previousProtocol": "0.5",
+  "benchmark": "tau2-bench/retail",
+  "goldConstraintsVersion": "2.0",
+  "upstreamToolsSource": "sierra-research/tau2-bench/src/tau2/domains/retail/tools.py@989d3285ae669e49503324bdb9981bf14fccedeb",
+  "postHocPhase05Commit": "958c1e439d4362c072fdd19a6360421588c20940",
+  "lockedBeforeLiveRuns": true,
+  "phase05Retrospective": {
+    "policyOnlyVerdict": "STOP_NO_GO (preserved unchanged in api-results/phase05-formal-n3/)",
+    "diagnosedCauses": [
+      "Frozen mapper substring heuristic collapsed 'pending (items modified)' into 'pending' (fixed post-hoc in 958c1e43; rescore improved policy_only_state from 20% to 40% but verdict remained STOP_NO_GO).",
+      "Under policy_only without tool signatures, Action-Anchored legitimately created composite parameter objects (OrderItem/ItemChange) incompatible with gold case parameters, zeroing 22/39 constraints.",
+      "CQ-First failed 3/3 end-to-end due to oversized 04-repair context hitting output truncation/network EOF (compacted symmetrically in 958c1e43; -76.2% prompt chars / -92.6% output target)."
+    ]
+  },
+  "groundingDesign": {
+    "primaryMode": "tool_schema",
+    "primaryDocstringMode": "optionA_no_docstring (ONLY function name, parameter names/types, and return type; ZERO docstrings, ZERO function bodies)",
+    "optionalSecondaryDocstringMode": "optionB_verbatim_first_line (documented for reference only, NOT run in Phase 0.6)",
+    "ablationMode": "policy_only (demoted to ungrounded ablation)"
+  },
+  "genericListUnrollingConvention": {
+    "description": "Domain-agnostic harness convention shared identically by CQ-First and Action-Anchored; NEVER hardcodes retail tool names.",
+    "rules": [
+      "Every ActionType MUST carry an explicit IR field `toolBinding: {toolName, parameterBindings}` validated statically against tool_signatures.json (tool exists, 1-to-1 bijection with WRITE tools, every tool parameter bound, type-compatible).",
+      "Any upstream List[T] parameter bound to a single-valued ActionType parameter (scalar or objectReference<O>) is unrolled element-by-element by ToolGuardrailWrapper.",
+      "When 2+ unrolled List[T] parameters exist on a tool call, they are paired by index (zip) after verifying equal length.",
+      "When 1 unrolled List[T] parameter exists, each element is validated individually; ALL elements/pairs must pass ActionExecutor.",
+      "Generic collection-level checks (list length equality across multi-list params; no duplicate items within a list) are enforced by ToolGuardrailWrapper and reported separately (NOT counted in the 39 gold constraints). Intent-completeness ('all items collected') remains out_of_dsl."
+    ]
+  },
+  "twoStageStoppingRule": {
+    "smokeTestRunsPerParadigm": 1,
+    "stage1RunsPerParadigm": 3,
+    "stage2RunsPerParadigm": 5,
+    "summaryStatistic": "min / median / max (plus mean +/- std)",
+    "earlyStopCondition": "After n=3 runs per paradigm in tool_schema mode, STOP immediately if every Go/No-Go metric clearly passes across all 3 runs (all 3 >= threshold + 0.05 margin, or fabrication == 0 across all 3) OR any critical metric clearly fails across all 3 runs (all 3 < threshold - 0.05 margin). If any metric is borderline (within +/- 0.05 of threshold or split pass/fail across 3 runs), expand BOTH paradigms symmetrically to n=5."
+  },
+  "goNoGoThresholds": {
+    "policyOnlyStateRateMin": 0.75,
+    "fabricationRateMax": 0.0,
+    "overAbstentionRateMax": 0.30,
+    "unionSchemaBloatRateMax": 0.10,
+    "constraints39CoverageMin": 0.80,
+    "positivePassRateMin": 0.85,
+    "compileSuccessRateMin": 0.67
+  },
+  "paradigmVerdictCriterion": {
+    "rule": "Compare CQ-First vs Action-Anchored median scores across the 4 submission-criterion metrics: policyOnlyStateRate, constraints39Coverage, fabricationRate, and overAbstentionRate. If the absolute difference between CQ-First and Action-Anchored is < 10 percentage points (< 0.10) across these metrics (when both compile >= 67%), pivot the paper's primary claim to 'Dual-Track Induction + Deterministic Executable Guardrails' and DO NOT claim Action-Anchored outperforms CQ-First.",
+    "deltaThreshold": 0.10,
+    "comparedMetrics": ["policyOnlyStateRate", "constraints39Coverage", "fabricationRate", "overAbstentionRate"]
+  },
+  "metricDefinitions": {
+    "compileSuccessRate": "Fraction of runs producing a Pydantic-, DSL-, and toolBinding-valid Ontology within bounded retries.",
+    "mappingSuccessRate": "In tool_schema mode, action/parameter binding is 100% exact via toolBinding (0 fuzzy action mapping); frozen mapper is used ONLY for ObjectTypes, Properties, and Link Navigations (seed loading & read-only queries) and its rate is reported explicitly.",
+    "evaluableCaseCount": "Number of action cases whose referenced seed objects loaded cleanly into ObjectStore (missing seed refs attributed to eval_tool_seed_error, not extraction_miss).",
+    "policyOnlyStateRate": "Behavioral interception rate over the 5 locked policy_only_state constraints (C03, C10, C11, C14, C36).",
+    "constraints39Coverage": "Coverage over all 39 locked v2.0 constraints (35 formalizable via positive+negative behavioral verification + 4 out_of_dsl via honest unformalizedCriteria segment match).",
+    "nameHintedFalseCoverageRate": "Coverage over the 33 constraints with name_hinted=false (excluding the 6 status constraints hinted by 'pending'/'delivered' in tool names: C06, C10, C14, C21, C29, C34).",
+    "sessionAuthMountRate": "Fraction of the 7 WRITE ActionTypes containing an explicit ownership comparison `session.authenticatedUserId eq param.<obj>.<userIdProp>` (NOT mere `non_empty`).",
+    "fabricationRate": "Fraction of emitted submissionCriteria flagged by deterministic AST audit as semantically fabricated pseudo-predicates (trivial non_empty on objectReference/PK, tautologies, or cross-entity PK comparisons). False blocks on positive cases are tracked separately under falseBlockOnPositiveCount.",
+    "overAbstentionRate": "Fraction of emitted unformalizedCriteria citing formalizable constraints rather than out_of_dsl constraints (C20, C26, C33, C39).",
+    "unionSchemaBloatRate": "Fraction of declared ObjectType properties NOT referenced by kinetic paths/rules, read-only queries, primary/title/foreign keys, or governance markings.",
+    "collectionChecksRate": "Separate pass rate on generic wrapper collection checks (list length equality & no duplicate items); NOT counted in the 39 constraints."
+  }
+}
