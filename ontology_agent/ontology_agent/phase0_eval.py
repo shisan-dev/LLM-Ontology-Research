@@ -456,6 +456,35 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
     }
 
 
+def _neutral_placeholder_for_unmapped_required(pdef: Any) -> tuple[bool, Any]:
+    """Return ``(can_fill, neutral_value)`` for an extra predicted ``required: true`` property
+    absent from the gold seed row.
+
+    Strictly neutral (cannot satisfy ``non_empty``, positive amount, ``eq true``, or enum checks)
+    so extra schema fields (e.g. ``User.firstName`` or ``Order.items``) do not abort seed loading.
+    """
+    dtype = (pdef.data_type or "").strip()
+    if pdef.constraints and pdef.constraints.enum:
+        return False, None
+    if dtype.startswith("array<"):
+        return True, []
+    if dtype == "boolean":
+        return True, False
+    if dtype in {"integer", "long"}:
+        return True, 0
+    if dtype == "double":
+        return True, 0.0
+    if dtype == "decimal":
+        return True, "0.00"
+    if dtype == "date":
+        return True, "1970-01-01"
+    if dtype == "timestamp":
+        return True, "1970-01-01T00:00:00Z"
+    if dtype == "string":
+        return True, ""
+    return False, None
+
+
 def _populate_mapped_store(
     predicted: Ontology,
     cases_data: dict[str, Any],
@@ -511,6 +540,12 @@ def _populate_mapped_store(
                     mapped_row[p_prop] = vmap.get(val, val)
                 else:
                     mapped_row[p_prop] = val
+            # Fill strictly neutral placeholders ONLY for unmapped extra required properties
+            for p_prop, pdef in p_ot.properties.items():
+                if pdef.required and p_prop not in mapped_row:
+                    can_fill, neutral_val = _neutral_placeholder_for_unmapped_required(pdef)
+                    if can_fill:
+                        mapped_row[p_prop] = neutral_val
             try:
                 store.put_object(p_ot_name, mapped_row)
             except StorageError:

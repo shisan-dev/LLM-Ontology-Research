@@ -3,7 +3,9 @@ from __future__ import annotations
 
 # === Multi-Provider LLMClient (Aliyun DashScope / BIT MaaS / DeepSeek) ===
 import hashlib
+import http.client
 import json
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -171,29 +173,43 @@ class LLMClient:
             "served_model": response.get("model", self.model),
         }
 
-    def _post_chat(self, payload: dict) -> dict:
-        request = urllib.request.Request(
-            self.base_url + "/chat/completions",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Authorization": "Bearer " + self.api_key,
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with make_opener().open(request, timeout=300) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            raise LLMError(
-                f"API HTTP {e.code}：请核对密钥授权、模型名和配额；"
-                "未打印响应体以避免泄露凭证。"
-            ) from None
-        except urllib.error.URLError as e:
-            raise LLMError(
-                f"无法连接 {self.base_url}（{e.reason}）："
-                "请检查网络/VPN、DNS 或证书。"
-            ) from None
+    def _post_chat(self, payload: dict, *, max_transport_retries: int = 3) -> dict:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        backoff_secs = (2.0, 5.0)
+        last_err: Exception | None = None
+        for attempt in range(1, max(1, max_transport_retries) + 1):
+            request = urllib.request.Request(
+                self.base_url + "/chat/completions",
+                data=body,
+                headers={
+                    "Authorization": "Bearer " + self.api_key,
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with make_opener().open(request, timeout=300) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                if e.code in {429, 502, 503, 504} and attempt < max_transport_retries:
+                    time.sleep(backoff_secs[min(attempt - 1, len(backoff_secs) - 1)])
+                    last_err = e
+                    continue
+                raise LLMError(
+                    f"API HTTP {e.code}：请核对密钥授权、模型名和配额；"
+                    "未打印响应体以避免泄露凭证。"
+                ) from None
+            except (urllib.error.URLError, http.client.IncompleteRead, http.client.HTTPException, TimeoutError, OSError) as e:
+                last_err = e
+                if attempt < max_transport_retries:
+                    time.sleep(backoff_secs[min(attempt - 1, len(backoff_secs) - 1)])
+                    continue
+                reason = getattr(e, "reason", str(e))
+                raise LLMError(
+                    f"无法连接 {self.base_url}（{reason}）："
+                    "请检查网络/VPN、DNS 或证书。"
+                ) from None
+        raise LLMError(f"无法连接 {self.base_url}（{last_err}）")
 
     @staticmethod
     def _answer(response: dict) -> str:

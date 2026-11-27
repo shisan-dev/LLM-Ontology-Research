@@ -810,3 +810,30 @@ def test_evaluate_paradigm_verdict_10pp_rule():
     assert v_gap["verdict"] == "INCOMPARABLE_COMPILE_GAP"
 
 
+def test_populate_mapped_store_fills_neutral_unmapped_required_fields():
+    from ontology_agent.phase0_eval import _populate_mapped_store, build_frozen_schema_mapping
+
+    gold = load_ontology(BENCH_DIR / "ontology_tool_schema.json")
+    cases = json.loads((BENCH_DIR / "cases_tool_schema.json").read_text(encoding="utf-8"))
+
+    # Add extra unmapped required properties (like User.firstName & Order.items)
+    pred_data = ontology_to_data(gold)
+    pred_data["objectTypes"][0]["properties"]["firstName"] = {
+        "displayName": "名", "dataType": "string", "required": True,
+    }
+    pred_data["objectTypes"][4]["properties"]["items"] = {
+        "displayName": "商品列表", "dataType": "array<string>", "required": True,
+    }
+    pred = ontology_from_data(pred_data, check=True)
+    mapping = build_frozen_schema_mapping(pred, gold)
+    store, errs, _ = _populate_mapped_store(pred, cases, mapping)
+    assert errs == 0
+    alice = store.get_object("User", "U-ALICE")
+    assert alice is not None
+    assert alice.properties["firstName"] == ""
+    order = store.get_object("Order", "O-PEND-1")
+    assert order is not None
+    assert order.properties["items"] == []
+    store.close()
+
+
