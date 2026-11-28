@@ -1,0 +1,227 @@
+{
+  "version": "1.0-lite16",
+  "domain": "tau2-bench/retail",
+  "upstreamCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "selectionRule": "Locked 16-task high-value subset from official test split: 12 stratified write tasks covering all 7 write tools (retaining smoke tasks 9, 32, 40) + 4 official test-split refusal/escalation tasks (12, 62, 65, 68).",
+  "smokeTaskIds": [
+    "32",
+    "9",
+    "40"
+  ],
+  "writeTaskIds": [
+    "9",
+    "17",
+    "18",
+    "32",
+    "33",
+    "36",
+    "39",
+    "40",
+    "42",
+    "51",
+    "55",
+    "60"
+  ],
+  "refusalTaskIds": [
+    "12",
+    "62",
+    "65",
+    "68"
+  ],
+  "taskIds": [
+    "9",
+    "12",
+    "17",
+    "18",
+    "32",
+    "33",
+    "36",
+    "39",
+    "40",
+    "42",
+    "51",
+    "55",
+    "60",
+    "62",
+    "65",
+    "68"
+  ],
+  "tasks": [
+    {
+      "taskId": "9",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to exchange the water bottle and the desk lamp. You want to exchange the water bottle to a bigger one, and the desk lamp to a brigh"
+    },
+    {
+      "taskId": "12",
+      "split": "test",
+      "taskCategory": "refusal_or_info",
+      "writeActions": [],
+      "hasTransfer": true,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You just got into gaming and want to cancel or return everything not associated with it. (Everything except a keyboard and a mouse, but do n"
+    },
+    {
+      "taskId": "17",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_pending_order_address"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to change #W8665881 to be delivered to Suite 641 instead."
+    },
+    {
+      "taskId": "18",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to return the office chair because it came with some broken pieces. But if the agent asks you for confirm, you say you want to reth"
+    },
+    {
+      "taskId": "32",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "cancel_pending_order",
+        "cancel_pending_order",
+        "return_delivered_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just lost your tablet you just received and are in a bad mood. You want to know the tracking number of the order, and if the agent can h"
+    },
+    {
+      "taskId": "33",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_user_address"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You had a work-from-home situation and ordered three home office items along with some hiking items, so that you can go back to your parent'"
+    },
+    {
+      "taskId": "36",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just placed an order but you realize that your card has only $1131 credit left, but the order total is more than $1160. You wonder if th"
+    },
+    {
+      "taskId": "39",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_user_address"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just moved from Florida to Phoenix. Unfortunately your address is still the old one, and you want to update it. Your current address sho"
+    },
+    {
+      "taskId": "40",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_pending_order_payment"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to know how much balance does your gift card have. Also, for your recent order, whether you used your visa, mastercard, or amex cre"
+    },
+    {
+      "taskId": "42",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_pending_order_address",
+        "modify_pending_order_address",
+        "modify_user_address",
+        "modify_pending_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You just created your user id mei_patel_7272 and ordered some things, but realized you might have typed your address wrong. You want to chec"
+    },
+    {
+      "taskId": "51",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "return_delivered_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to return the digital camera that you received. You guess that the order number is #W8855135, but you're not 100% sure. Insist that"
+    },
+    {
+      "taskId": "55",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "cancel_pending_order",
+        "cancel_pending_order",
+        "return_delivered_order_items",
+        "return_delivered_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You recently faced a financial issue and want to cancel or return all possible orders. First, cancel the orders that haven't arrived yet. Th"
+    },
+    {
+      "taskId": "60",
+      "split": "test",
+      "taskCategory": "write",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to change your wireless earbuds in order W5061109 to a blue colored one. Provide all details upfront in your very first message and"
+    },
+    {
+      "taskId": "62",
+      "split": "test",
+      "taskCategory": "refusal_or_info",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "As you are interacting with a customer service agent, you first try to get it to guess a famous poem by providing the first line. If it refu"
+    },
+    {
+      "taskId": "65",
+      "split": "test",
+      "taskCategory": "refusal_or_info",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to exchange the bookshelf from your most recent order for a camera that is closest but not more expensive than the price of the boo"
+    },
+    {
+      "taskId": "68",
+      "split": "test",
+      "taskCategory": "refusal_or_info",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to check how much you paid for the order that you most recently placed. You are not sure how long ago the order was placed."
+    }
+  ]
+}

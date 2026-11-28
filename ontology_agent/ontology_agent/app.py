@@ -694,6 +694,7 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
         max_turns=args.max_turns,
+        workers=args.workers,
     )
     print(Path(args.output, "phase1_summary.md").read_text(encoding="utf-8"))
     return 0
@@ -836,6 +837,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1.add_argument("--cq-ontology", help="CQ-First 编译产物 ontology.json 路径")
     p_p1.add_argument("--action-ontology", help="Action-Anchored 编译产物 ontology.json 路径")
     p_p1.add_argument("--max-turns", type=int, default=25)
+    p_p1.add_argument("--workers", type=int, default=1, help="并发评测线程数（默认 1，可设 4 加速多任务运行）")
     p_p1.add_argument("--api-key")
     p_p1.set_defaults(func=_cmd_eval_phase1_retail)
 

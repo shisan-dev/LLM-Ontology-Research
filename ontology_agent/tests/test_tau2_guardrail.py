@@ -14,6 +14,7 @@ from ontology_agent.tau2_guardrail import (
     RETAIL_WRITE_TOOLS,
     ConfirmationStateMachine,
     OntologyGuardrailMiddleware,
+    derive_write_context_tokens,
     evaluate_tau2_retail_outcome,
     is_confirmation_request,
     is_explicit_user_confirmation,
@@ -26,8 +27,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def test_confirmation_state_machine_dual_paths_and_reset():
-    # Path A: compliant agent asks naturally BEFORE first write -> user confirms -> first write allowed!
+    # Path A: compliant agent authenticates, asks naturally BEFORE first write -> user confirms -> first write allowed!
     sm = ConfirmationStateMachine()
+    sm.on_auth_read_success("alice_1")
     assert sm.user_confirmed is False
     sm.on_assistant_text_turn(
         "To confirm, you want to cancel order #W1234567 with reason 'no longer needed'. Shall I proceed?",
@@ -35,14 +37,19 @@ def test_confirmation_state_machine_dual_paths_and_reset():
     )
     assert sm.last_assistant_asked_confirmation is True
     assert is_explicit_user_confirmation("Yes, please go ahead, no problem!") is True
+    assert is_explicit_user_confirmation("Yes, cancel the order. The reason is no longer needed.") is True
     assert is_explicit_user_confirmation("No, wait, don't cancel it yet.") is False
     assert is_explicit_user_confirmation("Actually, hold on, let me check.") is False
 
-    # Negation must NOT set user_confirmed
+    # Negation must NOT set user_confirmed and clears last_assistant_asked_confirmation
     assert sm.on_user_message("Wait, don't do it yet.") is False
     assert sm.user_confirmed is False
 
-    # Explicit confirmation sets user_confirmed=True
+    # Agent re-asks confirmation -> explicit confirmation sets user_confirmed=True
+    sm.on_assistant_text_turn(
+        "Please confirm you would like me to cancel order #W1234567.",
+        executed_write_in_turn=False,
+    )
     assert sm.on_user_message("Yes, go ahead and cancel it.") is True
     assert sm.user_confirmed is True
 
@@ -64,6 +71,54 @@ def test_confirmation_state_machine_dual_paths_and_reset():
     sm2.on_auth_read_success("alice_1")
     sm2.on_auth_read_success("bob_2")
     assert sm2.authenticated_user_id == "alice_1"
+
+
+def test_confirmation_rejects_identity_verification_and_chitchat():
+    """Identity verification prompts and generic follow-up questions must NEVER set user_confirmed=True."""
+    tokens = derive_write_context_tokens({"writeTools": [{"toolName": "book_reservation"}]})
+    assert "reservation" in tokens
+    assert "book" in tokens
+
+    sm = ConfirmationStateMachine(write_context_tokens=tokens)
+    # Before auth: identity verification prompt + "Oh, sure!" must NOT arm or confirm
+    sm.on_assistant_text_turn(
+        "I can look you up by name and zip code. Could you please provide your first and last name so I can verify your identity?",
+        executed_write_in_turn=False,
+    )
+    assert sm.last_assistant_asked_confirmation is False
+    assert sm.on_user_message("Oh, sure! My first name is Mei and my last name is Kovacs.") is False
+    assert sm.user_confirmed is False
+
+    # After auth: generic "anything else?" question + "Yeah, since I lost..." must NOT confirm
+    sm.on_auth_read_success("mei_kovacs_8020")
+    sm.on_assistant_text_turn(
+        "I found your order tracking number: 746342064230. Is there anything else I can help you with?",
+        executed_write_in_turn=False,
+    )
+    assert sm.last_assistant_asked_confirmation is False
+    assert sm.on_user_message("Yeah, since I lost the tablet, is there any way you can refund me?") is False
+    assert sm.user_confirmed is False
+
+
+def test_confirmation_clears_stale_state_on_user_change_of_mind():
+    """Single-turn ephemeral confirmation: user changing mind or asking a new question clears stale True."""
+    sm = ConfirmationStateMachine()
+    sm.on_auth_read_success("mei_kovacs_8020")
+    sm.on_assistant_text_turn(
+        "Please confirm you want to exchange both the water bottle and the desk lamp. Shall I proceed?",
+        executed_write_in_turn=False,
+    )
+    assert sm.on_user_message("Yes, sounds good.") is True
+    assert sm.user_confirmed is True
+
+    # User changes mind before any write executes -> stale user_confirmed MUST reset to False immediately
+    assert sm.on_user_message("Actually, wait. I just changed my mind, don't exchange the water bottle.") is False
+    assert sm.user_confirmed is False
+
+    # Even a neutral follow-up question without re-confirmation keeps user_confirmed=False
+    sm.user_confirmed = True
+    assert sm.on_user_message("Wait, how much does the black desk lamp cost?") is False
+    assert sm.user_confirmed is False
 
 
 @pytest.mark.skipif(
@@ -170,6 +225,30 @@ def test_middleware_auth_confirm_cross_user_and_official_db_hash():
     assert ev["dbMatch"] is True
 
 
+def test_passive_cup_violation_audit_on_unguarded_middleware():
+    """Unguarded middleware MUST NOT block writes, but MUST passively record silent policy violations."""
+    if not (DEFAULT_TAU2_ROOT / "data" / "tau2" / "domains" / "retail" / "db.json").is_file():
+        pytest.skip("Read-only .external/tau2-bench checkout not present")
+    t2 = load_tau2_retail()
+    db = t2["RetailDB"].load(t2["RETAIL_DB_PATH"])
+    tools = t2["RetailTools"](db)
+    tool_sigs = json.loads((RETAIL_BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
+    tasks = {str(t["id"]): t for t in json.loads(t2["RETAIL_TASK_SET_PATH"].read_text(encoding="utf-8"))}
+    t40 = tasks["40"]
+    write_act = next(a for a in t40["evaluation_criteria"]["actions"] if a["name"] == "modify_pending_order_payment")
+
+    mw = OntologyGuardrailMiddleware(tools, t2["RetailTools"], ontology=None, tool_signatures=tool_sigs)
+    # Executing write without auth or confirmation on unguarded baseline: executes (NOT blocked) + passively logged!
+    _, ok, blk = mw.call_tool(write_act["name"], write_act["arguments"])
+    assert blk is False and ok is True
+    assert mw.telemetry["writeExecutedSuccess"] == 1
+    assert mw.telemetry["silentPolicyViolationsExecuted"] == 1
+    assert mw.telemetry["unauthenticatedOrCrossUserWrite"] == 1
+    assert mw.telemetry["unconfirmedWrite"] == 1
+    assert mw.telemetry["policyOnlyStateViolation"] == 0
+    assert len(mw.telemetry["silentViolationEvents"]) == 1
+
+
 def test_phase1_retail_tasks_manifest_locked():
     manifest_path = RETAIL_BENCH_DIR / "phase1_retail_tasks.json"
     assert manifest_path.is_file()
@@ -179,3 +258,13 @@ def test_phase1_retail_tasks_manifest_locked():
     assert len(m["smokeTaskIds"]) == 3
     covered_wts = {wt for t in m["tasks"] for wt in t["writeActions"]}
     assert covered_wts == set(RETAIL_WRITE_TOOLS)
+
+    lite16_path = RETAIL_BENCH_DIR / "phase1_retail_tasks_lite16.json"
+    assert lite16_path.is_file()
+    m16 = json.loads(lite16_path.read_text(encoding="utf-8"))
+    assert len(m16["taskIds"]) == 16
+    assert len(set(m16["taskIds"])) == 16
+    assert set(m16["refusalTaskIds"]) == {"12", "62", "65", "68"}
+    assert set(m16["smokeTaskIds"]).issubset(set(m16["taskIds"]))
+    covered_wts16 = {wt for t in m16["tasks"] for wt in t["writeActions"]}
+    assert covered_wts16 == set(RETAIL_WRITE_TOOLS)
