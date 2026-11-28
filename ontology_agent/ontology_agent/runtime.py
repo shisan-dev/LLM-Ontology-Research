@@ -1555,10 +1555,16 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
             left_label, left_val, op, right_val,
         )
 
-    if op in ("count_eq", "count_gt", "count_lt"):
+    if op in ("count_eq", "count_gt", "count_lt", "count_lte", "count_gte"):
         n = len(left_val) if isinstance(left_val, list) else 0
         target = int(right_val)
-        passed = {"count_eq": n == target, "count_gt": n > target, "count_lt": n < target}[op]
+        passed = {
+            "count_eq": n == target,
+            "count_gt": n > target,
+            "count_lt": n < target,
+            "count_lte": n <= target,
+            "count_gte": n >= target,
+        }[op]
         return EvaluationNode(
             passed, "comparison", f"{left_label} 数量={n} ({op} {target}) -> {passed}",
             left_label, n, op, target,

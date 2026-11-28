@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -1152,10 +1153,15 @@ def compare_build_paradigms(
     tool_signatures_data: dict[str, Any] | None = None,
     docstring_mode: str = "none",
     api_key_to_redact: str | None = None,
+    paradigms: str = "both",
 ) -> dict[str, Any]:
-    """Run CQ-First (V2.0) and Action-Anchored under identical guardrails, symmetric prompts,
-    and pre-registered Phase 0.5/0.6 evaluators across ``runs`` independent trials.
+    """Run CQ-First (V2.0) and/or Action-Anchored under identical guardrails, symmetric prompts,
+    and pre-registered Phase 0.5/0.6/0.7 evaluators across ``runs`` independent trials.
     """
+    if paradigms not in ("both", "verb_first", "cq_first"):
+        raise ValueError(f"不支持的 paradigms={paradigms!r}，可选 both / verb_first / cq_first")
+    run_cq = paradigms in ("both", "cq_first")
+    run_verb = paradigms in ("both", "verb_first")
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     doc = split_segments(document_text)
@@ -1211,9 +1217,9 @@ def compare_build_paradigms(
             "constraints": constraints_eval,
         }
 
-    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int) -> dict[str, Any]:
+    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int, elapsed_sec: float = 0.0) -> dict[str, Any]:
         if res is None or err is not None:
-            return {"run": run_idx, "status": "failed", "error": err or "unknown"}
+            return {"run": run_idx, "status": "failed", "elapsedSeconds": round(elapsed_sec, 2), "error": err or "unknown"}
         ev_struct = _eval_one_ontology(res["ontology"])
         raw_ont_dict = res.get("rawOntology")
         if raw_ont_dict and raw_ont_dict != res["ontology"]:
@@ -1239,6 +1245,7 @@ def compare_build_paradigms(
         return {
             "run": run_idx,
             "status": res["status"],
+            "elapsedSeconds": round(elapsed_sec, 2),
             "calls": res["calls"],
             "tokens": res["reportedTokens"],
             "repairs": res["repairs"],
@@ -1266,41 +1273,88 @@ def compare_build_paradigms(
     for idx in range(1, max(1, runs) + 1):
         run_dir = out / f"run_{idx}" if runs > 1 else out
 
-        cq_err: str | None = None
-        cq_res: dict[str, Any] | None = None
-        try:
-            cq_res = run_build(
-                case_payload,
-                cq_complete,
-                run_dir / "cq_first",
-                format_retries=3,
-                mode=mode,
-                api_key_to_redact=api_key_to_redact,
-                tool_signatures=active_tool_sigs,
-                docstring_mode=docstring_mode,
-            )
-        except Exception as exc:
-            cq_err = f"{type(exc).__name__}: {exc}"
-        cq_runs.append(_eval_compiled(cq_res, cq_err, idx))
+        if run_cq:
+            cq_err: str | None = None
+            cq_res: dict[str, Any] | None = None
+            t0 = time.monotonic()
+            try:
+                cq_res = run_build(
+                    case_payload,
+                    cq_complete,
+                    run_dir / "cq_first",
+                    format_retries=3,
+                    mode=mode,
+                    api_key_to_redact=api_key_to_redact,
+                    tool_signatures=active_tool_sigs,
+                    docstring_mode=docstring_mode,
+                )
+            except Exception as exc:
+                cq_err = f"{type(exc).__name__}: {exc}"
+            cq_runs.append(_eval_compiled(cq_res, cq_err, idx, time.monotonic() - t0))
 
-        verb_err: str | None = None
-        verb_res: dict[str, Any] | None = None
-        try:
-            verb_res = run_verb_build(
-                case_payload,
-                verb_complete,
-                run_dir / "verb_first",
-                format_retries=3,
-                mode=mode,
-                api_key_to_redact=api_key_to_redact,
-                tool_signatures=active_tool_sigs,
-                docstring_mode=docstring_mode,
-            )
-        except Exception as exc:
-            verb_err = f"{type(exc).__name__}: {exc}"
-        verb_runs.append(_eval_compiled(verb_res, verb_err, idx))
+        if run_verb:
+            verb_err: str | None = None
+            verb_res: dict[str, Any] | None = None
+            t0 = time.monotonic()
+            try:
+                verb_res = run_verb_build(
+                    case_payload,
+                    verb_complete,
+                    run_dir / "verb_first",
+                    format_retries=3,
+                    mode=mode,
+                    api_key_to_redact=api_key_to_redact,
+                    tool_signatures=active_tool_sigs,
+                    docstring_mode=docstring_mode,
+                )
+            except Exception as exc:
+                verb_err = f"{type(exc).__name__}: {exc}"
+            verb_runs.append(_eval_compiled(verb_res, verb_err, idx, time.monotonic() - t0))
 
-    def _agg_side(side_runs: list[dict[str, Any]]) -> dict[str, Any]:
+    def _agg_side(side_runs: list[dict[str, Any]], *, enabled: bool = True) -> dict[str, Any]:
+        if not enabled:
+            return {
+                "skipped": True,
+                "runs": 0,
+                "compiledRuns": 0,
+                "compileSuccessRate": 0.0,
+                "calls": None,
+                "tokens": None,
+                "elapsedSeconds": None,
+                "mappingSuccessRate": None,
+                "objectTypeMapRate": None,
+                "propertyMapRate": None,
+                "evaluableCaseCount": None,
+                "evaluableCasesPooled": None,
+                "inlineMaterializationCount": 0,
+                "totalCaseCount": 0,
+                "positivePassRate": None,
+                "sessionProceduralRate": None,
+                "policyOnlyStateRate": None,
+                "policyOnlyStateRateEvaluableOnly": None,
+                "possiblyOverlyStrictIds": [],
+                "policyOnlyStateRateExclOverlyStrict": None,
+                "toolEnforcedRate": None,
+                "outOfDslRate": None,
+                "totalGoldConstraints": len((gold_constraints_data or {}).get("constraints", [])),
+                "constraints39Coverage": None,
+                "totalConstraintsCoverage": None,
+                "constraints39CoverageExclOverlyStrict": None,
+                "constraints39CoverageEvaluableOnly": None,
+                "seedErrorConstraintCount": 0,
+                "nameHintedFalseCoverageRate": None,
+                "sessionAuthMountRate": None,
+                "collectionChecksRate": None,
+                "fabricationRate": None,
+                "overAbstentionRate": None,
+                "honestAbstentionF1": None,
+                "readOnlyQueryRecall": None,
+                "unionSchemaBloatRate": None,
+                "kineticUtilizationRate": None,
+                "rawAblation": {},
+                "calibrationSummary": {},
+                "runDetails": [],
+            }
         compiled = [r for r in side_runs if r.get("status") != "failed"]
 
         def _pooled(metric_name: str, rate_getter) -> dict[str, Any] | None:
@@ -1446,16 +1500,16 @@ def compare_build_paradigms(
             agg["stoppingVerdict"] = evaluate_stopping_rule(side_runs, protocol_data)
         return agg
 
-    cq_agg = _agg_side(cq_runs)
-    verb_agg = _agg_side(verb_runs)
+    cq_agg = _agg_side(cq_runs, enabled=run_cq)
+    verb_agg = _agg_side(verb_runs, enabled=run_verb)
     paradigm_verdict = (
         evaluate_paradigm_verdict(cq_agg, verb_agg, protocol_data)
-        if protocol_data and "paradigmVerdictCriterion" in protocol_data
+        if paradigms == "both" and protocol_data and "paradigmVerdictCriterion" in protocol_data
         else None
     )
     raw_paradigm_verdict = (
         evaluate_paradigm_verdict(cq_agg["rawAblation"], verb_agg["rawAblation"], protocol_data)
-        if protocol_data and "paradigmVerdictCriterion" in protocol_data
+        if paradigms == "both" and protocol_data and "paradigmVerdictCriterion" in protocol_data
         else None
     )
 
@@ -1463,6 +1517,7 @@ def compare_build_paradigms(
     action_recall_not_eval = bool(active_tool_sigs is not None)
     summary = {
         "protocolVersion": proto_ver,
+        "paradigms": paradigms,
         "aggregationMethod": (protocol_data or {}).get("aggregationMethod", "pooled_counts" if active_tool_sigs else "per_run"),
         "goldConstraintsVersion": (gold_constraints_data or {}).get("version", "2.0"),
         "mode": mode,
@@ -1543,14 +1598,23 @@ def compare_build_paradigms(
         if action_recall_not_eval else ""
     )
 
+    cq_compile_cell = (
+        "SKIPPED" if cq_agg.get("skipped")
+        else f"{cq_agg['compileSuccessRate']*100:.1f}% ({cq_agg['compiledRuns']}/{cq_agg['runs']})"
+    )
+    vb_compile_cell = (
+        "SKIPPED" if verb_agg.get("skipped")
+        else f"{verb_agg['compileSuccessRate']*100:.1f}% ({verb_agg['compiledRuns']}/{verb_agg['runs']})"
+    )
+
     md_lines = [
-        f"# Phase {proto_ver} 范式对照报告（mode={mode} · grounding={grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
+        f"# Phase {proto_ver} 范式对照报告（mode={mode} · paradigms={paradigms} · grounding={grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
         "",
         f"> 两种范式共享**完全相同的确定性拦截器（ActionExecutor + ToolGuardrailWrapper）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与校验器**。{mapper_scope_note}{action_recall_note}多轮比率优先报告**合并计数** `pooled% (num/den)`，方括号内 `[min/median/max]` 为描述性统计。",
         "",
         "| 指标维度 | CQ-First (V2.0) | Action-Anchored | Gold Oracle (sanity) | 红线阈值 |",
         "| :--- | :---: | :---: | :---: | :---: |",
-        f"| **编译成功率 (Compile ↑)** | {cq_agg['compileSuccessRate']*100:.1f}% ({cq_agg['compiledRuns']}/{cq_agg['runs']}) | {verb_agg['compileSuccessRate']*100:.1f}% ({verb_agg['compiledRuns']}/{verb_agg['runs']}) | 100% | ≥ 67% |",
+        f"| **编译成功率 (Compile ↑)** | {cq_compile_cell} | {vb_compile_cell} | 100% | ≥ 67% |",
         f"| 可评测用例数 (Evaluable / Total) | {_fmt_stat(cq_agg['evaluableCaseCount'], pct=False)} / {cq_agg['totalCaseCount']} | {_fmt_stat(verb_agg['evaluableCaseCount'], pct=False)} / {verb_agg['totalCaseCount']} | {gold_eval_denom} | — |",
         f"| 内联值对象临时物化次数 (`inlineMaterializationCount`) | {cq_agg.get('inlineMaterializationCount', 0)} | {verb_agg.get('inlineMaterializationCount', 0)} | 0 | — |",
         f"| 对象/属性冻结映射率 (OT / Prop) | {_fmt_stat(cq_agg['objectTypeMapRate'])} / {_fmt_stat(cq_agg['propertyMapRate'])} | {_fmt_stat(verb_agg['objectTypeMapRate'])} / {_fmt_stat(verb_agg['propertyMapRate'])} | 100% / 100% | — |",

@@ -2085,6 +2085,122 @@ def test_phase08_bug3_composite_pk_no_double_concat():
     store.close()
 
 
+def test_phase08b_const_path_guard_count_lte_gte_and_single_paradigm(tmp_path):
+    """Phase 0.8b unit tests:
+    1. Path strings accidentally wrapped inside {"const": "param..."} / {"const": "session..."} are rejected at compile time.
+    2. count_lte and count_gte type-check and evaluate boundary conditions accurately at runtime.
+    3. compare_build_paradigms(..., paradigms="verb_first") invokes ONLY verb_complete and parses CLI --paradigms.
+    """
+    from ontology_agent.app import build_parser
+    from ontology_agent.runtime import ActionExecutor, Actor, ObjectStore
+    from ontology_agent.schema import OntologyValidationError
+    from ontology_agent.verb_builder import compare_build_paradigms
+
+    # 1. Path string wrapped inside {"const": ...} MUST fail ontology_from_data check
+    for bad_const in ("param.member.memberId", "session.authenticatedUserId", "user.id", "created.rec.id"):
+        with pytest.raises(OntologyValidationError) as exc:
+            ontology_from_data({
+                "apiName": "club-bad-const",
+                "displayName": "会员俱乐部",
+                "objectTypes": [
+                    {
+                        "apiName": "Member",
+                        "displayName": "会员",
+                        "primaryKey": "memberId",
+                        "titleProperty": "memberId",
+                        "properties": {
+                            "memberId": {"displayName": "会员号", "dataType": "string", "required": True},
+                            "tags": {"displayName": "标签", "dataType": "array<string>", "required": True},
+                        },
+                    },
+                ],
+                "actionTypes": [{
+                    "apiName": "check-member",
+                    "displayName": "核验会员",
+                    "parameters": {"member": {"displayName": "会员", "dataType": "objectReference<Member>"}},
+                    "submissionCriteria": [{
+                        "criterionId": "badPathInConst",
+                        "failureMessage": "路径误包常量",
+                        "condition": {"left": "param.member.memberId", "op": "eq", "right": {"const": bad_const}},
+                    }],
+                    "rules": [{"type": "modify_object", "target": "param.member", "propertyMappings": {"tags": {"const": ["ok"]}}}],
+                }],
+            }, check=True)
+        assert '误包进 {"const": ...}' in str(exc.value)
+
+    # 2. count_lte & count_gte type check + runtime boundary evaluation
+    cnt_ont = ontology_from_data({
+        "apiName": "club-count-ops",
+        "displayName": "会员标签计数",
+        "objectTypes": [{
+            "apiName": "Member",
+            "displayName": "会员",
+            "primaryKey": "memberId",
+            "titleProperty": "memberId",
+            "properties": {
+                "memberId": {"displayName": "会员号", "dataType": "string", "required": True},
+                "tags": {"displayName": "标签", "dataType": "array<string>", "required": True},
+                "status": {"displayName": "状态", "dataType": "string", "required": True},
+            },
+        }],
+        "actionTypes": [{
+            "apiName": "approve-member",
+            "displayName": "审批会员",
+            "parameters": {"member": {"displayName": "会员", "dataType": "objectReference<Member>"}},
+            "submissionCriteria": [
+                {"criterionId": "atMostTwoTags", "failureMessage": "最多2个标签", "condition": {"left": "param.member.tags", "op": "count_lte", "right": {"const": 2}}},
+                {"criterionId": "atLeastOneTag", "failureMessage": "至少1个标签", "condition": {"left": "param.member.tags", "op": "count_gte", "right": {"const": 1}}},
+            ],
+            "rules": [{"type": "modify_object", "target": "param.member", "propertyMappings": {"status": {"const": "APPROVED"}}}],
+        }],
+        "roles": [{"roleId": "admin", "displayName": "管理员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+    store = ObjectStore(cnt_ont)
+    store.put_object("Member", {"memberId": "M0", "tags": [], "status": "NEW"})
+    store.put_object("Member", {"memberId": "M1", "tags": ["a"], "status": "NEW"})
+    store.put_object("Member", {"memberId": "M2", "tags": ["a", "b"], "status": "NEW"})
+    store.put_object("Member", {"memberId": "M3", "tags": ["a", "b", "c"], "status": "NEW"})
+    ex = ActionExecutor(store)
+    act = Actor("A1", ["admin"])
+    assert ex.validate_action("approve-member", {"member": "M0"}, act).allowed is False  # 0 < 1 (fails count_gte)
+    assert ex.validate_action("approve-member", {"member": "M1"}, act).allowed is True   # 1 in [1,2]
+    assert ex.validate_action("approve-member", {"member": "M2"}, act).allowed is True   # 2 in [1,2] (boundary count_lte)
+    assert ex.validate_action("approve-member", {"member": "M3"}, act).allowed is False  # 3 > 2 (fails count_lte)
+    store.close()
+
+    # 3. CLI --paradigms flag + single-paradigm compare_build_paradigms skips CQ-First completely
+    args = build_parser().parse_args(["compare-phase0", "--output", str(tmp_path / "x"), "--paradigms", "verb_first"])
+    assert args.paradigms == "verb_first"
+
+    cq_called = []
+    verb_called = []
+    def _cq(_p):
+        cq_called.append(1)
+        raise AssertionError("cq_complete must NOT be called when paradigms='verb_first'")
+    def _vb(_p):
+        verb_called.append(1)
+        return "{}", {"usage": {"total_tokens": 10}}
+
+    out = compare_build_paradigms(
+        "S1: Members are approved.",
+        cnt_ont,
+        None,
+        tmp_path / "single_vb",
+        cq_complete=_cq,
+        verb_complete=_vb,
+        mode="offline",
+        runs=1,
+        paradigms="verb_first",
+    )
+    assert cq_called == []
+    assert len(verb_called) >= 1
+    assert out["paradigms"] == "verb_first"
+    assert out["cqFirst"]["skipped"] is True
+    assert out["paradigmVerdict"] is None
+    assert "SKIPPED" in (tmp_path / "single_vb" / "phase0_comparison.md").read_text(encoding="utf-8")
+
+
+
 
 
 

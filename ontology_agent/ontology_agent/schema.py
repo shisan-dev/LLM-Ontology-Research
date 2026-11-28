@@ -383,6 +383,7 @@ Operand = Union[str, Const, AggExpr, FnCallExpr]
 ComparisonOp = Literal[
     "eq", "neq", "lt", "lte", "gt", "gte", "in", "not_in", "contains",
     "is_null", "non_empty", "regex", "count_eq", "count_gt", "count_lt",
+    "count_lte", "count_gte",
 ]
 UNARY_OPS = frozenset({"is_null", "non_empty"})
 
@@ -846,6 +847,19 @@ def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
     is_const = isinstance(cond.right, Const)
     if is_const:
         right_const = cond.right.const
+        _path_prefixes = ("param.", "session.", "user.", "created.")
+        if isinstance(right_const, str) and right_const.startswith(_path_prefixes):
+            return [
+                f"{where}：检测到将路径字符串 {right_const!r} 误包进 {{\"const\": ...}}；"
+                f"引用路径请直接写裸字符串（如 \"{right_const}\"），{{\"const\": ...}} 仅用于字面常量"
+            ]
+        if isinstance(right_const, list):
+            bad_paths = [x for x in right_const if isinstance(x, str) and x.startswith(_path_prefixes)]
+            if bad_paths:
+                return [
+                    f"{where}：检测到将路径字符串 {bad_paths[0]!r} 误包进 {{\"const\": ...}}；"
+                    f"引用路径请直接写裸字符串（如 \"{bad_paths[0]}\"），{{\"const\": ...}} 仅用于字面常量"
+                ]
     elif cond.right is not None:
         try:
             right_t = resolve_expr_type(idx, cond.right, params)
@@ -856,7 +870,7 @@ def check_condition(idx: OntologyIndex, cond, params: dict[str, TypeRef],
 
     if op in ("is_null", "non_empty"):
         return []
-    if op in ("count_eq", "count_gt", "count_lt"):
+    if op in ("count_eq", "count_gt", "count_lt", "count_lte", "count_gte"):
         if left.kind not in ("object_list", "array"):
             return [f"{err} 需要多值路径（沿“多”端关系或数组属性），实际为 {left}"]
         if not (is_const and isinstance(right_const, int) and not isinstance(right_const, bool)
@@ -1370,6 +1384,7 @@ LEGAL_CARDINALITIES = ("ONE_TO_ONE", "ONE_TO_MANY", "MANY_TO_MANY")
 LEGAL_COMPARISON_OPS = (
     "eq", "neq", "lt", "lte", "gt", "gte", "in", "not_in", "contains",
     "is_null", "non_empty", "regex", "count_eq", "count_gt", "count_lt",
+    "count_lte", "count_gte",
 )
 LEGAL_RULE_TYPES = (
     "create_object", "create_or_modify_object", "modify_object",
@@ -1381,7 +1396,7 @@ LEGAL_DECISION_TYPES = ("explicit", "modeling_choice", "uncertain", "inferred")
 
 SHARED_ENUM_SCHEMA_GUIDANCE = """【核心枚举字段合法取值清单（严格区分大小写，禁止自造取值）】
 - linkTypes[].cardinality 仅允许：ONE_TO_ONE | ONE_TO_MANY | MANY_TO_MANY（不存在 MANY_TO_ONE；多对一请写作 ONE_TO_MANY，将“一”的一端放 sourceObjectType、“多”的一端放 targetObjectType）。
-- submissionCriteria[].condition.op 仅允许：eq | neq | lt | lte | gt | gte | in | not_in | contains | is_null | non_empty | regex | count_eq | count_gt | count_lt。
+- submissionCriteria[].condition.op 仅允许：eq | neq | lt | lte | gt | gte | in | not_in | contains | is_null | non_empty | regex | count_eq | count_gt | count_lt | count_lte | count_gte。
 - actionTypes[].rules[].type 仅允许：create_object | create_or_modify_object | modify_object | delete_object | create_link | delete_link。
 - properties[].dataType 仅允许：string | integer | long | double | decimal | boolean | date | timestamp | array<标量>；parameters[].dataType 另支持 objectReference<ObjectType> | array<objectReference<ObjectType>>。
 - status 仅允许：ACTIVE | EXPERIMENTAL | DEPRECATED；agg 仅允许：count | sum | avg | min | max。"""

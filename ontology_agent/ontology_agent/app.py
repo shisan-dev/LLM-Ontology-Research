@@ -660,6 +660,7 @@ def _cmd_compare_phase0(args: argparse.Namespace) -> int:
         tool_signatures_data=tool_signatures_data,
         docstring_mode=getattr(args, "docstring_mode", "none") or "none",
         api_key_to_redact=api_key_to_redact,
+        paradigms=getattr(args, "paradigms", "both") or "both",
     )
     print(Path(args.output, "phase0_comparison.md").read_text(encoding="utf-8"))
     return 0
@@ -779,6 +780,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--grounding", choices=["policy_only", "tool_schema"], default="tool_schema", help="接地档位：tool_schema（Phase 0.6 主实验）或 policy_only（消融）")
     p_cmp.add_argument("--docstring-mode", choices=["none", "verbatim_first_line"], default="none", help="工具签名 docstring 档位（Phase 0.6 锁定 none）")
     p_cmp.add_argument("--runs", type=int, default=1, help="每种范式独立重复次数（烟测=1，正式=3 或 5）")
+    p_cmp.add_argument("--paradigms", choices=["both", "verb_first", "cq_first"], default="both", help="运行范式：both（默认双边对照）、verb_first 或 cq_first（单边验证）")
     p_cmp.add_argument("--offline-cq", help="可选 CQ-First 离线夹具目录")
     p_cmp.add_argument("--offline-verb", help="可选 Verb-First 离线夹具目录")
     p_cmp.add_argument("--provider")
