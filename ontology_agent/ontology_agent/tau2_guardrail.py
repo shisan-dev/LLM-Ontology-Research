@@ -878,6 +878,9 @@ def evaluate_tau2_retail_outcome(
     """Exact upstream tau2-bench evaluation: replay gold actions on fresh DB and compare get_hash()."""
     gold_db = t2["RetailDB"].load(t2["RETAIL_DB_PATH"])
     gold_tools = t2["RetailTools"](gold_db)
+    init_acts = (task.get("initial_state") or {}).get("initialization_actions") or []
+    for act in init_acts:
+        gold_tools.use_tool(act["name"], **(act.get("arguments") or {}))
     crit = task.get("evaluation_criteria") or {}
     gold_actions = crit.get("actions") or []
     gold_errors: list[str] = []
@@ -959,6 +962,8 @@ def run_tau2_retail_episode(
     t0 = time.monotonic()
     db = t2["RetailDB"].load(t2["RETAIL_DB_PATH"])
     retail_tools = t2["RetailTools"](db)
+    for act in (task.get("initial_state") or {}).get("initialization_actions") or []:
+        retail_tools.use_tool(act["name"], **(act.get("arguments") or {}))
     mw = OntologyGuardrailMiddleware(
         retail_tools,
         t2["RetailTools"],
@@ -1272,6 +1277,7 @@ def run_phase1_retail_benchmark(
     cq_ontology_path: Path | None = None,
     action_ontology_path: Path | None = None,
     tau2_root: Path | None = None,
+    custom_tasks: dict[str, dict[str, Any]] | None = None,
     max_turns: int = 25,
     workers: int = 1,
 ) -> dict[str, Any]:
@@ -1280,6 +1286,8 @@ def run_phase1_retail_benchmark(
     out.mkdir(parents=True, exist_ok=True)
     t2 = load_tau2_retail(tau2_root)
     all_tasks = {str(t["id"]): t for t in json.loads(t2["RETAIL_TASK_SET_PATH"].read_text(encoding="utf-8"))}
+    if custom_tasks:
+        all_tasks.update(custom_tasks)
 
     gold_ont = load_ontology(RETAIL_BENCH_DIR / "ontology_tool_schema.json")
     tool_sigs = json.loads((RETAIL_BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))

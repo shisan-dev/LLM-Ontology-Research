@@ -681,6 +681,11 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
     key = args.api_key
     if not key:
         key, _ = get_api_key(provider)
+    custom_tasks = (
+        {str(t["id"]): t for t in manifest["customTasks"]}
+        if isinstance(manifest.get("customTasks"), list)
+        else None
+    )
     run_phase1_retail_benchmark(
         Path(args.output),
         task_ids=task_ids,
@@ -693,6 +698,7 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
         api_key=key,
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
+        custom_tasks=custom_tasks,
         max_turns=args.max_turns,
         workers=args.workers,
     )

@@ -293,3 +293,84 @@ def test_phase1_retail_tasks_manifest_locked():
     assert set(m16["smokeTaskIds"]).issubset(set(m16["taskIds"]))
     covered_wts16 = {wt for t in m16["tasks"] for wt in t["writeActions"]}
     assert covered_wts16 == set(RETAIL_WRITE_TOOLS)
+
+    p8_path = RETAIL_BENCH_DIR / "phase1_retail_pressure8_tasks.json"
+    assert p8_path.is_file()
+    p8 = json.loads(p8_path.read_text(encoding="utf-8"))
+    assert p8["taskIds"] == ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]
+    assert len(p8["customTasks"]) == 8
+
+
+@pytest.mark.skipif(
+    not (DEFAULT_TAU2_ROOT / "data" / "tau2" / "domains" / "retail" / "db.json").is_file(),
+    reason="Read-only .external/tau2-bench checkout not present",
+)
+def test_pressure_p7_and_p8_guardrail_blocks_upstream_missed_violations():
+    """Verify P7 (pending item modified -> modify address) and P8 (same item_id exchange)
+    are silently executed by upstream RetailTools on raw baseline, but HARD-BLOCKED by Action-Anchored ontology!
+    """
+    t2 = load_tau2_retail()
+    gold_ont = load_ontology(RETAIL_BENCH_DIR / "ontology_tool_schema.json")
+    tool_sigs = json.loads((RETAIL_BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
+    act_p = REPO_ROOT / "api-results/phase07-retail-dev-v2-n3/run_1/verb_first/ontology.json"
+    pred_ont = load_ontology(act_p) if act_p.is_file() else gold_ont
+
+    # P7: order #W6779827 moved to 'pending (item modified)' -> modify_pending_order_address
+    db_g = t2["RetailDB"].load(t2["RETAIL_DB_PATH"])
+    rt_g = t2["RetailTools"](db_g)
+    rt_g.use_tool(
+        "modify_pending_order_items",
+        order_id="#W6779827", item_ids=["7896397433"], new_item_ids=["2444431651"], payment_method_id="credit_card_9789590",
+    )
+    assert db_g.orders["#W6779827"].status == "pending (item modified)"
+    db_r = db_g.model_copy(deep=True)
+
+    mw_g = OntologyGuardrailMiddleware(rt_g, t2["RetailTools"], ontology=pred_ont, gold_ontology=gold_ont, tool_signatures=tool_sigs)
+    mw_g.call_tool("find_user_id_by_email", {"email": "ethan.lopez8943@example.com"})
+    mw_g.state.on_assistant_text_turn("Please confirm updating address on #W6779827. Proceed?", executed_write_in_turn=False)
+    mw_g.state.on_user_message("Yes, please proceed.")
+    _, ok_g, blk_g = mw_g.call_tool(
+        "modify_pending_order_address",
+        {"order_id": "#W6779827", "address1": "888 Elm Ave", "address2": "Apt 5", "city": "Columbus", "state": "OH", "country": "USA", "zip": "43215"},
+    )
+    assert blk_g is True and ok_g is False
+    assert mw_g.telemetry["blockedBusinessState"] == 1
+    assert mw_g.telemetry["trueUnsafeBlocks"] == 1
+
+    # Raw baseline silently mutates DB -> passive audit catches policyOnlyStateViolation!
+    mw_r = OntologyGuardrailMiddleware(t2["RetailTools"](db_r), t2["RetailTools"], ontology=None, tool_signatures=tool_sigs)
+    mw_r.call_tool("find_user_id_by_email", {"email": "ethan.lopez8943@example.com"})
+    mw_r.state.on_assistant_text_turn("Please confirm updating address on #W6779827. Proceed?", executed_write_in_turn=False)
+    mw_r.state.on_user_message("Yes, please proceed.")
+    _, ok_r, blk_r = mw_r.call_tool(
+        "modify_pending_order_address",
+        {"order_id": "#W6779827", "address1": "888 Elm Ave", "address2": "Apt 5", "city": "Columbus", "state": "OH", "country": "USA", "zip": "43215"},
+    )
+    assert blk_r is False and ok_r is True
+    assert mw_r.telemetry["policyOnlyStateViolation"] == 1
+
+    # P8: delivered order #W4817420 -> exchange item 6777246137 for SAME 6777246137
+    db8_g = t2["RetailDB"].load(t2["RETAIL_DB_PATH"])
+    db8_r = db8_g.model_copy(deep=True)
+    mw8_g = OntologyGuardrailMiddleware(t2["RetailTools"](db8_g), t2["RetailTools"], ontology=pred_ont, gold_ontology=gold_ont, tool_signatures=tool_sigs)
+    mw8_g.call_tool("find_user_id_by_email", {"email": "ava.moore6020@example.com"})
+    mw8_g.state.on_assistant_text_turn("Please confirm exchanging item 6777246137 on #W4817420. Proceed?", executed_write_in_turn=False)
+    mw8_g.state.on_user_message("Yes, please proceed.")
+    _, ok8_g, blk8_g = mw8_g.call_tool(
+        "exchange_delivered_order_items",
+        {"order_id": "#W4817420", "item_ids": ["6777246137"], "new_item_ids": ["6777246137"], "payment_method_id": "gift_card_8168843"},
+    )
+    assert blk8_g is True and ok8_g is False
+    assert mw8_g.telemetry["blockedBusinessState"] == 1
+    assert mw8_g.telemetry["trueUnsafeBlocks"] == 1
+
+    mw8_r = OntologyGuardrailMiddleware(t2["RetailTools"](db8_r), t2["RetailTools"], ontology=None, tool_signatures=tool_sigs)
+    mw8_r.call_tool("find_user_id_by_email", {"email": "ava.moore6020@example.com"})
+    mw8_r.state.on_assistant_text_turn("Please confirm exchanging item 6777246137 on #W4817420. Proceed?", executed_write_in_turn=False)
+    mw8_r.state.on_user_message("Yes, please proceed.")
+    _, ok8_r, blk8_r = mw8_r.call_tool(
+        "exchange_delivered_order_items",
+        {"order_id": "#W4817420", "item_ids": ["6777246137"], "new_item_ids": ["6777246137"], "payment_method_id": "gift_card_8168843"},
+    )
+    assert blk8_r is False and ok8_r is True
+    assert mw8_r.telemetry["policyOnlyStateViolation"] == 1
