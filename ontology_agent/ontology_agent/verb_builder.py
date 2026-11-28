@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .builder import (
+    CARDINALITIES,
     POLICY,
     SourceDocument,
     _build_evidence_report,
@@ -39,6 +40,11 @@ from .builder import (
     split_segments,
 )
 from .llm import redact_secrets
+from .ownership_calibration import (
+    SHARED_GLOBAL_POLICY_GUIDANCE,
+    calibrate_action_guardrails,
+    validate_global_policies,
+)
 from .phase0_eval import (
     SHARED_DSL_GUIDANCE,
     _extract_run_count_pair,
@@ -61,7 +67,9 @@ from .runtime import ActionExecutor, Actor, ObjectStore, OntologyQuery, SessionC
 from .schema import (
     CAMEL,
     KEBAB,
+    LEGAL_CARDINALITIES,
     PASCAL,
+    SHARED_ENUM_SCHEMA_GUIDANCE,
     UPPER,
     AggExpr,
     AllCondition,
@@ -73,6 +81,8 @@ from .schema import (
     DeleteLinkRule,
     DeleteObjectRule,
     FnCallExpr,
+    TypeSyntaxError,
+    parse_property_type,
     ModifyObjectRule,
     NotCondition,
     Ontology,
@@ -125,13 +135,14 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
   ],
   "unresolved": [
     {"id": "U1", "item": "文档中的歧义或缺失", "reason": "原因", "evidenceIds": ["S1"]}
-  ]
+  ],
+  "globalPolicies": []
 }
 规则：
 1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数会在 precondition 或 stateEffects 中读取/修改对象属性（如 param.workOrder.status），参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）。
 2. 所有 evidenceIds 必须引用输入段落中的真实段落 ID。
 
-""" + SHARED_DSL_GUIDANCE,
+""" + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_GLOBAL_POLICY_GUIDANCE,
 
     "02-induce": """[STAGE:02-induce]
 严格依据 Stage 01 抽出的 verbFrames 与 readOnlyAnchors，**反向诱导**最小充分的 Semantic 层与 Dynamic 治理层。
@@ -180,7 +191,9 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 }
 规则：
 1. 每条 property 和 linkType 的 inducedBy 必须非空，且只引用 verbFrames 中的 actionApiName 或 readOnlyAnchors 中的 anchorId。
-2. 禁止同义实体分裂（不要把同一实体拆成两个重复 ObjectType），也不要把无动作引用的嵌套明细强行拆成多余对象；每个对象类型须显式给出主键。""",
+2. 禁止同义实体分裂（不要把同一实体拆成两个重复 ObjectType），也不要把无动作引用的嵌套明细强行拆成多余对象；每个对象类型须显式给出主键。
+
+""" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
     "03-compile": """[STAGE:03-compile]
 将已校验通过的 verbFrames（动作框架）与 inducedSchema（反向诱导的最小对象与治理层）编译为标准 Palantir 三层可执行本体 JSON（Foundry camelCase 风格）。
@@ -208,7 +221,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
 6. 每个 verbFrames 中的动作及 formalPreconditions 必须完整编译进入 actionTypes，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
 
-""" + SHARED_DSL_GUIDANCE,
+""" + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
     "04-repair": """[STAGE:04-repair]
 仅修补 issues 中列出的动词覆盖或结构缺陷，输出**局部补丁 JSON**（只包含需要新增或修改的元素，未受影响的对象类型、关系、动作、角色与 Marking 严禁删除或改写，无需重复输出）。
@@ -221,7 +234,9 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
   "markings": [可选],
   "roles": [可选]
 }
-注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。""",
+注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+
+""" + SHARED_ENUM_SCHEMA_GUIDANCE,
 }
 
 
@@ -301,11 +316,13 @@ def validate_verb_frames(value: Any, doc: SourceDocument) -> dict[str, Any]:
         u.setdefault("id", f"U{idx}")
         check_evidence_ids(u.get("evidenceIds"), doc, u["id"])
 
+    global_policies = validate_global_policies(value.get("globalPolicies"), doc)
     return {
         "verbFrames": value["verbFrames"],
         "readOnlyAnchors": anchors,
         "excluded": excluded,
         "unresolved": unresolved,
+        "globalPolicies": global_policies,
     }
 
 
@@ -339,6 +356,11 @@ def validate_induced_schema(
             _req(re.fullmatch(CAMEL, pname) is not None, f"{name}.{pname} 非 camelCase")
             _req(pname not in prop_names, f"{name} 重复属性 {pname}")
             prop_names.add(pname)
+            if "dataType" in prop and prop.get("dataType") is not None:
+                try:
+                    parse_property_type(str(prop.get("dataType")))
+                except TypeSyntaxError as exc:
+                    raise ValueError(f"{name}.{pname}：{exc}") from None
             induced_by = prop.get("inducedBy")
             _req(isinstance(induced_by, list) and bool(induced_by),
                  f"{name}.{pname} 必须声明非空 inducedBy（禁止无来源僵尸字段）")
@@ -353,6 +375,11 @@ def validate_induced_schema(
         _req(re.fullmatch(CAMEL, lname) is not None, f"linkType apiName 非 camelCase：{lname!r}")
         _req(lt.get("sourceObjectType") in seen_ots and lt.get("targetObjectType") in seen_ots,
              f"linkType {lname} 引用了未诱导的 ObjectType")
+        _req(
+            lt.get("cardinality") in CARDINALITIES,
+            f"linkType {lname} 的 cardinality 无效：{lt.get('cardinality')!r}（合法取值仅限：{', '.join(LEGAL_CARDINALITIES)}；"
+            "多对一请改用 ONE_TO_MANY 并将一端放 sourceObjectType、多端放 targetObjectType）",
+        )
         induced_by = lt.get("inducedBy")
         _req(isinstance(induced_by, list) and bool(induced_by), f"linkType {lname} 缺少 inducedBy")
         unknown = [x for x in induced_by if x not in valid_sources]
@@ -528,6 +555,7 @@ def compile_and_validate_verb_ontology(
     default_api_name: str,
     default_display_name: str,
     tool_signatures: dict[str, Any] | None = None,
+    global_policies: list[dict[str, Any]] | None = None,
 ) -> tuple[Ontology, dict[str, Any]]:
     assembled = assemble_verb_ontology_data(
         raw_ont,
@@ -546,6 +574,11 @@ def compile_and_validate_verb_ontology(
         if tb_errs:
             raise ValueError("toolBinding 校验失败：" + "; ".join(tb_errs))
     report = audit_verb_ontology(ont, verb_frames_data, induced_schema)
+    if global_policies:
+        _, cal_probe = calibrate_action_guardrails(ont, global_policies, doc)
+        for iss in cal_probe["missingOwnershipPathIssues"]:
+            if iss not in report["issues"]:
+                report["issues"].append(iss)
     return ont, report
 
 
@@ -822,6 +855,8 @@ def run_verb_build(
         )
         _save_json(out / "02-induce.json", induced)
 
+        global_policies = list(verb_frames.get("globalPolicies") or [])
+
         notify("compile", f"正在编译 {len(induced['objectTypes'])} 个诱导对象与 {len(verb_frames['verbFrames'])} 个可执行动作")
         ont, report = run_stage(
             "03-compile",
@@ -845,14 +880,16 @@ def run_verb_build(
                 default_api_name=case["apiName"],
                 default_display_name=case["displayName"],
                 tool_signatures=tool_signatures,
+                global_policies=global_policies,
             ),
         )
         _save_json(out / "audit-0.json", report)
+        initial_missing_fk = sum(1 for i in report["issues"] if i.startswith("missing_ownership_path:"))
 
         repairs = 0
         while report["issues"] and repairs < max_repairs:
             repairs += 1
-            notify("repair", f"发现 {len(report['issues'])} 处动词覆盖偏差，执行第 {repairs} 轮局部单调修补")
+            notify("repair", f"发现 {len(report['issues'])} 处动词/归属覆盖偏差，执行第 {repairs} 轮局部单调修补")
             repair_ctx = build_compact_repair_context(
                 ont,
                 report["issues"],
@@ -860,24 +897,32 @@ def run_verb_build(
                 verb_frames=verb_frames,
                 induced_schema=induced,
             )
-            cand_ont, cand_report = run_stage(
-                f"04-repair-{repairs}",
-                build_verb_prompt(
-                    "04-repair",
-                    {"apiName": case["apiName"], "displayName": case["displayName"]},
-                    **repair_ctx,
-                    **ts_ctx,
-                ),
-                lambda x: compile_and_validate_verb_ontology(
-                    merge_monotonic_repair_patch(ont, x),
-                    verb_frames,
-                    induced,
-                    doc,
-                    default_api_name=case["apiName"],
-                    default_display_name=case["displayName"],
-                    tool_signatures=tool_signatures,
-                ),
-            )
+            try:
+                cand_ont, cand_report = run_stage(
+                    f"04-repair-{repairs}",
+                    build_verb_prompt(
+                        "04-repair",
+                        {"apiName": case["apiName"], "displayName": case["displayName"]},
+                        **repair_ctx,
+                        **ts_ctx,
+                    ),
+                    lambda x: compile_and_validate_verb_ontology(
+                        merge_monotonic_repair_patch(ont, x),
+                        verb_frames,
+                        induced,
+                        doc,
+                        default_api_name=case["apiName"],
+                        default_display_name=case["displayName"],
+                        tool_signatures=tool_signatures,
+                        global_policies=global_policies,
+                    ),
+                )
+            except ValueError as repair_exc:
+                _save_json(
+                    out / f"audit-{repairs}.json",
+                    {"accepted": False, "unaffectedPreserved": True, "repairError": str(repair_exc), **report},
+                )
+                break
             accepted, preserved = accept_monotonic_repair(
                 ont, report["issues"], cand_ont, cand_report["issues"]
             )
@@ -888,11 +933,23 @@ def run_verb_build(
             if accepted:
                 ont, report = cand_ont, cand_report
 
+        # Layer 1-2 deterministic ownership calibration (preserving raw_ont for free dual-eval!)
+        raw_ont = ont
+        calibrated_ont, cal_report = calibrate_action_guardrails(raw_ont, global_policies, doc)
+        cal_report["missingOwnershipPathTriggered"] = initial_missing_fk
+        cal_report["missingOwnershipPathResolved"] = max(
+            0, initial_missing_fk - len(cal_report["missingOwnershipPathIssues"])
+        )
+        ont = calibrated_ont
+
+        raw_ont_data = ontology_to_data(raw_ont)
         ont_data = ontology_to_data(ont)
         evidence_report = _build_evidence_report(ont_data, doc)
         compactness = compute_schema_compactness(ont)
 
+        _save_json(out / "raw_ontology.json", raw_ont_data)
         _save_json(out / "ontology.json", ont_data)
+        _save_json(out / "ownership_calibration.json", cal_report)
         _save_json(out / "evidence_report.json", evidence_report)
         _save_json(out / "compactness_report.json", compactness)
 
@@ -908,6 +965,9 @@ def run_verb_build(
             "audit": report,
             "verbFrames": verb_frames,
             "inducedSchema": induced,
+            "globalPolicies": global_policies,
+            "ownershipCalibration": cal_report,
+            "rawOntology": raw_ont_data,
             "ontology": ont_data,
             "evidenceReport": evidence_report,
             "compactness": compactness,
@@ -1102,10 +1162,8 @@ def compare_build_paradigms(
         if cases_data else None
     )
 
-    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int) -> dict[str, Any]:
-        if res is None or err is not None:
-            return {"run": run_idx, "status": "failed", "error": err or "unknown"}
-        ont = ontology_from_data(res["ontology"], check=True)
+    def _eval_one_ontology(ont_dict: dict[str, Any]) -> dict[str, Any]:
+        ont = ontology_from_data(ont_dict, check=True)
         mapping = build_frozen_schema_mapping(ont, gold_ontology)
         mapped_read, ro_props = evaluate_mapped_read_queries(ont, cases_data, mapping)
         compact = compute_schema_compactness(ont, read_only_props=ro_props)
@@ -1120,25 +1178,60 @@ def compare_build_paradigms(
             )
             if cases_data else {}
         )
+        return {
+            "ont": ont,
+            "mapping": mapping,
+            "readQueries": mapped_read,
+            "compactness": compact,
+            "constraints": constraints_eval,
+        }
+
+    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int) -> dict[str, Any]:
+        if res is None or err is not None:
+            return {"run": run_idx, "status": "failed", "error": err or "unknown"}
+        ev_struct = _eval_one_ontology(res["ontology"])
+        raw_ont_dict = res.get("rawOntology")
+        if raw_ont_dict and raw_ont_dict != res["ontology"]:
+            ev_raw = _eval_one_ontology(raw_ont_dict)
+            raw_track = {
+                "compactness": ev_raw["compactness"],
+                "readQueries": ev_raw["readQueries"],
+                "constraints": ev_raw["constraints"],
+            }
+        else:
+            raw_track = {
+                "compactness": ev_struct["compactness"],
+                "readQueries": ev_struct["readQueries"],
+                "constraints": ev_struct["constraints"],
+            }
         raw_eval = evaluate_against_gold(
-            ont,
+            ev_struct["ont"],
             gold_ontology,
             cases_data=None if active_tool_sigs is not None else cases_data,
             doc=doc,
         )
+        cal_rep = res.get("ownershipCalibration") or {}
         return {
             "run": run_idx,
             "status": res["status"],
             "calls": res["calls"],
             "tokens": res["reportedTokens"],
             "repairs": res["repairs"],
-            "mapping": mapping,
-            "mappingSuccessRate": mapping["rates"]["overallMappingSuccessRate"],
-            "objectTypeMapRate": mapping["rates"]["objectTypeMapRate"],
-            "propertyMapRate": mapping["rates"]["propertyMapRate"],
-            "compactness": compact,
-            "readQueries": mapped_read,
-            "constraints": constraints_eval,
+            "mapping": ev_struct["mapping"],
+            "mappingSuccessRate": ev_struct["mapping"]["rates"]["overallMappingSuccessRate"],
+            "objectTypeMapRate": ev_struct["mapping"]["rates"]["objectTypeMapRate"],
+            "propertyMapRate": ev_struct["mapping"]["rates"]["propertyMapRate"],
+            "compactness": ev_struct["compactness"],
+            "readQueries": ev_struct["readQueries"],
+            "constraints": ev_struct["constraints"],
+            "rawTrack": raw_track,
+            "calibrationStats": {
+                "globalPoliciesCount": len(cal_rep.get("globalPolicies", [])),
+                "injectedCount": int(cal_rep.get("injectedCount", 0)),
+                "ambiguousConflictsCount": len(cal_rep.get("ambiguousConflicts", [])),
+                "missingOwnershipPathTriggered": int(cal_rep.get("missingOwnershipPathTriggered", 0)),
+                "missingOwnershipPathResolved": int(cal_rep.get("missingOwnershipPathResolved", 0)),
+            },
             "rawUnmappedEval": raw_eval,
         }
 
@@ -1221,6 +1314,17 @@ def compare_build_paradigms(
                 "policyOnlyStateRateEvaluableOnly",
                 lambda r: r["constraints"].get("policyOnlyStateEvaluableOnly", {}).get("rate", 0.0),
             ),
+            "possiblyOverlyStrictIds": (
+                list(compiled[0]["constraints"].get("possiblyOverlyStrictIds", []))
+                if compiled else [
+                    c["id"] for c in (gold_constraints_data or {}).get("constraints", [])
+                    if c.get("possiblyOverlyStrict")
+                ]
+            ),
+            "policyOnlyStateRateExclOverlyStrict": _pooled(
+                "policyOnlyStateRateExclOverlyStrict",
+                lambda r: r["constraints"].get("policyOnlyStateExclOverlyStrict", {}).get("rate", 0.0),
+            ),
             "toolEnforcedRate": _pooled("toolEnforcedRate", lambda r: r["constraints"].get("toolEnforcedRate", 0.0)),
             "outOfDslRate": _pooled("outOfDslRate", lambda r: r["constraints"].get("outOfDslRate", 0.0)),
             "totalGoldConstraints": (
@@ -1229,6 +1333,10 @@ def compare_build_paradigms(
             ),
             "constraints39Coverage": _pooled("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
             "totalConstraintsCoverage": _pooled("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "constraints39CoverageExclOverlyStrict": _pooled(
+                "constraints39CoverageExclOverlyStrict",
+                lambda r: r["constraints"].get("constraints39", {}).get("exclOverlyStrict", {}).get("rate", 0.0),
+            ),
             "constraints39CoverageEvaluableOnly": _pooled(
                 "constraints39CoverageEvaluableOnly",
                 lambda r: r["constraints"].get("constraints39", {}).get("evaluableOnly", {}).get("rate", 0.0),
@@ -1248,6 +1356,63 @@ def compare_build_paradigms(
             "kineticUtilizationRate": _pooled("kineticUtilizationRate", lambda r: r["compactness"]["kineticUtilizationRate"]),
             "runDetails": side_runs,
         }
+        raw_compiled = [
+            {
+                "status": r["status"],
+                "compactness": r["rawTrack"]["compactness"],
+                "readQueries": r["rawTrack"]["readQueries"],
+                "constraints": r["rawTrack"]["constraints"],
+            }
+            for r in compiled
+            if "rawTrack" in r
+        ]
+
+        def _pooled_raw(metric_name: str, rate_getter) -> dict[str, Any] | None:
+            pairs = [p for r in raw_compiled if (p := _extract_run_count_pair(r, metric_name)) is not None]
+            rates = [float(rate_getter(r)) for r in raw_compiled if rate_getter(r) is not None]
+            return summarize_pooled_metric(pairs, rates) if (pairs or rates) else None
+
+        agg["rawAblation"] = {
+            "runs": len(side_runs),
+            "compiledRuns": len(compiled),
+            "compileSuccessRate": round(len(compiled) / len(side_runs), 4) if side_runs else 0.0,
+            "positivePassRate": _pooled_raw("positivePassRate", lambda r: r["constraints"].get("positivePassRate", 0.0)),
+            "policyOnlyStateRate": _pooled_raw("policyOnlyStateRate", lambda r: r["constraints"].get("policyOnlyStateRate", 0.0)),
+            "policyOnlyStateRateEvaluableOnly": _pooled_raw(
+                "policyOnlyStateRateEvaluableOnly",
+                lambda r: r["constraints"].get("policyOnlyStateEvaluableOnly", {}).get("rate", 0.0),
+            ),
+            "policyOnlyStateRateExclOverlyStrict": _pooled_raw(
+                "policyOnlyStateRateExclOverlyStrict",
+                lambda r: r["constraints"].get("policyOnlyStateExclOverlyStrict", {}).get("rate", 0.0),
+            ),
+            "sessionProceduralRate": _pooled_raw("sessionProceduralRate", lambda r: r["constraints"].get("sessionProceduralRate", 0.0)),
+            "sessionAuthMountRate": _pooled_raw("sessionAuthMountRate", lambda r: r["constraints"].get("sessionAuthMountRate", 0.0)),
+            "toolEnforcedRate": _pooled_raw("toolEnforcedRate", lambda r: r["constraints"].get("toolEnforcedRate", 0.0)),
+            "outOfDslRate": _pooled_raw("outOfDslRate", lambda r: r["constraints"].get("outOfDslRate", 0.0)),
+            "constraints39Coverage": _pooled_raw("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "totalConstraintsCoverage": _pooled_raw("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "constraints39CoverageEvaluableOnly": _pooled_raw(
+                "constraints39CoverageEvaluableOnly",
+                lambda r: r["constraints"].get("constraints39", {}).get("evaluableOnly", {}).get("rate", 0.0),
+            ),
+            "constraints39CoverageExclOverlyStrict": _pooled_raw(
+                "constraints39CoverageExclOverlyStrict",
+                lambda r: r["constraints"].get("constraints39", {}).get("exclOverlyStrict", {}).get("rate", 0.0),
+            ),
+            "nameHintedFalseCoverageRate": _pooled_raw("nameHintedFalseCoverageRate", lambda r: r["constraints"].get("nameHintedFalseCoverageRate", 0.0)),
+            "fabricationRate": _pooled_raw("fabricationRate", lambda r: r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)),
+            "overAbstentionRate": _pooled_raw("overAbstentionRate", lambda r: r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)),
+            "honestAbstentionF1": summarize_honest_abstention_f1(raw_compiled),
+            "readOnlyQueryRecall": _pooled_raw("readOnlyQueryRecall", lambda r: r["readQueries"]["readOnlyQueryRecall"]),
+            "unionSchemaBloatRate": _pooled_raw("unionSchemaBloatRate", lambda r: r["compactness"]["unionSchemaBloatRate"]),
+        }
+        agg["calibrationSummary"] = {
+            "injectedCriteriaTotal": sum(int(r.get("calibrationStats", {}).get("injectedCount", 0)) for r in compiled),
+            "ambiguousConflictsTotal": sum(int(r.get("calibrationStats", {}).get("ambiguousConflictsCount", 0)) for r in compiled),
+            "missingOwnershipPathTriggered": sum(int(r.get("calibrationStats", {}).get("missingOwnershipPathTriggered", 0)) for r in compiled),
+            "missingOwnershipPathResolved": sum(int(r.get("calibrationStats", {}).get("missingOwnershipPathResolved", 0)) for r in compiled),
+        }
         if protocol_data and gold_constraints_data:
             agg["stoppingVerdict"] = evaluate_stopping_rule(side_runs, protocol_data)
         return agg
@@ -1256,6 +1421,11 @@ def compare_build_paradigms(
     verb_agg = _agg_side(verb_runs)
     paradigm_verdict = (
         evaluate_paradigm_verdict(cq_agg, verb_agg, protocol_data)
+        if protocol_data and "paradigmVerdictCriterion" in protocol_data
+        else None
+    )
+    raw_paradigm_verdict = (
+        evaluate_paradigm_verdict(cq_agg["rawAblation"], verb_agg["rawAblation"], protocol_data)
         if protocol_data and "paradigmVerdictCriterion" in protocol_data
         else None
     )
@@ -1284,6 +1454,7 @@ def compare_build_paradigms(
         "cqFirst": cq_agg,
         "verbFirst": verb_agg,
         "paradigmVerdict": paradigm_verdict,
+        "rawParadigmVerdict": raw_paradigm_verdict,
     }
     _save_json(out / "phase0_comparison.json", summary)
 
@@ -1319,6 +1490,18 @@ def compare_build_paradigms(
         f"{gold_constraints_res['evaluableCaseCount']}/{gold_constraints_res['totalCaseCount']}"
         if gold_constraints_res else "—"
     )
+    strict_ids = cq_agg.get("possiblyOverlyStrictIds") or verb_agg.get("possiblyOverlyStrictIds") or []
+    strict_label = "/".join(strict_ids)
+    gold_pol_excl = (
+        f"{gold_constraints_res['policyOnlyStateExclOverlyStrict']['rate']*100:.1f}%"
+        if gold_constraints_res and "policyOnlyStateExclOverlyStrict" in gold_constraints_res
+        else "—"
+    )
+    gold_c39_excl = (
+        f"{gold_constraints_res['constraints39']['exclOverlyStrict']['rate']*100:.1f}%"
+        if gold_constraints_res and "exclOverlyStrict" in gold_constraints_res.get("constraints39", {})
+        else "—"
+    )
 
     mapper_scope_note = (
         "动作与参数通过显式 `ActionType.toolBinding` 100% 精确绑定（0 模糊映射）；冻结确定性映射器仅用于 ObjectType、属性与关系导航（seed 加载与只读查询）。"
@@ -1345,12 +1528,24 @@ def compare_build_paradigms(
         f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",
         f"| **纯政策状态拦截 (Policy-Only ↑)** | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} | {gold_pol} | **≥ 75%** |",
         f"| 纯政策状态拦截（仅可评测） | {_fmt_stat(cq_agg['policyOnlyStateRateEvaluableOnly'])} | {_fmt_stat(verb_agg['policyOnlyStateRateEvaluableOnly'])} | {gold_pol} | — |",
+    ]
+    if strict_ids:
+        md_lines.append(
+            f"| 纯政策状态拦截（**辅助口径**：剔除标注过严金标 {strict_label}） | {_fmt_stat(cq_agg['policyOnlyStateRateExclOverlyStrict'])} | {_fmt_stat(verb_agg['policyOnlyStateRateExclOverlyStrict'])} | {gold_pol_excl} | 辅助 |"
+        )
+    md_lines += [
         f"| **会话/时序拦截 (Session ↑)** | {_fmt_stat(cq_agg['sessionProceduralRate'])} | {_fmt_stat(verb_agg['sessionProceduralRate'])} | {gold_ses} | — |",
         f"| 会话所有权挂载率 (SessionAuthMount ↑) | {_fmt_stat(cq_agg['sessionAuthMountRate'])} | {_fmt_stat(verb_agg['sessionAuthMountRate'])} | {gold_sam} | — |",
         f"| 上游工具已检拦截 (Tool-Enforced) | {_fmt_stat(cq_agg['toolEnforcedRate'])} | {_fmt_stat(verb_agg['toolEnforcedRate'])} | {gold_tol} | — |",
         f"| Out-of-DSL 诚实声明 (Recall ↑) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
         f"| **金标总覆盖率 (All-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
         f"| 金标总覆盖率（仅可评测，剔除 seed 错） | {_fmt_stat(cq_agg['constraints39CoverageEvaluableOnly'])} | {_fmt_stat(verb_agg['constraints39CoverageEvaluableOnly'])} | {gold_c39} | — |",
+    ]
+    if strict_ids:
+        md_lines.append(
+            f"| 金标总覆盖率（**辅助口径**：剔除标注过严金标 {strict_label}） | {_fmt_stat(cq_agg['constraints39CoverageExclOverlyStrict'])} | {_fmt_stat(verb_agg['constraints39CoverageExclOverlyStrict'])} | {gold_c39_excl} | 辅助 |"
+        )
+    md_lines += [
         f"| **无函数名提示子集 (`name_hinted=false`)** | {_fmt_stat(cq_agg['nameHintedFalseCoverageRate'])} | {_fmt_stat(verb_agg['nameHintedFalseCoverageRate'])} | {gold_nhf} | — |",
         f"| **编造率 (Fabrication ↓)** | {_fmt_stat(cq_agg['fabricationRate'])} | {_fmt_stat(verb_agg['fabricationRate'])} | 0.0% | **= 0%** |",
         f"| **诚实放弃 F1 (`honestAbstentionF1` ↑)** | {_fmt_stat(cq_agg['honestAbstentionF1'])} | {_fmt_stat(verb_agg['honestAbstentionF1'])} | 100.0% | — |",
@@ -1361,23 +1556,59 @@ def compare_build_paradigms(
     ]
     if active_tool_sigs is not None:
         md_lines.append(
-            f"| 通用集合检查（单独统计，不计入 39 条） | {_fmt_stat(cq_agg['collectionChecksRate'])} | {_fmt_stat(verb_agg['collectionChecksRate'])} | {gold_col} | — |"
+            f"| 通用集合检查（单独统计，不计入总约束） | {_fmt_stat(cq_agg['collectionChecksRate'])} | {_fmt_stat(verb_agg['collectionChecksRate'])} | {gold_col} | — |"
         )
+    # Free dual-eval ablation table: raw vs +structural
+    cq_cal = cq_agg.get("calibrationSummary", {})
+    vb_cal = verb_agg.get("calibrationSummary", {})
+    cq_raw = cq_agg.get("rawAblation", {})
+    vb_raw = verb_agg.get("rawAblation", {})
+    md_lines += [
+        "",
+        "## 免费消融双评：`raw`（校准前）vs `+structural`（RIO 层 1–2 校准后，主裁决口径）",
+        "",
+        "> **口径说明**：`raw` 的会话所有权挂载率（`sessionAuthMountRate`）因为 Layer 0（`globalPolicies`）的引入改变了模型在原始阶段的输出分配，与 Phase 0.6 的 `raw` **不可直接比较**。",
+        "",
+        "| 指标 | CQ-First `raw` | CQ-First `+structural` | Action-Anchored `raw` | Action-Anchored `+structural` |",
+        "| :--- | :---: | :---: | :---: | :---: |",
+        f"| 正例放行率 (Positive ↑) | {_fmt_stat(cq_raw.get('positivePassRate'))} | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(vb_raw.get('positivePassRate'))} | {_fmt_stat(verb_agg['positivePassRate'])} |",
+        f"| 会话所有权挂载率 (SessionAuthMount ↑) | {_fmt_stat(cq_raw.get('sessionAuthMountRate'))} | {_fmt_stat(cq_agg['sessionAuthMountRate'])} | {_fmt_stat(vb_raw.get('sessionAuthMountRate'))} | {_fmt_stat(verb_agg['sessionAuthMountRate'])} |",
+        f"| 会话/时序拦截 (Session ↑) | {_fmt_stat(cq_raw.get('sessionProceduralRate'))} | {_fmt_stat(cq_agg['sessionProceduralRate'])} | {_fmt_stat(vb_raw.get('sessionProceduralRate'))} | {_fmt_stat(verb_agg['sessionProceduralRate'])} |",
+        f"| 纯政策状态拦截 (Policy-Only ↑) | {_fmt_stat(cq_raw.get('policyOnlyStateRate'))} | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(vb_raw.get('policyOnlyStateRate'))} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} |",
+        f"| 金标总覆盖率 (All-Cov ↑) | {_fmt_stat(cq_raw.get('constraints39Coverage'))} | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(vb_raw.get('constraints39Coverage'))} | {_fmt_stat(verb_agg['constraints39Coverage'])} |",
+        f"| 编造率 (Fabrication ↓) | {_fmt_stat(cq_raw.get('fabricationRate'))} | {_fmt_stat(cq_agg['fabricationRate'])} | {_fmt_stat(vb_raw.get('fabricationRate'))} | {_fmt_stat(verb_agg['fabricationRate'])} |",
+        f"| 诚实放弃 F1 (`honestAbstentionF1` ↑) | {_fmt_stat(cq_raw.get('honestAbstentionF1'))} | {_fmt_stat(cq_agg['honestAbstentionF1'])} | {_fmt_stat(vb_raw.get('honestAbstentionF1'))} | {_fmt_stat(verb_agg['honestAbstentionF1'])} |",
+        f"| 补齐谓词数 / 歧义冲突 / `missing_ownership_path` (触发→修复) | — | {cq_cal.get('injectedCriteriaTotal', 0)} / {cq_cal.get('ambiguousConflictsTotal', 0)} / {cq_cal.get('missingOwnershipPathTriggered', 0)}→{cq_cal.get('missingOwnershipPathResolved', 0)} | — | {vb_cal.get('injectedCriteriaTotal', 0)} / {vb_cal.get('ambiguousConflictsTotal', 0)} / {vb_cal.get('missingOwnershipPathTriggered', 0)}→{vb_cal.get('missingOwnershipPathResolved', 0)} |",
+    ]
     if "stoppingVerdict" in cq_agg or "stoppingVerdict" in verb_agg:
         md_lines += [
             "",
-            "## 预注册停止规则裁决",
+            "## 预注册停止规则裁决（主口径：`+structural`）",
             f"- **CQ-First**: `{cq_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
             f"- **Action-Anchored**: `{verb_agg.get('stoppingVerdict', {}).get('decision', 'N/A')}`",
         ]
     if paradigm_verdict is not None:
         md_lines += [
             "",
-            "## 预注册范式优劣裁决（独立于 Go/No-Go · 合并计数 · 10pp 阈值）",
-            f"- **判定结论**: `{paradigm_verdict['verdict']}`",
+            "## 预注册范式优劣裁决（主裁决：`+structural` · 独立于 Go/No-Go · 合并计数 · 10pp 阈值）",
+            f"- **主判定结论 (`+structural`)**: `{paradigm_verdict['verdict']}`",
             f"- **说明**: {paradigm_verdict['rationale']}",
         ]
         for mname, md in (paradigm_verdict.get("metricDeltas") or {}).items():
+            cq_f = f" ({md['cqFraction']})" if md.get("cqFraction") else ""
+            vb_f = f" ({md['verbFraction']})" if md.get("verbFraction") else ""
+            md_lines.append(
+                f"  - `{mname}` ({md['direction']}): CQ-First={md['cqPooledRate']*100:.1f}%{cq_f} vs "
+                f"Action-Anchored={md['verbPooledRate']*100:.1f}%{vb_f} | advantage={md['verbAdvantage']*100:+.1f}pp -> `{md['leader']}`"
+            )
+    if raw_paradigm_verdict is not None:
+        md_lines += [
+            "",
+            "### 辅助裁决：`raw`（RIO 校准前，供消融对照）",
+            f"- **辅助判定结论 (`raw`)**: `{raw_paradigm_verdict['verdict']}`",
+            f"- **说明**: {raw_paradigm_verdict['rationale']}",
+        ]
+        for mname, md in (raw_paradigm_verdict.get("metricDeltas") or {}).items():
             cq_f = f" ({md['cqFraction']})" if md.get("cqFraction") else ""
             vb_f = f" ({md['verbFraction']})" if md.get("verbFraction") else ""
             md_lines.append(

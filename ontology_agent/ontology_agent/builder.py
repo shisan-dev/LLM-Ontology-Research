@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 from .llm import redact_secrets
+from .ownership_calibration import (
+    SHARED_GLOBAL_POLICY_GUIDANCE,
+    calibrate_action_guardrails,
+    validate_global_policies,
+)
 from .phase0_eval import SHARED_DSL_GUIDANCE
 from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore, SessionContext, StorageError
 from .schema import (
-    CAMEL, KEBAB, PASCAL, UPPER, DuplicateKeyError, EvidenceItem, Ontology,
+    CAMEL, KEBAB, LEGAL_CARDINALITIES, PASCAL, SHARED_ENUM_SCHEMA_GUIDANCE, UPPER,
+    DuplicateKeyError, EvidenceItem, Ontology,
     OntologyValidationError, ontology_from_data, ontology_to_data, parse_json_strict,
 )
 from .tool_guardrail import (
@@ -171,7 +177,7 @@ STAGE_INSTRUCTIONS = {
 注意：若政策包含确定性会话前置约束（如认证用户所有权校验 session.authenticatedUserId、写前明确确认 session.userConfirmed），也应作为 operational CQ 明确抽出。""",
 
     "02-plan": """[STAGE:02-plan]
-输出显式建模决策计划，严格覆盖全部 CQ。输出 JSON：
+输出显式建模决策计划，严格覆盖全部 CQ，并在文档存在跨动作全局治理总则时输出可选顶层字段 `globalPolicies`。输出 JSON：
 {
   "decisions": [
     {
@@ -186,7 +192,8 @@ STAGE_INSTRUCTIONS = {
       "target_action": "可选，当 disposition=unsupported 且归属某动作时填动作 apiName",
       "checks": []
     }
-  ]
+  ],
+  "globalPolicies": []
 }
 规则：
 - emit：必须 evidence_support != uncertain 且 checks 非空。
@@ -201,7 +208,9 @@ STAGE_INSTRUCTIONS = {
   {"kind":"action_type","api_name":"kebab-case"}
   {"kind":"submission_criterion","action_api_name":"kebab-case","criterion_id":"camelCase"}
   {"kind":"role","role_id":"kebab-case"}
-  {"kind":"marking","marking_id":"UPPER_SNAKE"}""",
+  {"kind":"marking","marking_id":"UPPER_SNAKE"}
+
+""" + SHARED_ENUM_SCHEMA_GUIDANCE + "\n\n" + SHARED_GLOBAL_POLICY_GUIDANCE,
 
     "03-generate": """[STAGE:03-generate]
 严格依据已校验通过的计划生成 Palantir 三层可执行本体 JSON（Foundry camelCase 风格）。
@@ -228,7 +237,7 @@ STAGE_INSTRUCTIONS = {
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
 5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string）。
 
-""" + SHARED_DSL_GUIDANCE,
+""" + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
     "04-repair": """[STAGE:04-repair]
 仅修补 issues 中列出的缺陷，输出**局部补丁 JSON**（只包含需要新增或修改的元素，未受影响的对象类型、关系、动作、角色与 Marking 严禁删除或改写，无需重复输出）。
@@ -241,7 +250,9 @@ STAGE_INSTRUCTIONS = {
   "markings": [可选],
   "roles": [可选]
 }
-注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。""",
+注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+
+""" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
     "05-map": """[STAGE:05-map]
 根据已生成本体与输入数据表列结构，输出数据表到 ObjectType 的映射 JSON：
@@ -344,8 +355,8 @@ def validate_cqs(value: Any, doc: SourceDocument) -> dict[str, Any]:
         _req(_nonempty_str(cid), "CQ 缺少 id")
         _req(_nonempty_str(c.get("question")) and _nonempty_str(c.get("expected_check")),
              f"{cid}：question 和 expected_check 必填")
-        _req(c.get("kind") in CQ_KINDS, f"{cid}：kind 必须是 semantic 或 operational")
-        _req(c.get("requirement_type") in CQ_TYPES, f"{cid}：未知 requirement_type {c.get('requirement_type')!r}")
+        _req(c.get("kind") in CQ_KINDS, f"{cid}：kind 必须是 semantic 或 operational（合法取值：{', '.join(sorted(CQ_KINDS))}）")
+        _req(c.get("requirement_type") in CQ_TYPES, f"{cid}：未知 requirement_type {c.get('requirement_type')!r}（合法取值：{', '.join(sorted(CQ_TYPES))}）")
         _req(cid not in seen_ids and c["question"].strip() not in seen_q, f"{cid}：CQ ID 或问题重复")
         check_evidence_ids(c.get("evidence_ids"), doc, cid)
         seen_ids.add(cid)
@@ -380,7 +391,11 @@ def _check_identity(c: dict[str, Any]) -> tuple[str, ...]:
         _req(re.fullmatch(CAMEL, str(c.get("api_name", ""))) is not None, f"link_type api_name 非 camelCase：{c}")
         _req(re.fullmatch(PASCAL, str(c.get("source", ""))) is not None, f"link_type source 无效：{c}")
         _req(re.fullmatch(PASCAL, str(c.get("target", ""))) is not None, f"link_type target 无效：{c}")
-        _req(c.get("cardinality") in CARDINALITIES, f"link_type cardinality 无效：{c}")
+        _req(
+            c.get("cardinality") in CARDINALITIES,
+            f"link_type cardinality 无效：{c.get('cardinality')!r}（合法取值仅限：{', '.join(LEGAL_CARDINALITIES)}；"
+            f"多对一请改用 ONE_TO_MANY 并将一端放 source、多端放 target）：{c}",
+        )
         return (k, c["api_name"])
     if k == "action_type":
         _req(re.fullmatch(KEBAB, str(c.get("api_name", ""))) is not None, f"action_type api_name 非 kebab-case：{c}")
@@ -399,8 +414,14 @@ def _check_identity(c: dict[str, Any]) -> tuple[str, ...]:
 
 
 def validate_plan(plan: Any, doc: SourceDocument, cqs: dict[str, Any]) -> dict[str, Any]:
-    _req(isinstance(plan, dict) and set(plan) == {"decisions"} and isinstance(plan["decisions"], list),
-         "计划根节点只能包含 decisions 列表")
+    _req(
+        isinstance(plan, dict)
+        and set(plan) <= {"decisions", "globalPolicies"}
+        and "decisions" in plan
+        and isinstance(plan["decisions"], list),
+        "计划根节点只能包含 decisions（及可选 globalPolicies）列表",
+    )
+    global_policies = validate_global_policies(plan.get("globalPolicies"), doc)
     cq_ids = {c.get("id") or c.get("cqId") for c in cqs["cqs"]}
     u_ids = {u["id"] for u in cqs["unresolved"]}
     seen_decisions: set[str] = set()
@@ -449,6 +470,8 @@ def validate_plan(plan: Any, doc: SourceDocument, cqs: dict[str, Any]) -> dict[s
         if key_tuple[0] == "submission_criterion":
             _req(chk["action_api_name"] in action_names,
                  f"条件 {chk['criterion_id']} 引用了计划中未声明的动作 {chk['action_api_name']}")
+    if "globalPolicies" in plan or global_policies:
+        plan["globalPolicies"] = global_policies
     return plan
 
 
@@ -708,6 +731,7 @@ def assemble_and_validate(
     default_api_name: str | None = None,
     default_display_name: str | None = None,
     tool_signatures: dict[str, Any] | None = None,
+    global_policies: list[dict[str, Any]] | None = None,
 ) -> tuple[Ontology, dict[str, Any]]:
     assembled = assemble_ontology_data(
         raw_ontology, plan, cqs, doc,
@@ -723,6 +747,11 @@ def assemble_and_validate(
         if tb_errs:
             raise ValueError("toolBinding 校验失败：" + "; ".join(tb_errs))
     report = audit_against_plan(ont, plan, cqs)
+    if global_policies:
+        _, cal_probe = calibrate_action_guardrails(ont, global_policies, doc)
+        for iss in cal_probe["missingOwnershipPathIssues"]:
+            if iss not in report["issues"]:
+                report["issues"].append(iss)
     return ont, report
 
 
@@ -830,8 +859,9 @@ def build_compact_repair_context(
         "linkTypes": [
             {
                 "apiName": lt.api_name,
-                "source": lt.source_object_type,
-                "target": lt.target_object_type,
+                "displayName": lt.display_name,
+                "sourceObjectType": lt.source_object_type,
+                "targetObjectType": lt.target_object_type,
                 "cardinality": lt.cardinality,
                 "forwardName": lt.forward_name,
                 "reverseName": lt.reverse_name,
@@ -1199,6 +1229,8 @@ def run_build(
         )
         _save_json(out / "02-plan.json", plan)
 
+        global_policies = list(plan.get("globalPolicies") or [])
+
         notify("generate", f"正在按 {len(plan['decisions'])} 条决策生成 Palantir 三层本体")
         ont, report = run_stage(
             "03-generate",
@@ -1219,30 +1251,40 @@ def run_build(
                 default_api_name=case["apiName"],
                 default_display_name=case["displayName"],
                 tool_signatures=tool_signatures,
+                global_policies=global_policies,
             ),
         )
         _save_json(out / "audit-0.json", report)
+        initial_missing_fk = sum(1 for i in report["issues"] if i.startswith("missing_ownership_path:"))
 
         repairs = 0
         while report["issues"] and repairs < max_repairs:
             repairs += 1
-            notify("repair", f"发现 {len(report['issues'])} 处计划对齐问题，执行第 {repairs} 轮局部单调修补")
+            notify("repair", f"发现 {len(report['issues'])} 处计划/归属对齐问题，执行第 {repairs} 轮局部单调修补")
             repair_ctx = build_compact_repair_context(ont, report["issues"], doc, plan=plan)
-            cand_ont, cand_report = run_stage(
-                f"04-repair-{repairs}",
-                build_prompt(
-                    "04-repair",
-                    {"apiName": case["apiName"], "displayName": case["displayName"]},
-                    **repair_ctx,
-                    **ts_ctx,
-                ),
-                lambda x: assemble_and_validate(
-                    merge_monotonic_repair_patch(ont, x), plan, cqs, doc,
-                    default_api_name=case["apiName"],
-                    default_display_name=case["displayName"],
-                    tool_signatures=tool_signatures,
-                ),
-            )
+            try:
+                cand_ont, cand_report = run_stage(
+                    f"04-repair-{repairs}",
+                    build_prompt(
+                        "04-repair",
+                        {"apiName": case["apiName"], "displayName": case["displayName"]},
+                        **repair_ctx,
+                        **ts_ctx,
+                    ),
+                    lambda x: assemble_and_validate(
+                        merge_monotonic_repair_patch(ont, x), plan, cqs, doc,
+                        default_api_name=case["apiName"],
+                        default_display_name=case["displayName"],
+                        tool_signatures=tool_signatures,
+                        global_policies=global_policies,
+                    ),
+                )
+            except ValueError as repair_exc:
+                _save_json(
+                    out / f"audit-{repairs}.json",
+                    {"accepted": False, "unaffectedPreserved": True, "repairError": str(repair_exc), **report},
+                )
+                break
             accepted, preserved = accept_monotonic_repair(
                 ont, report["issues"], cand_ont, cand_report["issues"]
             )
@@ -1252,6 +1294,15 @@ def run_build(
             )
             if accepted:
                 ont, report = cand_ont, cand_report
+
+        # Layer 1-2 deterministic ownership calibration (preserving raw_ont for free dual-eval!)
+        raw_ont = ont
+        calibrated_ont, cal_report = calibrate_action_guardrails(raw_ont, global_policies, doc)
+        cal_report["missingOwnershipPathTriggered"] = initial_missing_fk
+        cal_report["missingOwnershipPathResolved"] = max(
+            0, initial_missing_fk - len(cal_report["missingOwnershipPathIssues"])
+        )
+        ont = calibrated_ont
 
         bindings_data: list[dict[str, Any]] = []
         if case["tables"]:
@@ -1276,6 +1327,7 @@ def run_build(
             ]
         _save_json(out / "mappings.json", {"mappings": bindings_data})
 
+        raw_ont_data = ontology_to_data(raw_ont)
         ont_data = ontology_to_data(ont)
         evidence_report = _build_evidence_report(ont_data, doc)
         unformalized_list = [
@@ -1294,7 +1346,9 @@ def run_build(
             "unresolved": report["unresolved"],
         }
 
+        _save_json(out / "raw_ontology.json", raw_ont_data)
         _save_json(out / "ontology.json", ont_data)
+        _save_json(out / "ownership_calibration.json", cal_report)
         _save_json(out / "evidence_report.json", evidence_report)
         _save_json(out / "unformalized_report.json", unformalized_report)
 
@@ -1309,6 +1363,9 @@ def run_build(
             "audit": report,
             "cqs": cqs,
             "plan": plan,
+            "globalPolicies": global_policies,
+            "ownershipCalibration": cal_report,
+            "rawOntology": raw_ont_data,
             "ontology": ont_data,
             "mappings": bindings_data,
             "evidenceReport": evidence_report,

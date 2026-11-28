@@ -210,7 +210,7 @@ CAMEL = r"^[a-z][A-Za-z0-9]*$"           # property, link, navigation, parameter
 KEBAB = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"  # ActionType, ontology, role
 UPPER = r"^[A-Z][A-Z0-9_]*$"             # marking
 
-DecisionType = Literal["explicit", "modeling_choice", "derived", "unconfirmed"]
+DecisionType = Literal["explicit", "modeling_choice", "derived", "inferred", "unconfirmed"]
 Status = Literal["ACTIVE", "EXPERIMENTAL", "DEPRECATED"]
 
 
@@ -456,6 +456,7 @@ class SubmissionCriterion(Provenanced):
     criterion_id: str = Field(pattern=CAMEL)
     condition: Condition
     failure_message: str = Field(min_length=1)
+    derived_from: dict[str, Any] | None = None
 
 
 class UnformalizedCriterion(Provenanced):
@@ -1121,7 +1122,10 @@ def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
     if at.tool_binding is not None:
         for param_id, binding in at.tool_binding.parameter_bindings.items():
             if param_id not in at.parameters:
-                errors.append(f"{where} toolBinding：参数 {param_id} 未在 parameters 中声明")
+                errors.append(
+                    f"{where} toolBinding：参数 {param_id} 未在 parameters 中声明"
+                    "（注意 parameterBindings 的键必须是 ActionType.parameters 的 camelCase 参数名，值才是工具参数名）"
+                )
             if isinstance(binding, str):
                 if not binding.strip():
                     errors.append(f"{where} toolBinding：工具参数名不能为空")
@@ -1266,11 +1270,52 @@ def parse_json_strict(text: str):
     return json.loads(text, object_pairs_hook=_no_duplicate_keys)
 
 
+LEGAL_CARDINALITIES = ("ONE_TO_ONE", "ONE_TO_MANY", "MANY_TO_MANY")
+LEGAL_COMPARISON_OPS = (
+    "eq", "neq", "lt", "lte", "gt", "gte", "in", "not_in", "contains",
+    "is_null", "non_empty", "regex", "count_eq", "count_gt", "count_lt",
+)
+LEGAL_RULE_TYPES = (
+    "create_object", "create_or_modify_object", "modify_object",
+    "delete_object", "create_link", "delete_link",
+)
+LEGAL_AGG_FNS = ("count", "sum", "avg", "min", "max")
+LEGAL_STATUSES = ("ACTIVE", "EXPERIMENTAL", "DEPRECATED")
+LEGAL_DECISION_TYPES = ("explicit", "modeling_choice", "uncertain", "inferred")
+
+SHARED_ENUM_SCHEMA_GUIDANCE = """【核心枚举字段合法取值清单（严格区分大小写，禁止自造取值）】
+- linkTypes[].cardinality 仅允许：ONE_TO_ONE | ONE_TO_MANY | MANY_TO_MANY（不存在 MANY_TO_ONE；多对一请写作 ONE_TO_MANY，将“一”的一端放 sourceObjectType、“多”的一端放 targetObjectType）。
+- submissionCriteria[].condition.op 仅允许：eq | neq | lt | lte | gt | gte | in | not_in | contains | is_null | non_empty | regex | count_eq | count_gt | count_lt。
+- actionTypes[].rules[].type 仅允许：create_object | create_or_modify_object | modify_object | delete_object | create_link | delete_link。
+- properties[].dataType 仅允许：string | integer | long | double | decimal | boolean | date | timestamp | array<标量>；parameters[].dataType 另支持 objectReference<ObjectType> | array<objectReference<ObjectType>>。
+- status 仅允许：ACTIVE | EXPERIMENTAL | DEPRECATED；agg 仅允许：count | sum | avg | min | max。"""
+
+
 def pydantic_errors(e: ValidationError) -> list[str]:
     out = []
     for err in e.errors():
-        loc = ".".join(str(x) for x in err["loc"])
-        out.append(f"{loc}：{err['msg']}")
+        loc_parts = [str(x) for x in err["loc"]]
+        loc = ".".join(loc_parts)
+        msg = err["msg"]
+        err_type = err.get("type", "")
+        if "cardinality" in loc_parts:
+            msg += (
+                f"（合法取值仅限：{', '.join(LEGAL_CARDINALITIES)}；"
+                "多对一请改用 ONE_TO_MANY，将一端放 sourceObjectType、多端放 targetObjectType）"
+            )
+        elif "op" in loc_parts:
+            msg += f"（合法取值仅限：{', '.join(LEGAL_COMPARISON_OPS)}）"
+        elif "rules" in loc_parts and (
+            "type" in loc_parts or err_type in {"union_tag_invalid", "union_tag_not_found"}
+        ):
+            msg += f"（合法取值仅限：{', '.join(LEGAL_RULE_TYPES)}）"
+        elif "agg" in loc_parts:
+            msg += f"（合法取值仅限：{', '.join(LEGAL_AGG_FNS)}）"
+        elif "status" in loc_parts and err_type == "literal_error":
+            msg += f"（合法取值仅限：{', '.join(LEGAL_STATUSES)}）"
+        elif ("decisionType" in loc_parts or "decision_type" in loc_parts) and err_type == "literal_error":
+            msg += f"（合法取值仅限：{', '.join(LEGAL_DECISION_TYPES)}）"
+        out.append(f"{loc}：{msg}")
     return out
 
 

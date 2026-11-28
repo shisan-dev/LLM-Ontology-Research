@@ -30,8 +30,9 @@ SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化
 1. 写操作 1-to-1 绑定：输入中的 `toolSignatures.writeTools` 列出了全部写操作工具签名（仅含函数名、参数名/类型、纯结构化字典字段表 `itemFields` 与返回类型，不含 docstring 与函数体）。
    - 本体 `actionTypes` 必须与 `writeTools` 严格一一对应：不多建、不漏建，每个 `ActionType.apiName` 必须等于 `toolName` 的 kebab-case（下划线改连字符，如 `batch_replace_turbine_parts` -> `batch-replace-turbine-parts`）。
    - `toolSignatures.readTools` 是只读查询工具，**严禁**建为 `ActionType`，仅用于确保 Semantic 层的对象与属性支持这些只读查询。
-2. 显式 `toolBinding` IR 字段：每个 `ActionType` 必须包含 `"toolBinding"` 字段，覆盖上游工具的**全部参数**：
-   - **标量或 `List[str]` 主键参数**（字符串简写）：
+2. 显式 `toolBinding` IR 字段：每个 `ActionType` 必须包含 `"toolBinding"` 字段，覆盖上游工具的**全部参数**。
+   **严格方向约定**：`parameterBindings` 的**键**必须是 `ActionType.parameters` 中声明的 `camelCase` 参数名，**值**才是上游工具签名中的 `snake_case` 参数名（或 `StructuredParamBinding` 对象），**严禁把键和值写反**！
+   - **标量或 `List[str]` 主键参数**（字符串简写，`camelCaseActionParam: "snake_case_tool_param"`）：
      ```json
      "toolBinding": {
        "toolName": "batch_replace_turbine_parts",
@@ -58,6 +59,7 @@ SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化
      }
      ```
 3. 通用列表展开与集合检查约定（由运行时 Wrapper 自动执行，对所有领域通用）：
+   - **必须声明单值参数（严禁写 `array<objectReference<T>>`）**：当工具签名包含 `List[str]` 或 `List[Dict]` 参数（如 `old_part_ids: List[str]`、`new_part_ids: List[str]` 或 `work_slots: List[SlotSpec]`）时，在 `ActionType.parameters` 中必须声明为**单值** `objectReference<T>`（如 `oldPart: objectReference<SparePart>`、`slot: objectReference<MaintenanceSlot>`）或单值标量（配合 `field`），以便在 `submissionCriteria` 中直接写 `param.newPart.equipmentTypeId eq param.oldPart.equipmentTypeId` 或 `param.slot.status eq "OPEN"`；需要校验列表长度时单独用 `extract: "length"` 绑定 `integer` 参数。
    - 同元素类型的多个 `List[T]` 参数（如 `old_part_ids: List[str]` 与 `new_part_ids: List[str]`）强制等长并按下标逐对展开（zip）；不同结构类型的独立列表参数（如 `work_slots: List[SlotSpec]` 与 `technicians: List[TechSpec]`）各自非空去重并独立展开校验。
    - 跨元素的算术/查表乘法/差价计算/对话口头陈述事实（无数据库字段支撑）必须诚实写入 `unformalizedCriteria`，严禁编造假谓词。"""
 

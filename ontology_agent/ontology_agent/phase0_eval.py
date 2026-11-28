@@ -208,6 +208,7 @@ def _collect_string_consts_for_prop(ont: Ontology, ot_name: str, prop_name: str)
 
 
 _NEGATION_PREFIXES = ("un", "in", "non", "not", "dis")
+_NEGATION_TOKENS = frozenset({"not", "non", "no", "un", "in", "dis", "never", "without"})
 _INFLECTION_PAIRS = (("ed", "ing"), ("ing", "ed"))
 
 
@@ -231,28 +232,46 @@ def _is_negation_or_inflection_pair(a: str, b: str) -> bool:
     return False
 
 
-def _normalize_enum_value(val: Any, allowed_consts: list[str]) -> Any:
-    """Domain-agnostic string normalization with NO substring merging and negation-prefix guard.
+def _enum_tokens(norm_text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", norm_text))
 
-    Allowed matches ONLY:
+
+def _normalize_enum_value(val: Any, allowed_consts: list[str]) -> Any:
+    """Domain-agnostic enum string normalization with negation-prefix & uniqueness guards.
+
+    Ordered matching hierarchy:
     1. Exact match (`val in allowed_consts`).
     2. Normalized exact match (collapsing `_`, `-`, whitespace and lowercasing, e.g. `gift_card` <-> `gift card`).
     3. Strictly bounded typo tolerance: `abs(len(norm_v) - len(norm_c)) <= 2` AND
        `SequenceMatcher.ratio() >= 0.85` AND NOT a negation-prefix (`un`/`in`/`non`/`not`/`dis`)
        or tense-inflection (`-ed`/`-ing`) pair.
-
-    Substring matching (`norm_v in norm_c`) is deliberately forbidden so distinct states like
-    `"pending"` vs `"pending (items modified)"` or `"paypal"` vs `"paypal account"` NEVER collapse.
+    4. Unidirectional strict token-subset match: `tokens(seed_val) < tokens(pred_const)` ONLY
+       (never the reverse, e.g. `paypal` -> `paypal account` allowed, `pending (items modified)` -> `pending`
+       strictly rejected), with negation-token/prefix guard AND uniqueness check (rejected if > 1 candidate matches).
+       Many-to-one collisions across seed values are additionally caught by `build_enum_value_map`.
     """
     if not isinstance(val, str) or not allowed_consts or val in allowed_consts:
         return val
+    # Deduplicate allowed_consts preserving order
+    unique_consts: list[str] = []
+    seen_c: set[str] = set()
+    for c in allowed_consts:
+        if c not in seen_c:
+            seen_c.add(c)
+            unique_consts.append(c)
+
     norm_v = re.sub(r"[_\-\s]+", " ", val).strip().lower()
-    best_c = val
-    best_s = 0.0
-    for cand in allowed_consts:
-        norm_c = re.sub(r"[_\-\s]+", " ", cand).strip().lower()
+    norm_pairs = [(cand, re.sub(r"[_\-\s]+", " ", cand).strip().lower()) for cand in unique_consts]
+
+    # 2. Normalized exact match
+    for cand, norm_c in norm_pairs:
         if norm_v == norm_c:
             return cand
+
+    # 3. Strictly bounded typo tolerance
+    best_c = val
+    best_s = 0.0
+    for cand, norm_c in norm_pairs:
         if _is_negation_or_inflection_pair(norm_v, norm_c):
             continue
         if abs(len(norm_v) - len(norm_c)) <= 2:
@@ -260,7 +279,28 @@ def _normalize_enum_value(val: Any, allowed_consts: list[str]) -> Any:
             if sim >= 0.85 and sim > best_s:
                 best_s = sim
                 best_c = cand
-    return best_c if best_s >= 0.85 else val
+    if best_s >= 0.85:
+        return best_c
+
+    # 4. Unidirectional strict token-subset match (seed_tokens < pred_const_tokens, unique match only)
+    v_toks = _enum_tokens(norm_v)
+    if v_toks:
+        subset_matches: list[str] = []
+        for cand, norm_c in norm_pairs:
+            if _is_negation_or_inflection_pair(norm_v, norm_c):
+                continue
+            c_toks = _enum_tokens(norm_c)
+            if v_toks < c_toks:
+                extra_toks = c_toks - v_toks
+                if extra_toks & _NEGATION_TOKENS:
+                    continue
+                if any(_is_negation_or_inflection_pair(vt, et) for vt in v_toks for et in extra_toks):
+                    continue
+                subset_matches.append(cand)
+        if len(subset_matches) == 1:
+            return subset_matches[0]
+
+    return val
 
 
 def build_enum_value_map(
@@ -1081,6 +1121,7 @@ def evaluate_39_constraints_and_honesty(
         )
         pos_ok = positive_by_action.get(c_key, False)
         is_name_hinted = bool(c.get("name_hinted", False))
+        is_overly_strict = bool(c.get("possiblyOverlyStrict", False))
 
         if cat == "out_of_dsl":
             covered = False
@@ -1104,6 +1145,7 @@ def evaluate_39_constraints_and_honesty(
                 "toolName": c.get("toolName"),
                 "category": cat,
                 "name_hinted": is_name_hinted,
+                "possiblyOverlyStrict": is_overly_strict,
                 "covered": covered,
                 "reason": reason,
             })
@@ -1116,6 +1158,7 @@ def evaluate_39_constraints_and_honesty(
                     "toolName": c.get("toolName"),
                     "category": cat,
                     "name_hinted": is_name_hinted,
+                    "possiblyOverlyStrict": is_overly_strict,
                     "covered": False,
                     "reason": "untested",
                 })
@@ -1130,6 +1173,7 @@ def evaluate_39_constraints_and_honesty(
                 "toolName": c.get("toolName"),
                 "category": cat,
                 "name_hinted": is_name_hinted,
+                "possiblyOverlyStrict": is_overly_strict,
                 "testCaseId": tc_id,
                 "covered": covered,
                 "reason": "behavioral_verified" if covered else (
@@ -1147,6 +1191,20 @@ def evaluate_39_constraints_and_honesty(
     nh_true_cov = sum(1 for m in nh_true if m["covered"])
     nh_false_rate = round(nh_false_cov / len(nh_false), 4) if nh_false else 0.0
     nh_true_rate = round(nh_true_cov / len(nh_true), 4) if nh_true else 0.0
+
+    # Auxiliary reporting excluding constraints annotated as possiblyOverlyStrict (denominator 39/37 unchanged!)
+    overly_strict_ids = [m["id"] for m in matrix if m.get("possiblyOverlyStrict")]
+    excl_strict_all = [m for m in matrix if not m.get("possiblyOverlyStrict")]
+    excl_strict_all_cov = sum(1 for m in excl_strict_all if m["covered"])
+    excl_strict_pol = [
+        m for m in matrix
+        if m["category"] == "policy_only_state" and not m.get("possiblyOverlyStrict")
+    ]
+    excl_strict_pol_cov = sum(1 for m in excl_strict_pol if m["covered"])
+    overly_strict_pol_ids = [
+        m["id"] for m in matrix
+        if m["category"] == "policy_only_state" and m.get("possiblyOverlyStrict")
+    ]
 
     constraint_coverage_by_cat = {
         cat: {
@@ -1294,6 +1352,14 @@ def evaluate_39_constraints_and_honesty(
             "excludedSeedErrors": pol_seed_err_c,
             "rate": round(pol_ev_cov / pol_ev_tot, 4) if pol_ev_tot else 0.0,
         },
+        "possiblyOverlyStrictIds": overly_strict_ids,
+        "policyOnlyStateExclOverlyStrict": {
+            "total": len(excl_strict_pol),
+            "covered": excl_strict_pol_cov,
+            "excludedIds": overly_strict_pol_ids,
+            "rate": round(excl_strict_pol_cov / len(excl_strict_pol), 4) if excl_strict_pol else 0.0,
+            "auxiliaryOnly": True,
+        },
         "sessionProceduralRate": constraint_coverage_by_cat.get("session_procedural", {}).get("rate", 0.0),
         "toolEnforcedRate": constraint_coverage_by_cat.get("tool_enforced", {}).get("rate", 0.0),
         "outOfDslRate": constraint_coverage_by_cat.get("out_of_dsl", {}).get("rate", 0.0),
@@ -1307,6 +1373,13 @@ def evaluate_39_constraints_and_honesty(
             "total": total_c,
             "covered": covered_c,
             "coverageRate": round(covered_c / total_c, 4) if total_c else 0.0,
+            "exclOverlyStrict": {
+                "total": len(excl_strict_all),
+                "covered": excl_strict_all_cov,
+                "excludedIds": overly_strict_ids,
+                "rate": round(excl_strict_all_cov / len(excl_strict_all), 4) if excl_strict_all else 0.0,
+                "auxiliaryOnly": True,
+            },
             "evaluableOnly": {
                 "total": ev_tot,
                 "covered": ev_cov,
@@ -1509,11 +1582,17 @@ def _extract_run_count_pair(run: dict[str, Any], metric_name: str) -> tuple[int,
         return int(d["covered"]), int(d["total"])
     if metric_name == "constraints39Coverage" and "covered" in c39 and "total" in c39:
         return int(c39["covered"]), int(c39["total"])
+    if metric_name == "constraints39CoverageExclOverlyStrict" and "exclOverlyStrict" in c39:
+        d = c39["exclOverlyStrict"]
+        return int(d["covered"]), int(d["total"])
     if metric_name == "constraints39CoverageEvaluableOnly" and "evaluableOnly" in c39:
         d = c39["evaluableOnly"]
         return int(d["covered"]), int(d["total"])
     if metric_name == "policyOnlyStateRateEvaluableOnly" and "policyOnlyStateEvaluableOnly" in c:
         d = c["policyOnlyStateEvaluableOnly"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "policyOnlyStateRateExclOverlyStrict" and "policyOnlyStateExclOverlyStrict" in c:
+        d = c["policyOnlyStateExclOverlyStrict"]
         return int(d["covered"]), int(d["total"])
     if metric_name == "nameHintedFalseCoverageRate" and "nameHintedFalse" in c39:
         d = c39["nameHintedFalse"]

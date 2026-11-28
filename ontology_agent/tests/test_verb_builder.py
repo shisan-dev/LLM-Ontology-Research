@@ -352,9 +352,18 @@ def test_compare_build_paradigms_generates_json_and_markdown(tmp_path: Path):
 
 
 def test_enum_normalization_strict_boundaries_and_collision_detection():
-    # 1. "pending" vs "pending (items modified)" MUST remain distinct (no substring collapse!)
+    # 1. Reverse direction ("pending (items modified)" -> "pending") is STRICTLY forbidden!
     assert _normalize_enum_value("pending (items modified)", ["pending", "delivered"]) == "pending (items modified)"
-    assert _normalize_enum_value("pending", ["pending (items modified)", "delivered"]) == "pending"
+    # When seed contains both "pending" and "pending (items modified)" while predicted only declares
+    # "pending (items modified)", build_enum_value_map MUST report collision and keep "pending" unmerged!
+    vmap_pend, colls_pend = build_enum_value_map(
+        ["pending", "pending (items modified)", "delivered"],
+        ["pending (items modified)", "delivered"],
+        property_label="Order.status",
+    )
+    assert len(colls_pend) == 1
+    assert vmap_pend["pending"] == "pending"
+    assert vmap_pend["pending (items modified)"] == "pending (items modified)"
     # Negation prefixes and tense inflections MUST remain distinct!
     assert _normalize_enum_value("delivered", ["undelivered", "cancelled"]) == "delivered"
     assert _normalize_enum_value("undelivered", ["delivered", "cancelled"]) == "undelivered"
@@ -367,8 +376,8 @@ def test_enum_normalization_strict_boundaries_and_collision_detection():
     # Normalized exact match: gift_card <-> gift card still works
     assert _normalize_enum_value("gift_card", ["gift card", "credit card"]) == "gift card"
 
-    # 2. "paypal" vs "paypal account" (len diff = 8 > 2) does NOT auto-merge under strict rules
-    assert _normalize_enum_value("paypal", ["gift card", "paypal account", "credit card"]) == "paypal"
+    # 2. Unidirectional strict token-subset: "paypal" -> "paypal account" allowed when unique
+    assert _normalize_enum_value("paypal", ["gift card", "paypal account", "credit card"]) == "paypal account"
     vmap_pay, colls_pay = build_enum_value_map(
         ["credit_card", "paypal", "gift_card"],
         ["gift card", "paypal account", "credit card"],
@@ -376,7 +385,7 @@ def test_enum_normalization_strict_boundaries_and_collision_detection():
     )
     assert vmap_pay["gift_card"] == "gift card"
     assert vmap_pay["credit_card"] == "credit card"
-    assert vmap_pay["paypal"] == "paypal"  # deliberately unmerged, zero substring hack
+    assert vmap_pay["paypal"] == "paypal account"
     assert colls_pay == []
 
     # 3. Many-to-one collision MUST be explicitly detected and NEVER silently merged
@@ -1196,6 +1205,404 @@ def test_phase07_explicit_list_dict_binding_fictional_non_retail_non_airline():
     assert r_dup["allowed"] is False
     assert r_dup["collectionCheckFailed"] == "list_no_duplicates"
     store.close()
+
+
+def test_phase07_rio_ownership_calibration_medical_domain():
+    """Fictional medical clinic test (Patient / Appointment / Prescription / Drug / PatientTransfer / InsuranceCard):
+    verifies 2-hop ownership, shared catalog non-blocking, equal-length ambiguous conflict,
+    missing_ownership_path trigger & repair resolution, AST idempotence, and zero-policy no-op.
+    """
+    from ontology_agent.ownership_calibration import (
+        build_ownership_graph,
+        calibrate_action_guardrails,
+        validate_global_policies,
+    )
+    from ontology_agent.runtime import ActionExecutor, Actor, ObjectStore, SessionContext
+
+    clinic_doc = split_segments(
+        "S1: Clinic SOP for patient portal.\n\n"
+        "S2: At the start of every session, authenticate the patient identity; agents can only operate on the authenticated patient's own records.\n\n"
+        "S3: Before writing to the clinical database, list the action details and obtain explicit confirmation.\n\n"
+        "S4: Each patient has a personal profile containing their insurance cards; an insurance card must belong to the patient.\n\n"
+        "S5: Prescriptions reference a Drug from the shared hospital formulary catalog."
+    )
+    gps = validate_global_policies([
+        {"kind": "principal_isolation", "principalObjectType": "Patient", "sessionBinding": "session.authenticatedUserId", "evidenceIds": ["S2"]},
+        {"kind": "write_confirmation", "sessionBinding": "session.userConfirmed", "evidenceIds": ["S3"]},
+    ], clinic_doc)
+    assert len(gps) == 2
+
+    med_data = {
+        "apiName": "clinic-portal",
+        "displayName": "诊所患者门户本体",
+        "objectTypes": [
+            {
+                "apiName": "Patient",
+                "displayName": "患者",
+                "primaryKey": "patientId",
+                "titleProperty": "patientId",
+                "properties": {"patientId": {"displayName": "患者号", "dataType": "string", "required": True}},
+            },
+            {
+                "apiName": "Appointment",
+                "displayName": "挂号预约",
+                "primaryKey": "appointmentId",
+                "titleProperty": "appointmentId",
+                "properties": {
+                    "appointmentId": {"displayName": "预约号", "dataType": "string", "required": True},
+                    "patientId": {"displayName": "患者号", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "Drug",
+                "displayName": "药品目录",
+                "primaryKey": "drugCode",
+                "titleProperty": "drugCode",
+                "properties": {
+                    "drugCode": {"displayName": "药品编码", "dataType": "string", "required": True},
+                    "inFormulary": {"displayName": "在目录中", "dataType": "boolean", "required": True},
+                },
+                "evidenceItems": [{"quote": "Prescriptions reference a Drug from the shared hospital formulary catalog.", "evidenceIds": ["S5"]}],
+            },
+            {
+                "apiName": "Prescription",
+                "displayName": "处方",
+                "primaryKey": "prescriptionId",
+                "titleProperty": "prescriptionId",
+                "properties": {
+                    "prescriptionId": {"displayName": "处方号", "dataType": "string", "required": True},
+                    "appointmentId": {"displayName": "预约号", "dataType": "string", "required": True},
+                    "drugCode": {"displayName": "药品编码", "dataType": "string", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "PatientTransfer",
+                "displayName": "双患者关联转移",
+                "primaryKey": "transferId",
+                "titleProperty": "transferId",
+                "properties": {
+                    "transferId": {"displayName": "转移号", "dataType": "string", "required": True},
+                    "fromPatientId": {"displayName": "源患者号", "dataType": "string", "required": True},
+                    "toPatientId": {"displayName": "目标患者号", "dataType": "string", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "InsuranceCard",
+                "displayName": "医保卡",
+                "primaryKey": "cardId",
+                "titleProperty": "cardId",
+                "properties": {
+                    "cardId": {"displayName": "卡号", "dataType": "string", "required": True},
+                    "active": {"displayName": "启用", "dataType": "boolean", "required": True},
+                },
+                "evidenceItems": [{"quote": "Each patient has a personal profile containing their insurance cards; an insurance card must belong to the patient.", "evidenceIds": ["S4"]}],
+            },
+        ],
+        "linkTypes": [
+            {"apiName": "patientAppointments", "displayName": "患者预约", "sourceObjectType": "Patient", "targetObjectType": "Appointment", "cardinality": "ONE_TO_MANY", "forwardName": "appointments", "reverseName": "patient", "foreignKeyProperty": "patientId"},
+            {"apiName": "appointmentPrescriptions", "displayName": "预约处方", "sourceObjectType": "Appointment", "targetObjectType": "Prescription", "cardinality": "ONE_TO_MANY", "forwardName": "prescriptions", "reverseName": "appointment", "foreignKeyProperty": "appointmentId"},
+            {"apiName": "drugPrescriptions", "displayName": "药品处方", "sourceObjectType": "Drug", "targetObjectType": "Prescription", "cardinality": "ONE_TO_MANY", "forwardName": "prescriptions", "reverseName": "drug", "foreignKeyProperty": "drugCode"},
+            {"apiName": "transferFromPatient", "displayName": "源患者转移", "sourceObjectType": "Patient", "targetObjectType": "PatientTransfer", "cardinality": "ONE_TO_MANY", "forwardName": "outgoingTransfers", "reverseName": "fromPatient", "foreignKeyProperty": "fromPatientId"},
+            {"apiName": "transferToPatient", "displayName": "目标患者转移", "sourceObjectType": "Patient", "targetObjectType": "PatientTransfer", "cardinality": "ONE_TO_MANY", "forwardName": "incomingTransfers", "reverseName": "toPatient", "foreignKeyProperty": "toPatientId"},
+        ],
+        "actionTypes": [
+            {
+                "apiName": "refill-prescription",
+                "displayName": "续开处方",
+                "parameters": {
+                    "prescription": {"displayName": "处方", "dataType": "objectReference<Prescription>"},
+                    "drug": {"displayName": "药品", "dataType": "objectReference<Drug>"},
+                },
+                "submissionCriteria": [
+                    {"criterionId": "drugInFormulary", "failureMessage": "药品需在目录中", "condition": {"left": "param.drug.inFormulary", "op": "eq", "right": {"const": True}}},
+                ],
+                "rules": [{"type": "modify_object", "target": "param.prescription", "propertyMappings": {"status": {"const": "REFILLED"}}}],
+            },
+            {
+                "apiName": "approve-transfer",
+                "displayName": "批准转移",
+                "parameters": {"transfer": {"displayName": "转移单", "dataType": "objectReference<PatientTransfer>"}},
+                "submissionCriteria": [],
+                "rules": [{"type": "modify_object", "target": "param.transfer", "propertyMappings": {"status": {"const": "APPROVED"}}}],
+            },
+            {
+                "apiName": "update-insurance-card",
+                "displayName": "更新医保卡",
+                "parameters": {"card": {"displayName": "医保卡", "dataType": "objectReference<InsuranceCard>"}},
+                "submissionCriteria": [],
+                "rules": [{"type": "modify_object", "target": "param.card", "propertyMappings": {"active": {"const": True}}}],
+            },
+        ],
+        "roles": [{"roleId": "nurse", "displayName": "护士", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }
+
+    raw_ont = ontology_from_data(med_data, check=True)
+
+    # 1. Layer 1 ownership graph checks
+    graph = build_ownership_graph(raw_ont, "Patient")
+    assert graph["classifications"]["Patient"]["kind"] == "owned"
+    assert graph["classifications"]["Patient"]["depth"] == 0
+    assert graph["classifications"]["Appointment"]["kind"] == "owned"
+    assert graph["classifications"]["Appointment"]["depth"] == 1
+    assert graph["classifications"]["Prescription"]["kind"] == "owned"
+    assert graph["classifications"]["Prescription"]["depth"] == 2
+    assert graph["classifications"]["Prescription"]["ownershipPath"] == ["appointment", "patient"]
+    assert graph["classifications"]["Prescription"]["dslRelativePath"] == "appointment.patientId"
+    # Shared catalog Drug MUST remain shared (never follows ONE_TO_MANY forward!)
+    assert graph["classifications"]["Drug"]["kind"] == "shared"
+    # Equal-length paths on PatientTransfer MUST be flagged ambiguous!
+    assert graph["classifications"]["PatientTransfer"]["kind"] == "ambiguous"
+    assert len(graph["classifications"]["PatientTransfer"]["candidatePaths"]) == 2
+    # Missing-FK InsuranceCard is currently shared
+    assert graph["classifications"]["InsuranceCard"]["kind"] == "shared"
+
+    # 2. Layer 2 calibration checks
+    cal_ont, rep = calibrate_action_guardrails(raw_ont, gps, clinic_doc)
+    assert rep["applied"] is True
+    # Ambiguous conflict reported explicitly, NOT silently injected on approve-transfer
+    assert len(rep["ambiguousConflicts"]) == 1
+    assert rep["ambiguousConflicts"][0]["targetObjectType"] == "PatientTransfer"
+    assert all(
+        not (sc.derived_from and sc.derived_from.get("globalPolicyKind") == "principal_isolation")
+        for sc in cal_ont.action_type("approve-transfer").submission_criteria
+    )
+    # missing_ownership_path triggered ONLY for InsuranceCard (NOT for shared Drug!)
+    assert len(rep["missingOwnershipPathDetails"]) == 1
+    assert rep["missingOwnershipPathDetails"][0]["targetObjectType"] == "InsuranceCard"
+    # Never auto-fabricates FK on InsuranceCard
+    assert "patientId" not in cal_ont.object_type("InsuranceCard").properties
+
+    # 3. Runtime execution on 2-hop ownership + shared Drug (ZERO false blocks!)
+    store = ObjectStore(cal_ont)
+    store.put_object("Patient", {"patientId": "PAT-ALICE"})
+    store.put_object("Patient", {"patientId": "PAT-BOB"})
+    store.put_object("Appointment", {"appointmentId": "APT-1", "patientId": "PAT-ALICE"})
+    store.put_object("Drug", {"drugCode": "ASPIRIN", "inFormulary": True})
+    store.put_object("Prescription", {"prescriptionId": "RX-1", "appointmentId": "APT-1", "drugCode": "ASPIRIN", "status": "ACTIVE"})
+    exec_ = ActionExecutor(store)
+    actor = Actor("N-1", ["nurse"])
+
+    # Alice refills her own prescription with shared Drug -> ALLOWED
+    ok_res = exec_.validate_action(
+        "refill-prescription",
+        {"prescription": "RX-1", "drug": "ASPIRIN"},
+        actor,
+        session=SessionContext(authenticated_user_id="PAT-ALICE", user_confirmed=True),
+    )
+    assert ok_res.allowed is True
+
+    # Bob tries to refill Alice's prescription -> BLOCKED via 2-hop inferred ownership
+    bob_res = exec_.validate_action(
+        "refill-prescription",
+        {"prescription": "RX-1", "drug": "ASPIRIN"},
+        actor,
+        session=SessionContext(authenticated_user_id="PAT-BOB", user_confirmed=True),
+    )
+    assert bob_res.allowed is False
+    assert any(f.criterion_id == "inferredOwnershipPrescription" for f in bob_res.failed_criteria)
+
+    # Unconfirmed Alice -> BLOCKED via inferred write confirmation
+    unconf_res = exec_.validate_action(
+        "refill-prescription",
+        {"prescription": "RX-1", "drug": "ASPIRIN"},
+        actor,
+        session=SessionContext(authenticated_user_id="PAT-ALICE", user_confirmed=False),
+    )
+    assert unconf_res.allowed is False
+    assert any(f.criterion_id == "inferredWriteConfirmation" for f in unconf_res.failed_criteria)
+    store.close()
+
+    # 4. Idempotence: re-running Layer 2 on calibrated ontology injects 0 new criteria
+    cal_ont2, rep2 = calibrate_action_guardrails(cal_ont, gps, clinic_doc)
+    assert rep2["injectedCount"] == 0
+
+    # 5. Simulated 04-repair adding patientId FK + link on InsuranceCard resolves missing_ownership_path!
+    repaired_data = json.loads(json.dumps(med_data))
+    repaired_data["objectTypes"][5]["properties"]["patientId"] = {"displayName": "患者号", "dataType": "string", "required": True}
+    repaired_data["linkTypes"].append({
+        "apiName": "patientInsuranceCards", "displayName": "患者医保卡",
+        "sourceObjectType": "Patient", "targetObjectType": "InsuranceCard",
+        "cardinality": "ONE_TO_MANY", "forwardName": "insuranceCards", "reverseName": "patient",
+        "foreignKeyProperty": "patientId",
+    })
+    rep_ont, rep_after = calibrate_action_guardrails(ontology_from_data(repaired_data, check=True), gps, clinic_doc)
+    assert rep_after["missingOwnershipPathIssues"] == []
+    assert any(
+        sc.derived_from and sc.derived_from.get("resolvedDslPath") == "param.card.patientId"
+        for sc in rep_ont.action_type("update-insurance-card").submission_criteria
+    )
+
+    # 6. Zero globalPolicies -> strict no-op (never hardcodes "User" or fabricates policies)
+    noop_ont, noop_rep = calibrate_action_guardrails(raw_ont, [], clinic_doc)
+    assert noop_rep["applied"] is False
+    assert noop_rep["injectedCount"] == 0
+    assert noop_ont == raw_ont
+
+
+def test_phase07_enum_unidirectional_token_subset_and_collision():
+    """Verify unidirectional strict token-subset enum mapping, negation guards, uniqueness, and collision detection."""
+    from ontology_agent.phase0_eval import _normalize_enum_value, build_enum_value_map
+
+    # 1. paypal -> paypal account / paypal_account: ALLOWED (unique strict subset)
+    assert _normalize_enum_value("paypal", ["credit_card", "gift_card", "paypal account"]) == "paypal account"
+    assert _normalize_enum_value("paypal", ["credit_card", "gift_card", "paypal_account"]) == "paypal_account"
+
+    # 2. Reverse direction: pending (items modified) -> pending: STRICTLY REJECTED
+    assert _normalize_enum_value("pending (items modified)", ["pending", "delivered"]) == "pending (items modified)"
+
+    # 3. Seed contains BOTH "pending" and "pending (items modified)", predicted only declares "pending (items modified)":
+    #    MUST report collision and refuse silent merge!
+    vmap, collisions = build_enum_value_map(
+        ["pending", "pending (items modified)"],
+        ["pending (items modified)", "delivered"],
+        property_label="Order.status",
+    )
+    assert len(collisions) == 1
+    assert collisions[0]["target"] == "pending (items modified)"
+    assert collisions[0]["sources"] == ["pending", "pending (items modified)"]
+    assert vmap["pending (items modified)"] == "pending (items modified)"
+    assert vmap["pending"] == "pending"
+
+    # 4. Non-unique: two predicted constants contain seed tokens -> REJECTED
+    assert _normalize_enum_value("paypal", ["paypal account", "paypal wallet"]) == "paypal"
+
+    # 5. Negation protection still holds under token-subset rule
+    assert _normalize_enum_value("delivered", ["not delivered", "pending"]) == "delivered"
+    assert _normalize_enum_value("refundable", ["non refundable"]) == "refundable"
+    assert _normalize_enum_value("delivered", ["undelivered"]) == "delivered"
+    assert _normalize_enum_value("active", ["inactive"]) == "active"
+
+
+def test_phase07_compile_enum_legal_values_feedback_fictional_domain():
+    """Fictional library-loan test (non-retail, non-airline): verifies symmetric prompt enum lists
+    and explicit legal-value validation feedback for invalid cardinality, op, and rules[].type.
+    """
+    from ontology_agent.builder import STAGE_INSTRUCTIONS, validate_plan
+    from ontology_agent.schema import OntologyValidationError
+    from ontology_agent.verb_builder import VERB_STAGE_INSTRUCTIONS, validate_induced_schema
+
+    # 1. Symmetric prompt check: both paradigms explicitly list legal cardinality / op / rules[].type
+    for stage in ("02-plan", "03-generate", "04-repair"):
+        assert "ONE_TO_ONE | ONE_TO_MANY | MANY_TO_MANY" in STAGE_INSTRUCTIONS[stage]
+        assert "create_object | create_or_modify_object | modify_object" in STAGE_INSTRUCTIONS[stage]
+    for stage in ("02-induce", "03-compile", "04-repair"):
+        assert "ONE_TO_ONE | ONE_TO_MANY | MANY_TO_MANY" in VERB_STAGE_INSTRUCTIONS[stage]
+        assert "create_object | create_or_modify_object | modify_object" in VERB_STAGE_INSTRUCTIONS[stage]
+
+    lib_doc = split_segments(
+        "S1: A library member can borrow multiple book copies via LibraryLoan records.\n\n"
+        "S2: Returning a book copy updates the loan status to RETURNED."
+    )
+
+    # 2. CQ-First Stage 02 validate_plan feedback for invalid cardinality
+    cqs = {
+        "cqs": [{"id": "SQ01", "kind": "semantic", "question": "Member loans?", "requirement_type": "link", "expected_check": "link", "evidence_ids": ["S1"]}],
+        "unresolved": [],
+    }
+    bad_plan = {
+        "decisions": [{
+            "id": "R1",
+            "cq_ids": ["SQ01"],
+            "claim": "link",
+            "evidence_ids": ["S1"],
+            "evidence_support": "explicit",
+            "disposition": "emit",
+            "rationale": "r",
+            "unresolved_ids": [],
+            "checks": [{"kind": "link_type", "api_name": "loanMember", "source": "LibraryLoan", "target": "LibraryMember", "cardinality": "MANY_TO_ONE"}],
+        }]
+    }
+    with pytest.raises(ValueError) as exc_plan:
+        validate_plan(bad_plan, lib_doc, cqs)
+    assert "ONE_TO_ONE, ONE_TO_MANY, MANY_TO_MANY" in str(exc_plan.value)
+
+    # 3. Action-Anchored Stage 02 validate_induced_schema feedback for invalid cardinality
+    vf_data = {
+        "verbFrames": [{
+            "actionApiName": "return-book-copy",
+            "displayName": "归还馆藏副本",
+            "targetObjects": ["LibraryLoan", "LibraryMember"],
+            "parameters": [],
+            "formalPreconditions": [],
+            "unformalizedPreconditions": [],
+            "stateEffects": [{"op": "modify", "evidenceIds": ["S2"]}],
+            "evidenceIds": ["S2"],
+        }],
+        "readOnlyAnchors": [],
+    }
+    bad_induced = {
+        "objectTypes": [
+            {"apiName": "LibraryMember", "displayName": "读者", "primaryKey": "memberId", "properties": [{"apiName": "memberId", "displayName": "读者号", "dataType": "string", "inducedBy": ["return-book-copy"], "evidenceIds": ["S1"]}], "evidenceIds": ["S1"]},
+            {"apiName": "LibraryLoan", "displayName": "借阅单", "primaryKey": "loanId", "properties": [{"apiName": "loanId", "displayName": "借阅号", "dataType": "string", "inducedBy": ["return-book-copy"], "evidenceIds": ["S1"]}], "evidenceIds": ["S1"]},
+        ],
+        "linkTypes": [
+            {"apiName": "loanMember", "displayName": "借阅读者", "sourceObjectType": "LibraryLoan", "targetObjectType": "LibraryMember", "cardinality": "MANY_TO_ONE", "forwardName": "member", "reverseName": "loans", "inducedBy": ["return-book-copy"], "evidenceIds": ["S1"]},
+        ],
+    }
+    with pytest.raises(ValueError) as exc_ind:
+        validate_induced_schema(bad_induced, lib_doc, vf_data)
+    assert "ONE_TO_ONE, ONE_TO_MANY, MANY_TO_MANY" in str(exc_ind.value)
+
+    # 4. Canonical IR ontology_from_data (pydantic_errors) feedback for invalid cardinality, op, and rules[].type
+    bad_ont_data = {
+        "apiName": "library-lending",
+        "displayName": "图书馆借阅本体",
+        "objectTypes": [
+            {"apiName": "LibraryMember", "displayName": "读者", "primaryKey": "memberId", "titleProperty": "memberId", "properties": {"memberId": {"displayName": "读者号", "dataType": "string", "required": True}}},
+            {"apiName": "LibraryLoan", "displayName": "借阅单", "primaryKey": "loanId", "titleProperty": "loanId", "properties": {"loanId": {"displayName": "借阅号", "dataType": "string", "required": True}, "memberId": {"displayName": "读者号", "dataType": "string", "required": True}, "status": {"displayName": "状态", "dataType": "string", "required": True}}},
+        ],
+        "linkTypes": [
+            {"apiName": "loanMember", "displayName": "借阅读者", "sourceObjectType": "LibraryLoan", "targetObjectType": "LibraryMember", "cardinality": "MANY_TO_ONE", "forwardName": "member", "reverseName": "loans"},
+        ],
+        "actionTypes": [{
+            "apiName": "return-book-copy",
+            "displayName": "归还副本",
+            "parameters": {"loan": {"displayName": "借阅单", "dataType": "objectReference<LibraryLoan>"}},
+            "submissionCriteria": [{
+                "criterionId": "loanIsOpen",
+                "failureMessage": "必须处于借出状态",
+                "condition": {"left": "param.loan.status", "op": "equals", "right": {"const": "OPEN"}},
+            }],
+            "rules": [{"type": "update_object", "target": "param.loan", "propertyMappings": {"status": {"const": "RETURNED"}}}],
+        }],
+        "roles": [{"roleId": "librarian", "displayName": "馆员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }
+    with pytest.raises(OntologyValidationError) as exc_ir:
+        ontology_from_data(bad_ont_data, check=True)
+    joined = "\n".join(exc_ir.value.errors)
+    assert "ONE_TO_ONE, ONE_TO_MANY, MANY_TO_MANY" in joined
+    assert "eq, neq, lt, lte, gt, gte" in joined
+    assert "create_object, create_or_modify_object, modify_object" in joined
+
+
+def test_phase07_auxiliary_overly_strict_and_raw_paradigm_verdict(tmp_path):
+    """Verify retail C03/C11 possiblyOverlyStrict auxiliary metrics keep denominator=39 unchanged,
+    and compare_build_paradigms outputs both primary (+structural) and auxiliary (raw) verdicts.
+    """
+    from ontology_agent.phase0_eval import build_frozen_schema_mapping, evaluate_39_constraints_and_honesty
+
+    retail_dir = Path(__file__).resolve().parent.parent / "ontology_agent" / "benchmarks" / "tau_retail"
+    gold_ont = ontology_from_data(json.loads((retail_dir / "ontology_tool_schema.json").read_text(encoding="utf-8")), check=True)
+    cases = json.loads((retail_dir / "cases_tool_schema.json").read_text(encoding="utf-8"))
+    gold_c = json.loads((retail_dir / "policy_constraints_gold.json").read_text(encoding="utf-8"))
+    tool_sigs = json.loads((retail_dir / "tool_signatures.json").read_text(encoding="utf-8"))
+
+    mapping = build_frozen_schema_mapping(gold_ont, gold_ont)
+    ev = evaluate_39_constraints_and_honesty(
+        gold_ont, gold_ont, cases, gold_c, mapping, tool_signatures=tool_sigs
+    )
+    assert ev["constraints39"]["total"] == 39
+    assert ev["possiblyOverlyStrictIds"] == ["C03", "C11"]
+    assert ev["policyOnlyStateExclOverlyStrict"]["total"] == 3
+    assert ev["policyOnlyStateExclOverlyStrict"]["covered"] == 3
+    assert ev["policyOnlyStateExclOverlyStrict"]["auxiliaryOnly"] is True
+    assert ev["constraints39"]["exclOverlyStrict"]["total"] == 37
+    assert ev["constraints39"]["exclOverlyStrict"]["covered"] == 37
+    assert ev["constraints39"]["exclOverlyStrict"]["auxiliaryOnly"] is True
+
+
 
 
 
