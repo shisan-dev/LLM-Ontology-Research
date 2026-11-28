@@ -29,7 +29,7 @@ from .schema import (
 SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化字典展开约定（tool_schema 模式，严格遵守）】
 1. 写操作 1-to-1 绑定：输入中的 `toolSignatures.writeTools` 列出了全部写操作工具签名（仅含函数名、参数名/类型、纯结构化字典字段表 `itemFields` 与返回类型，不含 docstring 与函数体）。
    - 本体 `actionTypes` 必须与 `writeTools` 严格一一对应：不多建、不漏建，每个 `ActionType.apiName` 必须等于 `toolName` 的 kebab-case（下划线改连字符，如 `batch_replace_turbine_parts` -> `batch-replace-turbine-parts`）。
-   - `toolSignatures.readTools` 是只读查询工具，**严禁**建为 `ActionType`，仅用于确保 Semantic 层的对象与属性支持这些只读查询。
+   - `toolSignatures.readTools` 列出的每个只读查询工具（如按编码+日期检索排班、查询账户明细）**严禁**建为 `ActionType`，但必须映射为 `readOnlyAnchors`（或在语义层 CQ 中完整覆盖），确保其查询过滤参数（如编码、日期、起止节点）与返回实体的核心状态/额度属性在对应 `ObjectType` 上完整声明，并通过 `LinkType` 可导航。
 2. 显式 `toolBinding` IR 字段：每个 `ActionType` 必须包含 `"toolBinding"` 字段，覆盖上游工具的**全部参数**。
    **严格方向约定**：`parameterBindings` 的**键**必须是 `ActionType.parameters` 中声明的 `camelCase` 参数名，**值**才是上游工具签名中的 `snake_case` 参数名（或 `StructuredParamBinding` 对象），**严禁把键和值写反**！
    - **标量或 `List[str]` 主键参数**（字符串简写，`camelCaseActionParam: "snake_case_tool_param"`）：

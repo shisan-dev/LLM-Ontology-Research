@@ -211,6 +211,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
    - 否定示例：{"not": {"left": "param.server.runStatus", "op": "eq", "right": {"const": "故障停机"}}}
    - 组合示例：{"any": [{"left": "param.funding.kind", "op": "neq", "right": {"const": "voucher"}}, {"left": "param.funding.balance", "op": "gte", "right": "param.workOrder.totalCost"}]}
    - 判空示例：{"left": "param.reason", "op": "non_empty"}
+   - 关联聚合示例（AggExpr，原生支持沿多端关系过滤计数）：{"left": {"agg": "count", "path": "param.workOrder.tasks", "where": {"status": "RUNNING"}}, "op": "eq", "right": {"const": 0}}
    - 禁止使用 $now、$currentUser 或省略 param. 前缀。
 3. rules 中的 target 和 propertyMappings 值也必须使用 "param.<参数名>"、"user.id"、"now()" 或 {"const": 值}：
    - 创建示例：{"type": "create_object", "objectType": "BorrowOrder", "propertyMappings": {"borrowOrderId": "param.borrowOrderId", "applicantId": "param.applicant", "status": {"const": "待审批"}, "createdAt": "now()"}}

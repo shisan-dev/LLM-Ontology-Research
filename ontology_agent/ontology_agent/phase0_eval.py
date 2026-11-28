@@ -52,8 +52,15 @@ SHARED_DSL_GUIDANCE = """【形式化边界、实体一致性与非写操作规�
      {"left": "param.newPart.partId", "op": "neq", "right": "param.oldPart.partId"}、
      {"left": "param.newPart.inStock", "op": "eq", "right": {"const": true}}、
      {"left": "param.funding.ownerId", "op": "eq", "right": "param.workOrder.requesterId"}
-   - 条件分支与金额阈值比较（如某类凭证须覆盖总成本，或退回原账户/指定凭证）：例如
-     {"any": [{"left": "param.funding.kind", "op": "neq", "right": {"const": "voucher"}}, {"left": "param.funding.balance", "op": "gte", "right": "param.workOrder.totalCost"}]}
+   - 条件分支与金额阈值比较（如某类凭证须覆盖总成本，或退回原账户/指定凭证，或多条件析取资格）：例如
+     {"any": [{"left": "param.funding.kind", "op": "neq", "right": {"const": "voucher"}}, {"left": "param.funding.balance", "op": "gte", "right": "param.workOrder.totalCost"}]}、
+     {"any": [{"left": "param.requester.tier", "op": "in", "right": {"const": ["priority", "vip"]}}, {"left": "param.workOrder.hasCoverage", "op": "eq", "right": {"const": true}}]}
+   - 沿多端关联关系的声明式聚合存在性/计数检查（DSL 原生支持 `AggExpr`，必须形式化进 `submissionCriteria`，严禁放入 `unformalizedCriteria`）：例如检查关联集合中不存在某状态子项
+     {"left": {"agg": "count", "path": "param.workOrder.tasks", "where": {"status": "RUNNING"}}, "op": "eq", "right": {"const": 0}}（或用 `"op": "gt", "right": {"const": 0}` 检查至少存在一项）。
+   - 新入参标量或列表长度（`extract="length"`）与目标对象当前已存状态属性之间的直接大小/相等比较（**不是算术运算**，必须在对象上诱导对应当前状态属性并形式化进 `submissionCriteria`）：例如
+     {"left": "param.newQuota", "op": "gte", "right": "param.workOrder.currentQuota"}、
+     {"left": "param.techCount", "op": "eq", "right": "param.workOrder.assignedTechCount"}、
+     {"left": "param.targetSlot.siteCode", "op": "eq", "right": "param.workOrder.siteCode"}。
    - 必填文本非空校验：{"left": "param.newLocation", "op": "non_empty"}。
    - 若某动作需要比较“旧实体 vs 新实体”（例如替换配件），应直接声明独立对象引用参数（如 oldPart: objectReference<SparePart>、newPart: objectReference<SparePart>），无需人为包装成多余中间表。
 3. 必须诚实放入 unformalizedCriteria（严禁强行编造假谓词）：
