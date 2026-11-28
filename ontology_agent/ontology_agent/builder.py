@@ -252,9 +252,11 @@ STAGE_INSTRUCTIONS = {
   "markings": [可选],
   "roles": [可选]
 }
-注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+注意：
+- 证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+- 若修补某条 submissionCriterion 需要在某个既有 ObjectType 上补充缺失的状态属性，允许在补丁 objectTypes 中输出该 ObjectType（完整保留其 schemaSummary 中全部既有属性不删改，仅单调新增所需属性）。
 
-""" + SHARED_ENUM_SCHEMA_GUIDANCE,
+""" + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
     "05-map": """[STAGE:05-map]
 根据已生成本体与输入数据表列结构，输出数据表到 ObjectType 的映射 JSON：
@@ -956,12 +958,42 @@ def merge_monotonic_repair_patch(base_ont: Ontology, patch_raw: Any) -> dict[str
             _req(isinstance(entry, dict) and key in entry, f"04-repair.{field} 条目缺少 {key}")
             ek = entry[key]
             if ek in index_by_key:
-                base_list[index_by_key[ek]] = entry
+                if field == "objectTypes":
+                    old_ot = base_list[index_by_key[ek]]
+                    merged_ot = dict(entry)
+                    if isinstance(old_ot.get("properties"), dict) and isinstance(entry.get("properties"), dict):
+                        merged_props = dict(old_ot["properties"])
+                        merged_props.update(entry["properties"])
+                        merged_ot["properties"] = merged_props
+                    if "evidenceItems" not in merged_ot and "evidenceIds" not in merged_ot and "evidence_ids" not in merged_ot:
+                        if "evidenceItems" in old_ot:
+                            merged_ot["evidenceItems"] = old_ot["evidenceItems"]
+                    base_list[index_by_key[ek]] = merged_ot
+                else:
+                    base_list[index_by_key[ek]] = entry
             else:
                 index_by_key[ek] = len(base_list)
                 base_list.append(entry)
         merged[field] = base_list
     return merged
+
+
+def _is_monotonic_object_type_extension(old_ot: dict[str, Any], new_ot: dict[str, Any]) -> bool:
+    """Return True iff ``new_ot`` preserves every non-property field and every existing property of ``old_ot``
+    byte-identically, differing ONLY by strictly additive new properties.
+    """
+    if set(old_ot) != set(new_ot):
+        return False
+    for k, v in old_ot.items():
+        if k == "properties":
+            continue
+        if new_ot.get(k) != v:
+            return False
+    old_props = old_ot.get("properties")
+    new_props = new_ot.get("properties")
+    if not isinstance(old_props, dict) or not isinstance(new_props, dict):
+        return False
+    return all(pk in new_props and new_props[pk] == pv for pk, pv in old_props.items())
 
 
 def accept_monotonic_repair(
@@ -973,7 +1005,9 @@ def accept_monotonic_repair(
     """Return ``(accepted, unaffected_preserved)``.
 
     A repair is accepted iff it strictly reduces the issue set (no new issues)
-    and leaves every element not named in ``old_issues`` byte-identical.
+    and leaves every element not named in ``old_issues`` byte-identical
+    (or, for an existing ObjectType needed by a newly repaired criterion, strictly monotonic
+    property additions only with zero edits/deletions to existing properties).
     """
     old_set = set(old_issues)
     new_set = set(new_issues)
@@ -984,8 +1018,18 @@ def accept_monotonic_repair(
         for key_tuple in old_items
         if any(key_tuple[1] in issue for issue in old_issues)
     }
+
+    def _item_preserved(k: tuple[str, str], old_val: dict[str, Any]) -> bool:
+        if k not in new_items:
+            return False
+        if new_items[k] == old_val:
+            return True
+        if k[0] == "object_type":
+            return _is_monotonic_object_type_extension(old_val, new_items[k])
+        return False
+
     preserved = all(
-        k in new_items and new_items[k] == v
+        _item_preserved(k, v)
         for k, v in old_items.items()
         if k not in affected
     )

@@ -2200,6 +2200,92 @@ def test_phase08b_const_path_guard_count_lte_gte_and_single_paradigm(tmp_path):
     assert "SKIPPED" in (tmp_path / "single_vb" / "phase0_comparison.md").read_text(encoding="utf-8")
 
 
+def test_phase08d_repair_prompt_guidance_and_list_path_error_hint():
+    """Phase 0.8d unit test:
+    1. Both paradigms' 04-repair prompts include SHARED_DSL_GUIDANCE (with AggExpr) and
+       SHARED_TOOL_BINDING_GUIDANCE (when toolSignatures is present), plus monotonic property-addition rule.
+    2. Navigating past an object_list link or array property raises PathError with AggExpr & extract='length' hint.
+    """
+    from ontology_agent.builder import STAGE_INSTRUCTIONS, build_prompt
+    from ontology_agent.schema import OntologyValidationError
+    from ontology_agent.verb_builder import VERB_STAGE_INSTRUCTIONS, build_verb_prompt
+
+    # 1. Symmetric 04-repair prompt check
+    for txt in (STAGE_INSTRUCTIONS["04-repair"], VERB_STAGE_INSTRUCTIONS["04-repair"]):
+        assert '"agg": "count"' in txt
+        assert "单调新增所需属性" in txt
+    cq_rep_p = build_prompt("04-repair", {"apiName": "x"}, toolSignatures={"writeTools": []})
+    vb_rep_p = build_verb_prompt("04-repair", {"apiName": "x"}, toolSignatures={"writeTools": []})
+    for p in (cq_rep_p, vb_rep_p):
+        assert '"agg": "count"' in p
+        assert '"extract": "length"' in p
+
+    # 2. List navigation PathError includes AggExpr & extract="length" hint (both object_list & array property)
+    bad_list_nav = {
+        "apiName": "fleet-ops",
+        "displayName": "车队调度本体",
+        "objectTypes": [
+            {
+                "apiName": "DispatchBatch",
+                "displayName": "调度批次",
+                "primaryKey": "batchId",
+                "titleProperty": "batchId",
+                "properties": {
+                    "batchId": {"displayName": "批次号", "dataType": "string", "required": True},
+                    "driverIds": {"displayName": "司机列表", "dataType": "array<string>", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "DispatchLeg",
+                "displayName": "行程段",
+                "primaryKey": "legId",
+                "titleProperty": "legId",
+                "properties": {
+                    "legId": {"displayName": "段号", "dataType": "string", "required": True},
+                    "batchId": {"displayName": "批次号", "dataType": "string", "required": True},
+                    "state": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+        ],
+        "linkTypes": [{
+            "apiName": "batchLegs",
+            "displayName": "批次行程段",
+            "sourceObjectType": "DispatchBatch",
+            "targetObjectType": "DispatchLeg",
+            "cardinality": "ONE_TO_MANY",
+            "forwardName": "legs",
+            "reverseName": "batch",
+            "foreignKeyProperty": "batchId",
+        }],
+        "actionTypes": [{
+            "apiName": "cancel-batch",
+            "displayName": "取消批次",
+            "parameters": {"batch": {"displayName": "批次", "dataType": "objectReference<DispatchBatch>"}},
+            "submissionCriteria": [
+                {
+                    "criterionId": "badLinkNav",
+                    "failureMessage": "非法集合点号导航",
+                    "condition": {"left": "param.batch.legs.state", "op": "neq", "right": {"const": "STARTED"}},
+                },
+                {
+                    "criterionId": "badArrayLength",
+                    "failureMessage": "非法数组.length",
+                    "condition": {"left": "param.batch.driverIds.length", "op": "lte", "right": {"const": 5}},
+                },
+            ],
+            "rules": [{"type": "modify_object", "target": "param.batch", "propertyMappings": {"status": {"const": "CANCELLED"}}}],
+        }],
+    }
+    with pytest.raises(OntologyValidationError) as exc:
+        ontology_from_data(bad_list_nav, check=True)
+    msg = str(exc.value)
+    assert '{"agg": "count"' in msg
+    assert 'extract="length"' in msg
+    assert msg.count('{"agg": "count"') == 2
+
+
+
 
 
 

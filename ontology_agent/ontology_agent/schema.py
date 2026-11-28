@@ -759,17 +759,24 @@ def resolve_path(idx: OntologyIndex, path: str, params: dict[str, TypeRef],
     else:
         raise PathError(f"路径 {path!r}：根必须是 param / user / session / now() / created")
 
+    _LIST_PATH_HINT = (
+        '（提示：集合导航路径不能直接点取属性或 .length；统计关联对象数量请用 '
+        '{"agg": "count", "path": "param.<obj>.<集合导航>", "where": {"<属性>": "<常量>"}}，'
+        '获取列表入参长度请在 toolBinding 使用 extract="length"）'
+    )
     hops = 0
     for i, seg in enumerate(rest):
         if current.kind != "object":
-            raise PathError(f"路径 {path!r}：{seg!r} 之前的值不是单个对象（{current}），不能继续导航")
+            extra = _LIST_PATH_HINT if current.kind in ("object_list", "array") else ""
+            raise PathError(f"路径 {path!r}：{seg!r} 之前的值不是单个对象（{current}），不能继续导航{extra}")
         props = idx.properties.get(current.name)
         if props is None:
             raise PathError(f"路径 {path!r}：对象类型 {current.name} 不存在")
         if seg in props:
             current = props[seg]
             if i != len(rest) - 1:
-                raise PathError(f"路径 {path!r}：属性 {seg} 之后不能再有路径段")
+                extra = _LIST_PATH_HINT if current.kind == "array" else ""
+                raise PathError(f"路径 {path!r}：属性 {seg} 之后不能再有路径段{extra}")
             continue
         nav = idx.navigations.get(current.name, {}).get(seg)
         if nav is None:

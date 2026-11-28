@@ -239,9 +239,11 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
   "markings": [可选],
   "roles": [可选]
 }
-注意：证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+注意：
+- 证据字段只写 evidenceIds 列表，勿手抄引句；保持与 schemaSummary 中既有类型和属性名严格一致。
+- 若修补某条 submissionCriterion 需要在某个既有 ObjectType 上补充缺失的状态属性，允许在补丁 objectTypes 中输出该 ObjectType（完整保留其 schemaSummary 中全部既有属性不删改，仅单调新增所需属性）。
 
-""" + SHARED_ENUM_SCHEMA_GUIDANCE,
+""" + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 }
 
 
