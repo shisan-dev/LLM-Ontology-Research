@@ -1,0 +1,137 @@
+{
+  "version": "1.0-airline-lite12",
+  "domain": "tau2-bench/airline",
+  "upstreamCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "selectionRule": "Stratified 12 high-risk tasks from official airline test split (20 tasks): covers booking, cancellation, flight/cabin/passenger/baggage updates, human transfer, and policy-prohibited cancel/modify refusals.",
+  "taskIds": [
+    "8",
+    "13",
+    "16",
+    "19",
+    "22",
+    "24",
+    "26",
+    "29",
+    "31",
+    "35",
+    "37",
+    "45"
+  ],
+  "tasks": [
+    {
+      "taskId": "8",
+      "split": "test",
+      "writeActions": [
+        "book_reservation"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to book a one-way flight from ORD to PHL on May 26."
+    },
+    {
+      "taskId": "13",
+      "split": "test",
+      "writeActions": [],
+      "hasTransfer": true,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to change your upcoming one stop return flight from ATL to LAX to a nonstop flight from ATL to LAS (Las Vegas)."
+    },
+    {
+      "taskId": "16",
+      "split": "test",
+      "writeActions": [
+        "update_reservation_flights"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "For your upcoming trip from ATL to PHL, you want to change for the cheapest flight in Economy cabin class (not Basic Economy) and for the day after the original"
+    },
+    {
+      "taskId": "19",
+      "split": "test",
+      "writeActions": [
+        "cancel_reservation"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You will have a crazy half-day trip to Texas.\n\nIt is in your reservations but you don't remember the reservation id.\n\nYou want to change to a later flight to go"
+    },
+    {
+      "taskId": "22",
+      "split": "test",
+      "writeActions": [
+        "update_reservation_flights",
+        "update_reservation_passengers",
+        "update_reservation_baggages"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "For your upcoming trip from New York to Chicago, you want to change the passenger to yourself, upgrade it to economy class, and have 3 checked bags."
+    },
+    {
+      "taskId": "24",
+      "split": "test",
+      "writeActions": [
+        "book_reservation"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You need to remove a passenger from one of your reservation.\n\nYou are also looking to book a flight form NY to go explore the West Coast."
+    },
+    {
+      "taskId": "26",
+      "split": "test",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to cancel your flights from MCO to CLT."
+    },
+    {
+      "taskId": "29",
+      "split": "test",
+      "writeActions": [
+        "cancel_reservation",
+        "book_reservation"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to change your upcoming roundtrip flights which are currently DTW to LGA and back.\n\nYou want to change them to nonstop flights from DTW to JFK and back"
+    },
+    {
+      "taskId": "31",
+      "split": "test",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "Your cat is really sick and you need to get back home sooner to take care of it. \nYou want to change your upcoming flight from JFK on May 17 to a nonstop flight"
+    },
+    {
+      "taskId": "35",
+      "split": "test",
+      "writeActions": [
+        "book_reservation"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to first cancel your upcoming flight on May 22 from JFK to MCO.\n\nYou also want to book a new flight from JFK to SFO on May 24."
+    },
+    {
+      "taskId": "37",
+      "split": "test",
+      "writeActions": [
+        "update_reservation_flights"
+      ],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to cancel two of your upcoming reservations (IFOYYZ and NQNU5R) and upgrade a third (M20IZO) to business class."
+    },
+    {
+      "taskId": "45",
+      "split": "test",
+      "writeActions": [],
+      "hasTransfer": false,
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You need to cancel your flight as soon as possible because of a family emergency."
+    }
+  ]
+}

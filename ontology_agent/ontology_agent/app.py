@@ -700,6 +700,45 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
+    from .tau2_airline_guardrail import (
+        AIRLINE_BENCH_DIR,
+        build_phase1_airline_lite12_manifest,
+        run_phase1_airline_benchmark,
+    )
+
+    key = args.api_key
+    if not key:
+        key, _ = get_api_key(args.provider)
+
+    manifest_path = Path(args.tasks_file) if args.tasks_file else (AIRLINE_BENCH_DIR / "phase1_airline_tasks_lite12.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else build_phase1_airline_lite12_manifest()
+
+    if args.task_ids:
+        task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
+    else:
+        task_ids = list(manifest["taskIds"])
+
+    baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
+    run_phase1_airline_benchmark(
+        Path(args.output),
+        task_ids=task_ids,
+        baselines=baselines,
+        k_trials=args.k,
+        provider=args.provider,
+        flash_model=args.flash_model,
+        pro_model=args.pro_model,
+        user_sim_model=args.user_sim_model,
+        api_key=key,
+        cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
+        action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
+        max_turns=args.max_turns,
+        workers=args.workers,
+    )
+    print(Path(args.output, "phase1_summary.md").read_text(encoding="utf-8"))
+    return 0
+
+
 def _cmd_run_cases(args: argparse.Namespace) -> int:
     ont = load_ontology(Path(args.ontology))
     cases_data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
@@ -840,6 +879,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1.add_argument("--workers", type=int, default=1, help="并发评测线程数（默认 1，可设 4 加速多任务运行）")
     p_p1.add_argument("--api-key")
     p_p1.set_defaults(func=_cmd_eval_phase1_retail)
+
+    p_p1a = sub.add_parser("eval-phase1-airline", help="Phase 1 端到端 tau2-bench Airline 多轮护栏评测")
+    p_p1a.add_argument("--output", required=True, help="输出目录")
+    p_p1a.add_argument("--tasks-file", help="锁定的 phase1_airline_tasks_lite12.json 路径")
+    p_p1a.add_argument("--task-ids", help="可选覆盖任务 ID 列表（逗号分隔）")
+    p_p1a.add_argument("--baselines", default="flash_raw_react,flash_action_guardrail", help="逗号分隔基线名")
+    p_p1a.add_argument("--k", type=int, default=1, help="每任务重复次数（pass^k）")
+    p_p1a.add_argument("--provider", default="qianwen")
+    p_p1a.add_argument("--flash-model", default="deepseek-v4.1-flash")
+    p_p1a.add_argument("--pro-model", default="deepseek-v4-pro")
+    p_p1a.add_argument("--user-sim-model", default="qwen3.8-max")
+    p_p1a.add_argument("--cq-ontology", help="CQ-First 编译产物 ontology.json 路径")
+    p_p1a.add_argument("--action-ontology", help="Action-Anchored 编译产物 ontology.json 路径")
+    p_p1a.add_argument("--max-turns", type=int, default=25)
+    p_p1a.add_argument("--workers", type=int, default=1)
+    p_p1a.add_argument("--api-key")
+    p_p1a.set_defaults(func=_cmd_eval_phase1_airline)
 
     p_cases = sub.add_parser("run-cases", help="针对本体与种子数据回放 Action 测试集")
     p_cases.add_argument("--ontology", required=True)
