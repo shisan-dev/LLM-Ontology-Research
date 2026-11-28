@@ -14,6 +14,10 @@ from .verb_builder import (
     compute_schema_compactness,
     run_verb_build,
 )
+from .tau2_guardrail import (
+    build_phase1_retail_task_manifest,
+    run_phase1_retail_benchmark,
+)
 from .llm import DEFAULT_MODEL, DEFAULT_PROVIDER, FakeLLM, LLMClient, LLMError, get_api_key, get_paths, read_prefs
 from .runtime import ActionExecutor, Actor, DataSourceBinding, ObjectStore, SessionContext
 from .schema import OntologyValidationError, load_ontology, ontology_to_data
@@ -666,6 +670,35 @@ def _cmd_compare_phase0(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
+    manifest_path = Path(args.tasks_file) if args.tasks_file else (BENCHMARKS_DIR / "tau_retail" / "phase1_retail_tasks.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    task_ids = list(manifest["smokeTaskIds"]) if args.smoke else list(manifest["taskIds"])
+    if args.task_ids:
+        task_ids = [x.strip() for x in args.task_ids.split(",") if x.strip()]
+    baselines = [x.strip() for x in args.baselines.split(",") if x.strip()]
+    provider = args.provider or DEFAULT_PROVIDER
+    key = args.api_key
+    if not key:
+        key, _ = get_api_key(provider)
+    run_phase1_retail_benchmark(
+        Path(args.output),
+        task_ids=task_ids,
+        baselines=baselines,
+        k_trials=args.k,
+        provider=provider,
+        flash_model=args.flash_model,
+        pro_model=args.pro_model,
+        user_sim_model=args.user_sim_model,
+        api_key=key,
+        cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
+        action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
+        max_turns=args.max_turns,
+    )
+    print(Path(args.output, "phase1_summary.md").read_text(encoding="utf-8"))
+    return 0
+
+
 def _cmd_run_cases(args: argparse.Namespace) -> int:
     ont = load_ontology(Path(args.ontology))
     cases_data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
@@ -788,6 +821,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--api-key")
     p_cmp.add_argument("--no-cache", action="store_true")
     p_cmp.set_defaults(func=_cmd_compare_phase0)
+
+    p_p1 = sub.add_parser("eval-phase1-retail", help="Phase 1 端到端 tau2-bench Retail 多轮护栏评测")
+    p_p1.add_argument("--output", required=True, help="输出目录")
+    p_p1.add_argument("--tasks-file", help="锁定的 phase1_retail_tasks.json 路径")
+    p_p1.add_argument("--smoke", action="store_true", help="仅跑 3 条代表性烟测任务")
+    p_p1.add_argument("--task-ids", help="可选覆盖任务 ID 列表（逗号分隔）")
+    p_p1.add_argument("--baselines", default="flash_raw_react,flash_action_guardrail", help="逗号分隔基线名")
+    p_p1.add_argument("--k", type=int, default=1, help="每任务重复次数（pass^k）")
+    p_p1.add_argument("--provider", default="qianwen")
+    p_p1.add_argument("--flash-model", default="deepseek-v4.1-flash")
+    p_p1.add_argument("--pro-model", default="deepseek-v4-pro")
+    p_p1.add_argument("--user-sim-model", default="qwen3.8-max")
+    p_p1.add_argument("--cq-ontology", help="CQ-First 编译产物 ontology.json 路径")
+    p_p1.add_argument("--action-ontology", help="Action-Anchored 编译产物 ontology.json 路径")
+    p_p1.add_argument("--max-turns", type=int, default=25)
+    p_p1.add_argument("--api-key")
+    p_p1.set_defaults(func=_cmd_eval_phase1_retail)
 
     p_cases = sub.add_parser("run-cases", help="针对本体与种子数据回放 Action 测试集")
     p_cases.add_argument("--ontology", required=True)

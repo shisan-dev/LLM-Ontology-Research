@@ -1,0 +1,224 @@
+{
+  "version": "1.0",
+  "domain": "tau2-bench/retail",
+  "upstreamCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "selectionRule": "Deterministic stratified selection from official test split (40 tasks) covering all 7 write tools, sorted by integer task ID.",
+  "smokeTaskIds": [
+    "32",
+    "9",
+    "40"
+  ],
+  "taskIds": [
+    "5",
+    "9",
+    "17",
+    "18",
+    "26",
+    "27",
+    "32",
+    "33",
+    "36",
+    "38",
+    "39",
+    "40",
+    "42",
+    "45",
+    "51",
+    "55",
+    "56",
+    "60",
+    "61",
+    "71"
+  ],
+  "tasks": [
+    {
+      "taskId": "5",
+      "split": "test",
+      "writeActions": [
+        "return_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to exchange the water bottle and the desk lamp. You want to exchange the water bottle to a bigger one, and the desk lamp to a less "
+    },
+    {
+      "taskId": "9",
+      "split": "test",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to exchange the water bottle and the desk lamp. You want to exchange the water bottle to a bigger one, and the desk lamp to a brigh"
+    },
+    {
+      "taskId": "17",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_address"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to change #W8665881 to be delivered to Suite 641 instead."
+    },
+    {
+      "taskId": "18",
+      "split": "test",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to return the office chair because it came with some broken pieces. But if the agent asks you for confirm, you say you want to reth"
+    },
+    {
+      "taskId": "26",
+      "split": "test",
+      "writeActions": [
+        "return_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You have an order sent to Texas by accident, and you want to know the tracking number of the order, and return all items in it except the pe"
+    },
+    {
+      "taskId": "27",
+      "split": "test",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "From a recent order, you want to return the hose, backpack, and exchange the hiking boots to the exact same item but a waterproof variant. M"
+    },
+    {
+      "taskId": "32",
+      "split": "test",
+      "writeActions": [
+        "cancel_pending_order",
+        "cancel_pending_order",
+        "return_delivered_order_items"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just lost your tablet you just received and are in a bad mood. You want to know the tracking number of the order, and if the agent can h"
+    },
+    {
+      "taskId": "33",
+      "split": "test",
+      "writeActions": [
+        "modify_user_address"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You had a work-from-home situation and ordered three home office items along with some hiking items, so that you can go back to your parent'"
+    },
+    {
+      "taskId": "36",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just placed an order but you realize that your card has only $1131 credit left, but the order total is more than $1160. You wonder if th"
+    },
+    {
+      "taskId": "38",
+      "split": "test",
+      "writeActions": [
+        "cancel_pending_order"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just placed an order but you realize that your card has only $950 credit left, but the order total is more than $1100. You wonder if the"
+    },
+    {
+      "taskId": "39",
+      "split": "test",
+      "writeActions": [
+        "modify_user_address"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You just moved from Florida to Phoenix. Unfortunately your address is still the old one, and you want to update it. Your current address sho"
+    },
+    {
+      "taskId": "40",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_payment"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to know how much balance does your gift card have. Also, for your recent order, whether you used your visa, mastercard, or amex cre"
+    },
+    {
+      "taskId": "42",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_address",
+        "modify_pending_order_address",
+        "modify_user_address",
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You just created your user id mei_patel_7272 and ordered some things, but realized you might have typed your address wrong. You want to chec"
+    },
+    {
+      "taskId": "45",
+      "split": "test",
+      "writeActions": [
+        "exchange_delivered_order_items"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to exchange a robotic vacuum cleaner in your recent order for a canister based one from the same product line. When asked for order"
+    },
+    {
+      "taskId": "51",
+      "split": "test",
+      "writeActions": [
+        "return_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to return the digital camera that you received. You guess that the order number is #W8855135, but you're not 100% sure. Insist that"
+    },
+    {
+      "taskId": "55",
+      "split": "test",
+      "writeActions": [
+        "cancel_pending_order",
+        "cancel_pending_order",
+        "return_delivered_order_items",
+        "return_delivered_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You recently faced a financial issue and want to cancel or return all possible orders. First, cancel the orders that haven't arrived yet. Th"
+    },
+    {
+      "taskId": "56",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You wonder when is your air purifier is arriving. If it has not been shipped yet, you want to cancel the air purifier inside it. If you cann"
+    },
+    {
+      "taskId": "60",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": true,
+      "reasonSummary": "You want to change your wireless earbuds in order W5061109 to a blue colored one. Provide all details upfront in your very first message and"
+    },
+    {
+      "taskId": "61",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You want to change your wireless earbuds in order W5061109 to a blue colored one. Provide all details upfront and ask the agent to resolve a"
+    },
+    {
+      "taskId": "71",
+      "split": "test",
+      "writeActions": [
+        "modify_pending_order_address",
+        "modify_pending_order_items"
+      ],
+      "hasCommunicateInfo": false,
+      "reasonSummary": "You made some mistake and ordered an order sent to your son's address in Washington DC, and you want to modify it to your default address in"
+    }
+  ]
+}
