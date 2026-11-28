@@ -726,6 +726,11 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
         task_ids = list(manifest["taskIds"])
 
     baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
+    custom_tasks = (
+        {str(t["id"]): t for t in manifest["customTasks"]}
+        if isinstance(manifest.get("customTasks"), list)
+        else None
+    )
     run_phase1_airline_benchmark(
         Path(args.output),
         task_ids=task_ids,
@@ -738,6 +743,7 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
         api_key=key,
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
+        custom_tasks=custom_tasks,
         max_turns=args.max_turns,
         workers=args.workers,
     )

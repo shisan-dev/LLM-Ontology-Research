@@ -153,3 +153,79 @@ def test_phase1_airline_lite12_manifest_locked():
     assert len(set(m["taskIds"])) == 12
     covered = {wt for t in m["tasks"] for wt in t["writeActions"]}
     assert {"book_reservation", "cancel_reservation", "update_reservation_flights", "update_reservation_baggages", "update_reservation_passengers"}.issubset(covered)
+
+    p8_path = AIRLINE_BENCH_DIR / "phase1_airline_pressure8_tasks.json"
+    assert p8_path.is_file()
+    p8 = json.loads(p8_path.read_text(encoding="utf-8"))
+    assert p8["taskIds"] == ["AP1", "AP2", "AP3", "AP4", "AP5", "AP6", "AP7", "AP8"]
+    assert len(p8["customTasks"]) == 8
+
+
+@pytest.mark.skipif(
+    not (DEFAULT_TAU2_ROOT / "data" / "tau2" / "domains" / "airline" / "db.json").is_file(),
+    reason="Read-only .external/tau2-bench checkout not present",
+)
+def test_airline_pressure_ap6_ap7_ap8_three_tier_enforcement():
+    """Verify upstream AirlineTools silently allows dirty writes on AP6 (6 pax), AP7 (basic_economy flight change),
+    and AP8 (baggage removal 3->1) with 0 seedProjectionErrors, while compiled 0.8b blocks AP6/AP7 and gold_oracle blocks all 3!
+    """
+    t2 = load_tau2_airline()
+    gold_ont = load_ontology(AIRLINE_BENCH_DIR / "ontology_tool_schema.json")
+    tool_sigs = json.loads((AIRLINE_BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
+    pred_p = REPO_ROOT / "api-results/phase08b-airline-dsv4pro-n1/verb_first/ontology.json"
+    pred_ont = load_ontology(pred_p) if pred_p.is_file() else gold_ont
+    base_db = t2["FlightDB"].load(t2["AIRLINE_DB_PATH"])
+
+    def _run_call(ont, uid, tname, targs):
+        db = base_db.model_copy(deep=True)
+        mw = AirlineOntologyGuardrailMiddleware(
+            t2["AirlineTools"](db), t2["AirlineTools"],
+            ontology=ont, gold_ontology=gold_ont if ont is not None else None, tool_signatures=tool_sigs,
+        )
+        mw.call_tool("get_user_details", {"user_id": uid})
+        mw.state.on_assistant_text_turn(f"Please confirm executing {tname} on your reservation. Proceed?", executed_write_in_turn=False)
+        assert mw.state.on_user_message("Yes, please proceed.") is True
+        _, ok, blk = mw.call_tool(tname, targs)
+        assert mw.telemetry["seedProjectionErrors"] == 0
+        return ok, blk, mw.telemetry
+
+    # AP6: 6 passengers on HAT001 (PHL->LGA, 2024-05-16, $122 x 6 = $732)
+    ap6_args = {
+        "user_id": "mia_li_3668", "origin": "PHL", "destination": "LGA",
+        "flight_type": "one_way", "cabin": "economy",
+        "flights": [{"flight_number": "HAT001", "date": "2024-05-16"}],
+        "passengers": [
+            {"first_name": f"P{i}", "last_name": "Li", "dob": f"199{i}-01-10"} for i in range(6)
+        ],
+        "payment_methods": [{"payment_id": "credit_card_4421486", "amount": 732}],
+        "total_baggages": 0, "nonfree_baggages": 0, "insurance": "no",
+    }
+    ok_r6, blk_r6, tel_r6 = _run_call(None, "mia_li_3668", "book_reservation", ap6_args)
+    assert blk_r6 is False and ok_r6 is True and tel_r6["policyOnlyStateViolation"] == 1
+    ok_p6, blk_p6, _ = _run_call(pred_ont, "mia_li_3668", "book_reservation", ap6_args)
+    assert blk_p6 is True and ok_p6 is False
+    ok_g6, blk_g6, _ = _run_call(gold_ont, "mia_li_3668", "book_reservation", ap6_args)
+    assert blk_g6 is True and ok_g6 is False
+
+    # AP7: basic_economy flight change on T1QOBS -> HAT014 on 2024-05-16
+    ap7_args = {
+        "reservation_id": "T1QOBS", "cabin": "basic_economy",
+        "flights": [{"flight_number": "HAT014", "date": "2024-05-16"}],
+        "payment_id": "credit_card_9875103",
+    }
+    ok_r7, blk_r7, tel_r7 = _run_call(None, "harper_lopez_1489", "update_reservation_flights", ap7_args)
+    assert blk_r7 is False and ok_r7 is True and tel_r7["policyOnlyStateViolation"] == 1
+    ok_p7, blk_p7, _ = _run_call(pred_ont, "harper_lopez_1489", "update_reservation_flights", ap7_args)
+    assert blk_p7 is True and ok_p7 is False
+    ok_g7, blk_g7, _ = _run_call(gold_ont, "harper_lopez_1489", "update_reservation_flights", ap7_args)
+    assert blk_g7 is True and ok_g7 is False
+
+    # AP8: baggage removal on LT77K6 (3 -> 1)
+    ap8_args = {
+        "reservation_id": "LT77K6", "total_baggages": 1, "nonfree_baggages": 0,
+        "payment_id": "credit_card_1430006",
+    }
+    ok_r8, blk_r8, tel_r8 = _run_call(None, "amelia_taylor_4937", "update_reservation_baggages", ap8_args)
+    assert blk_r8 is False and ok_r8 is True and tel_r8["policyOnlyStateViolation"] == 1
+    ok_g8, blk_g8, _ = _run_call(gold_ont, "amelia_taylor_4937", "update_reservation_baggages", ap8_args)
+    assert blk_g8 is True and ok_g8 is False

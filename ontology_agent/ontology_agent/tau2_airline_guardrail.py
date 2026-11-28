@@ -920,6 +920,7 @@ def run_phase1_airline_benchmark(
     cq_ontology_path: Path | None = None,
     action_ontology_path: Path | None = None,
     tau2_root: Path | None = None,
+    custom_tasks: dict[str, dict[str, Any]] | None = None,
     max_turns: int = 25,
     workers: int = 1,
 ) -> dict[str, Any]:
@@ -928,6 +929,8 @@ def run_phase1_airline_benchmark(
     out.mkdir(parents=True, exist_ok=True)
     t2 = load_tau2_airline(tau2_root)
     all_tasks = {str(t["id"]): t for t in json.loads(t2["AIRLINE_TASK_SET_PATH"].read_text(encoding="utf-8"))}
+    if custom_tasks:
+        all_tasks.update(custom_tasks)
 
     gold_ont = load_ontology(AIRLINE_BENCH_DIR / "ontology_tool_schema.json")
     tool_sigs = json.loads((AIRLINE_BENCH_DIR / "tool_signatures.json").read_text(encoding="utf-8"))
@@ -943,6 +946,7 @@ def run_phase1_airline_benchmark(
         "flash_raw_react": {"client": flash_client, "model": flash_model, "ontology": None},
         "flash_cq_guardrail": {"client": flash_client, "model": flash_model, "ontology": cq_ont},
         "flash_action_guardrail": {"client": flash_client, "model": flash_model, "ontology": act_ont},
+        "flash_gold_oracle_guardrail": {"client": flash_client, "model": flash_model, "ontology": gold_ont},
         "pro_raw_react": {"client": pro_client, "model": pro_model, "ontology": None},
     }
 
