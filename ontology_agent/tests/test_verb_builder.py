@@ -2285,6 +2285,91 @@ def test_phase08d_repair_prompt_guidance_and_list_path_error_hint():
     assert msg.count('{"agg": "count"') == 2
 
 
+def test_phase08e_monotonic_repair_preserves_existing_property_metadata():
+    """Phase 0.8e unit test: when a 04-repair patch includes an existing ObjectType with
+    altered/omitted metadata on existing properties PLUS 1 newly added property,
+    merge_monotonic_repair_patch preserves all existing metadata verbatim and
+    accept_monotonic_repair returns (True, True).
+    """
+    from ontology_agent.builder import accept_monotonic_repair, merge_monotonic_repair_patch
+
+    base_ont = ontology_from_data({
+        "apiName": "fleet-repair",
+        "displayName": "车队维修本体",
+        "objectTypes": [{
+            "apiName": "Vehicle",
+            "displayName": "原始车辆名称",
+            "primaryKey": "vehicleId",
+            "titleProperty": "vehicleId",
+            "evidenceItems": [{"quote": "S1 text", "evidenceIds": ["S1"]}],
+            "properties": {
+                "vehicleId": {
+                    "displayName": "原始车号",
+                    "dataType": "string",
+                    "required": True,
+                    "evidenceItems": [{"quote": "S1 text", "evidenceIds": ["S1"]}],
+                },
+                "status": {
+                    "displayName": "原始状态",
+                    "dataType": "string",
+                    "required": True,
+                    "evidenceItems": [{"quote": "S1 text", "evidenceIds": ["S1"]}],
+                },
+            },
+        }],
+        "actionTypes": [{
+            "apiName": "dispatch-vehicle",
+            "displayName": "派车",
+            "parameters": {"vehicle": {"displayName": "车辆", "dataType": "objectReference<Vehicle>"}},
+            "submissionCriteria": [],
+            "rules": [{"type": "modify_object", "target": "param.vehicle", "propertyMappings": {"status": {"const": "BUSY"}}}],
+        }],
+    }, check=True)
+
+    # Patch re-emits Vehicle with changed displayName / omitted evidenceItems on existing props + adds 1 new prop
+    patch = {
+        "objectTypes": [{
+            "apiName": "Vehicle",
+            "displayName": "模型改写的名称",
+            "primaryKey": "vehicleId",
+            "titleProperty": "vehicleId",
+            "properties": {
+                "vehicleId": {"displayName": "改写车号", "dataType": "string", "required": True},
+                "status": {"displayName": "改写状态", "dataType": "string", "required": True},
+                "inspected": {"displayName": "已年检", "dataType": "boolean", "required": False},
+            },
+        }],
+        "actionTypes": [{
+            "apiName": "dispatch-vehicle",
+            "displayName": "派车",
+            "parameters": {"vehicle": {"displayName": "车辆", "dataType": "objectReference<Vehicle>"}},
+            "submissionCriteria": [{
+                "criterionId": "vehicleInspected",
+                "failureMessage": "需已年检",
+                "condition": {"left": "param.vehicle.inspected", "op": "eq", "right": {"const": True}},
+            }],
+            "rules": [{"type": "modify_object", "target": "param.vehicle", "propertyMappings": {"status": {"const": "BUSY"}}}],
+        }],
+    }
+    merged_data = merge_monotonic_repair_patch(base_ont, patch)
+    cand_ont = ontology_from_data(merged_data, check=True)
+    veh = cand_ont.object_type("Vehicle")
+    assert veh.display_name == "原始车辆名称"
+    assert veh.properties["vehicleId"].display_name == "原始车号"
+    assert veh.properties["vehicleId"].evidence_items[0].evidence_ids == ["S1"]
+    assert "inspected" in veh.properties
+
+    accepted, preserved = accept_monotonic_repair(
+        base_ont,
+        ["动作 dispatch-vehicle 缺少形式化提交条件 vehicleInspected"],
+        cand_ont,
+        [],
+    )
+    assert accepted is True
+    assert preserved is True
+
+
+
 
 
 

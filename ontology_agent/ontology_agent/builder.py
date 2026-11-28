@@ -960,14 +960,13 @@ def merge_monotonic_repair_patch(base_ont: Ontology, patch_raw: Any) -> dict[str
             if ek in index_by_key:
                 if field == "objectTypes":
                     old_ot = base_list[index_by_key[ek]]
-                    merged_ot = dict(entry)
+                    merged_ot = copy.deepcopy(old_ot)
                     if isinstance(old_ot.get("properties"), dict) and isinstance(entry.get("properties"), dict):
-                        merged_props = dict(old_ot["properties"])
-                        merged_props.update(entry["properties"])
+                        merged_props = copy.deepcopy(old_ot["properties"])
+                        for pname, pdef in entry["properties"].items():
+                            if pname not in merged_props:
+                                merged_props[pname] = pdef
                         merged_ot["properties"] = merged_props
-                    if "evidenceItems" not in merged_ot and "evidenceIds" not in merged_ot and "evidence_ids" not in merged_ot:
-                        if "evidenceItems" in old_ot:
-                            merged_ot["evidenceItems"] = old_ot["evidenceItems"]
                     base_list[index_by_key[ek]] = merged_ot
                 else:
                     base_list[index_by_key[ek]] = entry
