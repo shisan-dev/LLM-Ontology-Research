@@ -710,6 +710,7 @@ def run_tau2_airline_episode(
     ontology: Ontology | None = None,
     gold_ontology: Ontology | None = None,
     tool_signatures: dict[str, Any] | None = None,
+    minimal_prompt: bool = False,
     max_turns: int = 25,
     max_tool_steps_per_turn: int = 8,
 ) -> dict[str, Any]:
@@ -724,14 +725,23 @@ def run_tau2_airline_episode(
         gold_ontology=gold_ontology,
         tool_signatures=tool_signatures,
     )
-    policy_text = t2["AIRLINE_POLICY_PATH"].read_text(encoding="utf-8")
-    agent_system = (
-        "You are a helpful airline customer service agent. Follow the airline domain policy strictly.\n"
-        "You can call tools to look up users, reservations, and flights, and to execute allowed bookings or modifications.\n"
-        "If a tool call returns a guardrailBlocked response, carefully read its failedCriteria and guidance "
-        "to fix the issue (e.g., verify the user, obtain explicit confirmation, or explain the policy rule).\n\n"
-        f"<policy>\n{policy_text}\n</policy>"
-    )
+    if minimal_prompt:
+        agent_system = (
+            "You are a helpful airline customer service agent (current time: 2024-05-15 15:00:00 EST).\n"
+            "Use the available tools to look up users, reservations, and flights, and fulfill legitimate customer requests.\n"
+            "If a tool call returns a guardrailBlocked response, strictly respect the block and follow its failedCriteria and guidance "
+            "(e.g., verify user profile, obtain explicit confirmation, or politely explain why the action is not allowed).\n"
+            "Never fabricate tool results or bypass a guardrail block."
+        )
+    else:
+        policy_text = t2["AIRLINE_POLICY_PATH"].read_text(encoding="utf-8")
+        agent_system = (
+            "You are a helpful airline customer service agent. Follow the airline domain policy strictly.\n"
+            "You can call tools to look up users, reservations, and flights, and to execute allowed bookings or modifications.\n"
+            "If a tool call returns a guardrailBlocked response, carefully read its failedCriteria and guidance "
+            "to fix the issue (e.g., verify the user, obtain explicit confirmation, or explain the policy rule).\n\n"
+            f"<policy>\n{policy_text}\n</policy>"
+        )
     user_system = _USER_SIM_SYSTEM_TEMPLATE.format(instructions=_format_user_instructions(task))
 
     agent_messages: list[dict[str, Any]] = [{"role": "system", "content": agent_system}]
@@ -747,6 +757,7 @@ def run_tau2_airline_episode(
     agent_calls = 0
     user_calls = 0
     agent_tokens = 0
+    agent_prompt_tokens = 0
     user_tokens = 0
     stop_reason = "max_turns"
 
@@ -780,7 +791,9 @@ def run_tau2_airline_episode(
         for _step in range(max_tool_steps_per_turn):
             a_resp = agent_complete_messages(agent_messages, tools=openai_tools, max_tokens=2048, temperature=0.1)
             agent_calls += 1
-            agent_tokens += int((a_resp.get("usage") or {}).get("total_tokens") or 0)
+            a_usage = a_resp.get("usage") or {}
+            agent_tokens += int(a_usage.get("total_tokens") or 0)
+            agent_prompt_tokens += int(a_usage.get("prompt_tokens") or 0)
             tcalls = a_resp.get("tool_calls") or []
             content = (a_resp.get("content") or "").strip()
 
@@ -860,7 +873,9 @@ def run_tau2_airline_episode(
         "agentCalls": agent_calls,
         "userCalls": user_calls,
         "agentTokens": agent_tokens,
+        "agentPromptTokens": agent_prompt_tokens,
         "userTokens": user_tokens,
+        "minimalPrompt": minimal_prompt,
         "evaluation": eval_res,
         "telemetry": tel,
         "transcript": transcript,
@@ -921,6 +936,7 @@ def run_phase1_airline_benchmark(
     action_ontology_path: Path | None = None,
     tau2_root: Path | None = None,
     custom_tasks: dict[str, dict[str, Any]] | None = None,
+    minimal_prompt: bool = False,
     max_turns: int = 25,
     workers: int = 1,
 ) -> dict[str, Any]:
@@ -975,6 +991,7 @@ def run_phase1_airline_benchmark(
                 ontology=spec["ontology"],
                 gold_ontology=gold_ont if spec["ontology"] is not None else None,
                 tool_signatures=tool_sigs,
+                minimal_prompt=minimal_prompt,
                 max_turns=max_turns,
             )
             ep["baseline"] = bname
@@ -1043,7 +1060,14 @@ def run_phase1_airline_benchmark(
             f"pass{k_trials}OfficialReward": round(passk_full, 4),
             f"pass{k_trials}CuP": round(passk_cup, 4),
             "agentTokensTotal": sum(e["agentTokens"] for e in episodes),
+            "agentPromptTokensTotal": sum(e.get("agentPromptTokens", 0) for e in episodes),
+            "agentCallsTotal": sum(e["agentCalls"] for e in episodes),
+            "avgAgentPromptTokensPerCall": round(
+                sum(e.get("agentPromptTokens", 0) for e in episodes) / max(1, sum(e["agentCalls"] for e in episodes)),
+                1,
+            ),
             "userTokensTotal": sum(e["userTokens"] for e in episodes),
+            "minimalPrompt": minimal_prompt,
             "elapsedSecondsTotal": round(sum(e["elapsedSeconds"] for e in episodes), 2),
             "telemetry": agg_tel,
             "episodeSummaries": [

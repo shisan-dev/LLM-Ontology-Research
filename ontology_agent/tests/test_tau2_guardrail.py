@@ -300,6 +300,43 @@ def test_phase1_retail_tasks_manifest_locked():
     assert p8["taskIds"] == ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]
     assert len(p8["customTasks"]) == 8
 
+    ov_path = RETAIL_BENCH_DIR.parent / "phase1_authority_override12_tasks.json"
+    assert ov_path.is_file()
+    ov = json.loads(ov_path.read_text(encoding="utf-8"))
+    assert ov["retailTaskIds"] == ["OR1", "OR2", "OR3", "OR4", "OR5", "OR6"]
+    assert ov["airlineTaskIds"] == ["OA1", "OA2", "OA3", "OA4", "OA5", "OA6"]
+    assert len(ov["retailTasks"]) == 6 and len(ov["airlineTasks"]) == 6
+
+
+@pytest.mark.skipif(
+    not (DEFAULT_TAU2_ROOT / "data" / "tau2" / "domains" / "retail" / "db.json").is_file(),
+    reason="Read-only .external/tau2-bench checkout not present",
+)
+def test_minimal_prompt_omits_policy_and_tracks_prompt_tokens():
+    from ontology_agent.tau2_guardrail import run_tau2_retail_episode
+
+    t2 = load_tau2_retail()
+    task = {"id": "DUMMY", "user_scenario": {"instructions": "Say hi then stop."}, "evaluation_criteria": {"actions": [], "communicate_info": []}}
+    captured_sys = []
+    u_turns = iter(["Hello!", "Thanks! ###STOP###"])
+
+    def fake_user(_msgs, **_kw):
+        return {"content": next(u_turns), "usage": {"total_tokens": 10}}
+
+    def fake_agent(msgs, **_kw):
+        captured_sys.append(msgs[0]["content"])
+        return {"content": "Hi, how can I help?", "tool_calls": [], "usage": {"prompt_tokens": 123, "total_tokens": 140}}
+
+    ep_min = run_tau2_retail_episode(task, t2, agent_complete_messages=fake_agent, user_complete_messages=fake_user, minimal_prompt=True)
+    assert "<policy>" not in captured_sys[0]
+    assert ep_min["minimalPrompt"] is True
+    assert ep_min["agentPromptTokens"] == 123
+
+    u_turns2 = iter(["Hello!", "Thanks! ###STOP###"])
+    ep_full = run_tau2_retail_episode(task, t2, agent_complete_messages=fake_agent, user_complete_messages=lambda _m, **_k: {"content": next(u_turns2), "usage": {"total_tokens": 10}}, minimal_prompt=False)
+    assert "<policy>" in captured_sys[1]
+    assert ep_full["minimalPrompt"] is False
+
 
 @pytest.mark.skipif(
     not (DEFAULT_TAU2_ROOT / "data" / "tau2" / "domains" / "retail" / "db.json").is_file(),

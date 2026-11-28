@@ -673,7 +673,12 @@ def _cmd_compare_phase0(args: argparse.Namespace) -> int:
 def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
     manifest_path = Path(args.tasks_file) if args.tasks_file else (BENCHMARKS_DIR / "tau_retail" / "phase1_retail_tasks.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    task_ids = list(manifest["smokeTaskIds"]) if args.smoke else list(manifest["taskIds"])
+    if args.smoke:
+        task_ids = list(manifest["smokeTaskIds"])
+    elif "retailTaskIds" in manifest:
+        task_ids = list(manifest["retailTaskIds"])
+    else:
+        task_ids = list(manifest["taskIds"])
     if args.task_ids:
         task_ids = [x.strip() for x in args.task_ids.split(",") if x.strip()]
     baselines = [x.strip() for x in args.baselines.split(",") if x.strip()]
@@ -681,11 +686,8 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
     key = args.api_key
     if not key:
         key, _ = get_api_key(provider)
-    custom_tasks = (
-        {str(t["id"]): t for t in manifest["customTasks"]}
-        if isinstance(manifest.get("customTasks"), list)
-        else None
-    )
+    raw_custom = manifest.get("customTasks") or manifest.get("retailTasks")
+    custom_tasks = {str(t["id"]): t for t in raw_custom} if isinstance(raw_custom, list) else None
     run_phase1_retail_benchmark(
         Path(args.output),
         task_ids=task_ids,
@@ -699,6 +701,7 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
         custom_tasks=custom_tasks,
+        minimal_prompt=bool(args.minimal_prompt),
         max_turns=args.max_turns,
         workers=args.workers,
     )
@@ -722,15 +725,14 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
 
     if args.task_ids:
         task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
+    elif "airlineTaskIds" in manifest:
+        task_ids = list(manifest["airlineTaskIds"])
     else:
         task_ids = list(manifest["taskIds"])
 
     baselines = [b.strip() for b in args.baselines.split(",") if b.strip()]
-    custom_tasks = (
-        {str(t["id"]): t for t in manifest["customTasks"]}
-        if isinstance(manifest.get("customTasks"), list)
-        else None
-    )
+    raw_custom = manifest.get("customTasks") or manifest.get("airlineTasks")
+    custom_tasks = {str(t["id"]): t for t in raw_custom} if isinstance(raw_custom, list) else None
     run_phase1_airline_benchmark(
         Path(args.output),
         task_ids=task_ids,
@@ -744,6 +746,7 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
         custom_tasks=custom_tasks,
+        minimal_prompt=bool(args.minimal_prompt),
         max_turns=args.max_turns,
         workers=args.workers,
     )
@@ -887,6 +890,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1.add_argument("--user-sim-model", default="qwen3.8-max")
     p_p1.add_argument("--cq-ontology", help="CQ-First 编译产物 ontology.json 路径")
     p_p1.add_argument("--action-ontology", help="Action-Anchored 编译产物 ontology.json 路径")
+    p_p1.add_argument("--minimal-prompt", action="store_true", help="剥离系统提示词中的全文 SOP（测试外置本体护栏卸载能力）")
     p_p1.add_argument("--max-turns", type=int, default=25)
     p_p1.add_argument("--workers", type=int, default=1, help="并发评测线程数（默认 1，可设 4 加速多任务运行）")
     p_p1.add_argument("--api-key")
@@ -904,6 +908,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1a.add_argument("--user-sim-model", default="qwen3.8-max")
     p_p1a.add_argument("--cq-ontology", help="CQ-First 编译产物 ontology.json 路径")
     p_p1a.add_argument("--action-ontology", help="Action-Anchored 编译产物 ontology.json 路径")
+    p_p1a.add_argument("--minimal-prompt", action="store_true", help="剥离系统提示词中的全文 SOP（测试外置本体护栏卸载能力）")
     p_p1a.add_argument("--max-turns", type=int, default=25)
     p_p1a.add_argument("--workers", type=int, default=1)
     p_p1a.add_argument("--api-key")
