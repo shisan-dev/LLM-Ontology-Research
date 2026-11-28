@@ -95,8 +95,12 @@ def coerce_scalar(value: Any, scalar: str) -> Any:
             raise ValueError("期望整数，得到布尔值")
         if isinstance(value, int):
             return value
-        if isinstance(value, str) and re.fullmatch(r"-?\d+", value.strip()):
-            return int(value.strip())
+        if isinstance(value, str):
+            s = value.strip()
+            if re.fullmatch(r"-?\d+", s):
+                return int(s)
+            if re.fullmatch(r"-?\d+\.0+", s):
+                return int(s.split(".", 1)[0])
         if isinstance(value, float) and value.is_integer():
             return int(value)
         raise ValueError(f"期望整数，得到 {value!r}")

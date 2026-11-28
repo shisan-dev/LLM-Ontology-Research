@@ -1306,6 +1306,10 @@ def compare_build_paradigms(
                 }
                 if eval_pairs else None
             ),
+            "inlineMaterializationCount": sum(
+                int(r.get("constraints", {}).get("inlineMaterializationCount", 0))
+                for r in compiled
+            ),
             "totalCaseCount": compiled[0]["constraints"].get("totalCaseCount", 0) if compiled else 0,
             "positivePassRate": _pooled("positivePassRate", lambda r: r["constraints"].get("positivePassRate", 0.0)),
             "sessionProceduralRate": _pooled("sessionProceduralRate", lambda r: r["constraints"].get("sessionProceduralRate", 0.0)),
@@ -1523,6 +1527,7 @@ def compare_build_paradigms(
         "| :--- | :---: | :---: | :---: | :---: |",
         f"| **编译成功率 (Compile ↑)** | {cq_agg['compileSuccessRate']*100:.1f}% ({cq_agg['compiledRuns']}/{cq_agg['runs']}) | {verb_agg['compileSuccessRate']*100:.1f}% ({verb_agg['compiledRuns']}/{verb_agg['runs']}) | 100% | ≥ 67% |",
         f"| 可评测用例数 (Evaluable / Total) | {_fmt_stat(cq_agg['evaluableCaseCount'], pct=False)} / {cq_agg['totalCaseCount']} | {_fmt_stat(verb_agg['evaluableCaseCount'], pct=False)} / {verb_agg['totalCaseCount']} | {gold_eval_denom} | — |",
+        f"| 内联值对象临时物化次数 (`inlineMaterializationCount`) | {cq_agg.get('inlineMaterializationCount', 0)} | {verb_agg.get('inlineMaterializationCount', 0)} | 0 | — |",
         f"| 对象/属性冻结映射率 (OT / Prop) | {_fmt_stat(cq_agg['objectTypeMapRate'])} / {_fmt_stat(cq_agg['propertyMapRate'])} | {_fmt_stat(verb_agg['objectTypeMapRate'])} / {_fmt_stat(verb_agg['propertyMapRate'])} | 100% / 100% | — |",
         f"| LLM 调用次数 | {_fmt_stat(cq_agg['calls'], pct=False)} | {_fmt_stat(verb_agg['calls'], pct=False)} | — | — |",
         f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",

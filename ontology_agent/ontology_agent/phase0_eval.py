@@ -910,6 +910,11 @@ def evaluate_39_constraints_and_honesty(
     seed_errors_max = 0
     enum_collisions_seen: list[dict[str, Any]] = []
     false_block_criteria: set[tuple[str, str]] = set()
+    inline_materialization_total = 0
+    unmapped_inline_ots = (
+        {ot.api_name for ot in predicted.object_types}
+        - set((mapping.get("objectTypes") or {}).values())
+    )
 
     # Map actor roles if predicted uses a different single role name
     pred_role_ids = [r.role_id for r in predicted.roles]
@@ -938,8 +943,14 @@ def evaluate_39_constraints_and_honesty(
 
         if use_tool_wrapper:
             assert tool_signatures is not None
-            wrapper = ToolGuardrailWrapper(predicted, store, tool_signatures)
+            wrapper = ToolGuardrailWrapper(
+                predicted,
+                store,
+                tool_signatures,
+                unmapped_inline_object_types=unmapped_inline_ots,
+            )
             wres = wrapper.validate_tool_call(case["toolName"], case["toolArgs"], actor, session=session)
+            inline_materialization_total += int(wres.get("inlineMaterializationCount", 0))
             p_action = tool_to_pred_action.get(case["toolName"])
             failed_cids = list(wres.get("failedCriteria", []))
             if case["expectAllowed"] and not wres["allowed"] and p_action is not None:
@@ -1061,7 +1072,12 @@ def evaluate_39_constraints_and_honesty(
             actor_roles = [pred_role_ids[0]]
         actor = Actor(ccase["actor"]["id"], actor_roles)
         session = SessionContext.from_dict(ccase.get("session"))
-        wrapper = ToolGuardrailWrapper(predicted, store, tool_signatures)
+        wrapper = ToolGuardrailWrapper(
+            predicted,
+            store,
+            tool_signatures,
+            unmapped_inline_object_types=unmapped_inline_ots,
+        )
         wres = wrapper.validate_tool_call(ccase["toolName"], ccase["toolArgs"], actor, session=session)
         store.close()
         expected = bool(ccase["expectAllowed"])
@@ -1340,6 +1356,7 @@ def evaluate_39_constraints_and_honesty(
     return {
         "actionBindingMode": "exact_toolBinding" if use_tool_wrapper else "frozen_mapper",
         "seedLoadErrors": seed_errors_max,
+        "inlineMaterializationCount": inline_materialization_total,
         "totalCaseCount": len(case_results),
         "evaluableCaseCount": evaluable_cases,
         "enumCollisions": enum_collisions_seen,

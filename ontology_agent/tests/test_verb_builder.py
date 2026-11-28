@@ -1603,6 +1603,166 @@ def test_phase07_auxiliary_overly_strict_and_raw_paradigm_verdict(tmp_path):
     assert ev["constraints39"]["exclOverlyStrict"]["auxiliaryOnly"] is True
 
 
+def test_phase07_post_smoke_integral_zero_fraction_coercion():
+    """Problem B unit test: integer/long accepts zero-fractional decimal strings like '50.00'
+    while strictly rejecting non-zero fractions like '50.5' or booleans.
+    """
+    from ontology_agent.schema import coerce_scalar
+
+    for scalar in ("integer", "long"):
+        assert coerce_scalar("0.00", scalar) == 0
+        assert coerce_scalar("50.00", scalar) == 50
+        assert coerce_scalar("-200.0", scalar) == -200
+        assert coerce_scalar(" 42 ", scalar) == 42
+        assert isinstance(coerce_scalar("50.00", scalar), int)
+        for bad in ("50.5", "50.01", "0.1", "50.", ".0", True, False):
+            with pytest.raises(ValueError):
+                coerce_scalar(bad, scalar)
+
+
+def test_phase07_post_smoke_inline_value_object_materialization_and_guards():
+    """Problem A unit test (fictional conference domain — non-retail, non-airline):
+    1. Unmapped + empty-table inline value object materializes deterministically with neutral placeholders & count.
+    2. Gold-mapped ObjectType with missing PK STILL returns eval_tool_seed_error (never masked!).
+    3. Unmapped ObjectType whose table is NON-empty in store does NOT materialize.
+    4. Strict field matcher rejects fuzzy similarity.
+    """
+    from ontology_agent.runtime import Actor, ObjectStore, SessionContext
+    from ontology_agent.tool_guardrail import ToolGuardrailWrapper, match_inline_field_strict
+
+    # Strict field matcher checks (zero fuzzy matching)
+    assert match_inline_field_strict("first_name", ["firstName", "lastName"]) == "firstName"
+    assert match_inline_field_strict("name_first", ["firstName", "lastName"]) == "firstName"
+    assert match_inline_field_strict("dob", ["firstName", "dateOfBirth"]) is None
+    assert match_inline_field_strict("usr_nm", ["userName"]) is None
+
+    conf_sigs = {
+        "writeTools": [{
+            "name": "register_attendees",
+            "actionApiName": "register-attendees",
+            "parameters": [
+                {"name": "event_id", "type": "str"},
+                {
+                    "name": "attendees",
+                    "type": "List[AttendeeInput]",
+                    "itemFields": {"first_name": "str", "last_name": "str", "badge_code": "str"},
+                },
+            ],
+        }],
+    }
+    conf_ont = ontology_from_data({
+        "apiName": "conf-reg",
+        "displayName": "会议报名本体",
+        "objectTypes": [
+            {
+                "apiName": "ConferenceEvent",
+                "displayName": "会议",
+                "primaryKey": "eventId",
+                "titleProperty": "eventId",
+                "properties": {
+                    "eventId": {"displayName": "会议号", "dataType": "string", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+            {
+                "apiName": "Attendee",
+                "displayName": "参会者",
+                "primaryKey": "attendeeKey",
+                "titleProperty": "attendeeKey",
+                "properties": {
+                    "attendeeKey": {"displayName": "主键", "dataType": "string", "required": True},
+                    "firstName": {"displayName": "名", "dataType": "string", "required": True},
+                    "lastName": {"displayName": "姓", "dataType": "string", "required": True},
+                    "internalNote": {"displayName": "内部备注", "dataType": "string", "required": True},
+                },
+            },
+        ],
+        "actionTypes": [{
+            "apiName": "register-attendees",
+            "displayName": "报名参会",
+            "toolBinding": {
+                "toolName": "register_attendees",
+                "parameterBindings": {
+                    "event": "event_id",
+                    "attendee": {"toolParam": "attendees", "keyFields": ["first_name", "last_name"], "keySeparator": ":"},
+                },
+            },
+            "parameters": {
+                "event": {"displayName": "会议", "dataType": "objectReference<ConferenceEvent>"},
+                "attendee": {"displayName": "参会者", "dataType": "objectReference<Attendee>"},
+            },
+            "submissionCriteria": [{
+                "criterionId": "eventOpen",
+                "failureMessage": "会议未开放",
+                "condition": {"left": "param.event.status", "op": "eq", "right": {"const": "OPEN"}},
+            }],
+            "rules": [{"type": "modify_object", "target": "param.event", "propertyMappings": {"status": {"const": "OPEN"}}}],
+        }],
+        "roles": [{"roleId": "staff", "displayName": "工作人员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+
+    actor = Actor("S-1", ["staff"])
+    sess = SessionContext(authenticated_user_id="S-1", user_confirmed=True)
+
+    # 1. Condition (a) unmapped Attendee + (b) empty table -> materializes 2 inline objects
+    store1 = ObjectStore(conf_ont)
+    store1.put_object("ConferenceEvent", {"eventId": "CONF-1", "status": "OPEN"})
+    w1 = ToolGuardrailWrapper(conf_ont, store1, conf_sigs, unmapped_inline_object_types={"Attendee"})
+    r1 = w1.validate_tool_call(
+        "register_attendees",
+        {
+            "event_id": "CONF-1",
+            "attendees": [
+                {"first_name": "Ada", "last_name": "Lovelace", "badge_code": "B1"},
+                {"first_name": "Grace", "last_name": "Hopper", "badge_code": "B2"},
+            ],
+        },
+        actor,
+        session=sess,
+    )
+    assert r1["allowed"] is True
+    assert r1["evaluable"] is True
+    assert r1["inlineMaterializationCount"] == 2
+    ada = store1.get_object("Attendee", "Ada:Lovelace")
+    assert ada is not None
+    assert ada.properties["firstName"] == "Ada"
+    assert ada.properties["internalNote"] == ""  # neutral placeholder, NOT fuzzy-matched to badge_code
+    store1.close()
+
+    # 2. Gold-mapped ObjectType (ConferenceEvent NOT in unmapped_inline_object_types) with missing PK -> eval_tool_seed_error!
+    store2 = ObjectStore(conf_ont)
+    store2.put_object("ConferenceEvent", {"eventId": "CONF-1", "status": "OPEN"})
+    w2 = ToolGuardrailWrapper(conf_ont, store2, conf_sigs, unmapped_inline_object_types={"Attendee"})
+    r2 = w2.validate_tool_call(
+        "register_attendees",
+        {"event_id": "CONF-MISSING", "attendees": [{"first_name": "Ada", "last_name": "Lovelace", "badge_code": "B1"}]},
+        actor,
+        session=sess,
+    )
+    assert r2["evaluable"] is False
+    assert r2["failureKind"] == "eval_tool_seed_error"
+    assert "ConferenceEvent(CONF-MISSING)" in r2["missingSeedRefs"]
+    store2.close()
+
+    # 3. Unmapped ObjectType whose table is NON-empty in store -> MUST NOT materialize!
+    store3 = ObjectStore(conf_ont)
+    store3.put_object("ConferenceEvent", {"eventId": "CONF-1", "status": "OPEN"})
+    store3.put_object("Attendee", {"attendeeKey": "Existing:Person", "firstName": "Existing", "lastName": "Person", "internalNote": ""})
+    w3 = ToolGuardrailWrapper(conf_ont, store3, conf_sigs, unmapped_inline_object_types={"Attendee"})
+    r3 = w3.validate_tool_call(
+        "register_attendees",
+        {"event_id": "CONF-1", "attendees": [{"first_name": "New", "last_name": "Person", "badge_code": "B3"}]},
+        actor,
+        session=sess,
+    )
+    assert r3["evaluable"] is False
+    assert r3["failureKind"] == "eval_tool_seed_error"
+    assert r3["inlineMaterializationCount"] == 0
+    assert "Attendee(New:Person)" in r3["missingSeedRefs"]
+    store3.close()
+
+
+
 
 
 

@@ -302,19 +302,126 @@ def _canonical_elem_key(val: Any) -> str:
     return f"{type(val).__name__}:{val!r}"
 
 
+_INLINE_CAMEL_RE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)|\d+")
+
+
+def _strict_field_tokens(name: str) -> set[str]:
+    """Deterministic token splitter (camelCase / snake_case / whitespace -> lowercased tokens)."""
+    raw = re.sub(r"[^A-Za-z0-9]+", " ", name or "").strip()
+    toks: set[str] = set()
+    for part in raw.split():
+        pieces = _INLINE_CAMEL_RE.findall(part)
+        if pieces:
+            toks.update(p.lower() for p in pieces)
+        else:
+            toks.add(part.lower())
+    return toks
+
+
+def match_inline_field_strict(field_name: str, prop_names: list[str]) -> str | None:
+    """Strictly deterministic field-to-property matcher (ZERO fuzzy similarity).
+
+    Allowed matches ONLY:
+    1. Exact match (`p == field_name`).
+    2. Case / separator normalized exact match (covers snake_case <-> camelCase & case).
+    3. Exact token-set equality (`_strict_field_tokens(p) == _strict_field_tokens(field_name)`), unique match only.
+    """
+    if field_name in prop_names:
+        return field_name
+    norm_f = re.sub(r"[_\-\s]+", "", field_name).lower()
+    norm_matches = [p for p in prop_names if re.sub(r"[_\-\s]+", "", p).lower() == norm_f]
+    if len(norm_matches) == 1:
+        return norm_matches[0]
+    f_toks = _strict_field_tokens(field_name)
+    if f_toks:
+        tok_matches = [p for p in prop_names if _strict_field_tokens(p) == f_toks]
+        if len(tok_matches) == 1:
+            return tok_matches[0]
+    return None
+
+
+def neutral_placeholder_for_unmapped_required(pdef: Any) -> tuple[bool, Any]:
+    """Return ``(can_fill, neutral_value)`` for an extra predicted ``required: true`` property
+    absent from the seed / inline payload.
+
+    Strictly neutral (cannot satisfy ``non_empty``, positive amount, ``eq true``, or enum checks).
+    """
+    dtype = (pdef.data_type or "").strip()
+    if pdef.constraints and pdef.constraints.enum:
+        return False, None
+    if dtype.startswith("array<"):
+        return True, []
+    if dtype == "boolean":
+        return True, False
+    if dtype in {"integer", "long"}:
+        return True, 0
+    if dtype == "double":
+        return True, 0.0
+    if dtype == "decimal":
+        return True, "0.00"
+    if dtype == "date":
+        return True, "1970-01-01"
+    if dtype == "timestamp":
+        return True, "1970-01-01T00:00:00Z"
+    if dtype == "string":
+        return True, ""
+    return False, None
+
+
 class ToolGuardrailWrapper:
     """Domain-agnostic runtime wrapper enforcing generic collection checks + explicit List[T]/List[Dict] unrolling."""
 
-    def __init__(self, ontology: Ontology, store: ObjectStore, tool_signatures: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        ontology: Ontology,
+        store: ObjectStore,
+        tool_signatures: dict[str, Any],
+        *,
+        unmapped_inline_object_types: set[str] | None = None,
+    ) -> None:
         self.ontology = ontology
         self.store = store
         self.executor = ActionExecutor(store)
         self.tool_signatures = tool_signatures
+        self.unmapped_inline_object_types: set[str] = set(unmapped_inline_object_types or ())
         self.write_tools = {t["name"]: t for t in tool_signatures.get("writeTools", [])}
         self.action_by_tool: dict[str, Any] = {}
         for at in ontology.action_types:
             if at.tool_binding is not None:
                 self.action_by_tool[at.tool_binding.tool_name] = at
+
+    def _try_materialize_inline_object(
+        self,
+        ot_name: str,
+        pk: str,
+        elem: dict[str, Any],
+    ) -> bool:
+        """Temporarily materialize an inline dict value-object into ``self.store`` using ONLY
+        deterministic field matching and neutral required-property placeholders.
+        """
+        target_ot = self.ontology.object_type(ot_name)
+        if target_ot is None:
+            return False
+        if self.store.get_object(ot_name, pk) is not None:
+            return False
+        prop_names = list(target_ot.properties.keys())
+        row: dict[str, Any] = {target_ot.primary_key: pk}
+        for fk, fv in elem.items():
+            if fv is None:
+                continue
+            mp = match_inline_field_strict(str(fk), prop_names)
+            if mp and mp != target_ot.primary_key and mp not in row:
+                row[mp] = fv
+        for p_prop, pdef in target_ot.properties.items():
+            if pdef.required and p_prop not in row:
+                can_fill, neutral_val = neutral_placeholder_for_unmapped_required(pdef)
+                if can_fill:
+                    row[p_prop] = neutral_val
+        try:
+            self.store.put_object(ot_name, row)
+            return True
+        except Exception:
+            return False
 
     def validate_tool_call(
         self,
@@ -324,6 +431,7 @@ class ToolGuardrailWrapper:
         *,
         session: SessionContext | None = None,
     ) -> dict[str, Any]:
+        inline_materialized_count = 0
         at = self.action_by_tool.get(tool_name)
         tool_spec = self.write_tools.get(tool_name)
         if at is None or tool_spec is None:
@@ -333,7 +441,19 @@ class ToolGuardrailWrapper:
                 "failureKind": "unbound_tool",
                 "failedCriteria": [],
                 "collectionCheckFailed": None,
+                "inlineMaterializationCount": 0,
             }
+
+        # Snapshot inline-eligible ObjectTypes BEFORE this call:
+        # MUST satisfy BOTH (a) unmapped from any gold ObjectType AND (b) empty table in store.
+        eligible_inline_ots: set[str] = {
+            ot_name
+            for ot_name in self.unmapped_inline_object_types
+            if self.store.conn.execute(
+                "SELECT 1 FROM objects WHERE object_type = ? LIMIT 1",
+                (ot_name,),
+            ).fetchone() is None
+        }
 
         tool_param_specs = {p["name"]: p for p in tool_spec.get("parameters", [])}
         tool_param_types = {pname: pspec["type"] for pname, pspec in tool_param_specs.items()}
@@ -453,7 +573,14 @@ class ToolGuardrailWrapper:
                                     "collectionCheckFailed": None,
                                 }
                             parts.append(str(elem[kf]))
-                        inv[act_p] = binding.key_separator.join(parts)
+                        pk_val = binding.key_separator.join(parts)
+                        if (
+                            ref.kind == "object"
+                            and ref.name in eligible_inline_ots
+                            and self._try_materialize_inline_object(ref.name, pk_val, elem)
+                        ):
+                            inline_materialized_count += 1
+                        inv[act_p] = pk_val
                     elif binding.field is not None:
                         if not isinstance(elem, dict):
                             return {
@@ -487,6 +614,7 @@ class ToolGuardrailWrapper:
                     "failureKind": "eval_tool_seed_error",
                     "failedCriteria": [],
                     "collectionCheckFailed": None,
+                    "inlineMaterializationCount": inline_materialized_count,
                 }
 
         # 5. Execute deterministic ActionExecutor guardrail on every unrolled invocation
@@ -499,6 +627,7 @@ class ToolGuardrailWrapper:
                     "failureKind": res.failure_kind,
                     "failedCriteria": [f.criterion_id for f in res.failed_criteria],
                     "collectionCheckFailed": None,
+                    "inlineMaterializationCount": inline_materialized_count,
                 }
 
         return {
@@ -508,6 +637,7 @@ class ToolGuardrailWrapper:
             "failedCriteria": [],
             "collectionCheckFailed": None,
             "unrolledCount": len(invocations),
+            "inlineMaterializationCount": inline_materialized_count,
         }
 
 
