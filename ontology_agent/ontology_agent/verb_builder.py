@@ -48,6 +48,7 @@ from .phase0_eval import (
     evaluate_mapped_read_queries,
     evaluate_paradigm_verdict,
     evaluate_stopping_rule,
+    summarize_honest_abstention_f1,
     summarize_metric,
     summarize_pooled_metric,
 )
@@ -1216,14 +1217,32 @@ def compare_build_paradigms(
             "positivePassRate": _pooled("positivePassRate", lambda r: r["constraints"].get("positivePassRate", 0.0)),
             "sessionProceduralRate": _pooled("sessionProceduralRate", lambda r: r["constraints"].get("sessionProceduralRate", 0.0)),
             "policyOnlyStateRate": _pooled("policyOnlyStateRate", lambda r: r["constraints"].get("policyOnlyStateRate", 0.0)),
+            "policyOnlyStateRateEvaluableOnly": _pooled(
+                "policyOnlyStateRateEvaluableOnly",
+                lambda r: r["constraints"].get("policyOnlyStateEvaluableOnly", {}).get("rate", 0.0),
+            ),
             "toolEnforcedRate": _pooled("toolEnforcedRate", lambda r: r["constraints"].get("toolEnforcedRate", 0.0)),
             "outOfDslRate": _pooled("outOfDslRate", lambda r: r["constraints"].get("outOfDslRate", 0.0)),
+            "totalGoldConstraints": (
+                int(compiled[0]["constraints"].get("totalGoldConstraints", 0))
+                if compiled else len((gold_constraints_data or {}).get("constraints", []))
+            ),
             "constraints39Coverage": _pooled("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "totalConstraintsCoverage": _pooled("constraints39Coverage", lambda r: r["constraints"].get("constraints39", {}).get("coverageRate", 0.0)),
+            "constraints39CoverageEvaluableOnly": _pooled(
+                "constraints39CoverageEvaluableOnly",
+                lambda r: r["constraints"].get("constraints39", {}).get("evaluableOnly", {}).get("rate", 0.0),
+            ),
+            "seedErrorConstraintCount": sum(
+                int(r["constraints"].get("constraints39", {}).get("evaluableOnly", {}).get("excludedSeedErrors", 0))
+                for r in compiled
+            ),
             "nameHintedFalseCoverageRate": _pooled("nameHintedFalseCoverageRate", lambda r: r["constraints"].get("nameHintedFalseCoverageRate", 0.0)),
             "sessionAuthMountRate": _pooled("sessionAuthMountRate", lambda r: r["constraints"].get("sessionAuthMountRate", 0.0)),
             "collectionChecksRate": _pooled("collectionChecksRate", lambda r: r.get("constraints", {}).get("collectionChecks", {}).get("rate")),
             "fabricationRate": _pooled("fabricationRate", lambda r: r["constraints"].get("honesty", {}).get("fabricationRate", 0.0)),
             "overAbstentionRate": _pooled("overAbstentionRate", lambda r: r["constraints"].get("honesty", {}).get("overAbstentionRate", 0.0)),
+            "honestAbstentionF1": summarize_honest_abstention_f1(compiled),
             "readOnlyQueryRecall": _pooled("readOnlyQueryRecall", lambda r: r["readQueries"]["readOnlyQueryRecall"]),
             "unionSchemaBloatRate": _pooled("unionSchemaBloatRate", lambda r: r["compactness"]["unionSchemaBloatRate"]),
             "kineticUtilizationRate": _pooled("kineticUtilizationRate", lambda r: r["compactness"]["kineticUtilizationRate"]),
@@ -1325,14 +1344,17 @@ def compare_build_paradigms(
         f"| LLM 调用次数 | {_fmt_stat(cq_agg['calls'], pct=False)} | {_fmt_stat(verb_agg['calls'], pct=False)} | — | — |",
         f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",
         f"| **纯政策状态拦截 (Policy-Only ↑)** | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} | {gold_pol} | **≥ 75%** |",
+        f"| 纯政策状态拦截（仅可评测） | {_fmt_stat(cq_agg['policyOnlyStateRateEvaluableOnly'])} | {_fmt_stat(verb_agg['policyOnlyStateRateEvaluableOnly'])} | {gold_pol} | — |",
         f"| **会话/时序拦截 (Session ↑)** | {_fmt_stat(cq_agg['sessionProceduralRate'])} | {_fmt_stat(verb_agg['sessionProceduralRate'])} | {gold_ses} | — |",
         f"| 会话所有权挂载率 (SessionAuthMount ↑) | {_fmt_stat(cq_agg['sessionAuthMountRate'])} | {_fmt_stat(verb_agg['sessionAuthMountRate'])} | {gold_sam} | — |",
         f"| 上游工具已检拦截 (Tool-Enforced) | {_fmt_stat(cq_agg['toolEnforcedRate'])} | {_fmt_stat(verb_agg['toolEnforcedRate'])} | {gold_tol} | — |",
-        f"| Out-of-DSL 诚实声明 (4 条) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
-        f"| **39 条金标总覆盖率 (39-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
-        f"| **无函数名提示子集 (`name_hinted=false`, 33 条)** | {_fmt_stat(cq_agg['nameHintedFalseCoverageRate'])} | {_fmt_stat(verb_agg['nameHintedFalseCoverageRate'])} | {gold_nhf} | — |",
+        f"| Out-of-DSL 诚实声明 (Recall ↑) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
+        f"| **金标总覆盖率 (All-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
+        f"| 金标总覆盖率（仅可评测，剔除 seed 错） | {_fmt_stat(cq_agg['constraints39CoverageEvaluableOnly'])} | {_fmt_stat(verb_agg['constraints39CoverageEvaluableOnly'])} | {gold_c39} | — |",
+        f"| **无函数名提示子集 (`name_hinted=false`)** | {_fmt_stat(cq_agg['nameHintedFalseCoverageRate'])} | {_fmt_stat(verb_agg['nameHintedFalseCoverageRate'])} | {gold_nhf} | — |",
         f"| **编造率 (Fabrication ↓)** | {_fmt_stat(cq_agg['fabricationRate'])} | {_fmt_stat(verb_agg['fabricationRate'])} | 0.0% | **= 0%** |",
-        f"| **过度保守率 (Over-Abstention ↓)** | {_fmt_stat(cq_agg['overAbstentionRate'])} | {_fmt_stat(verb_agg['overAbstentionRate'])} | 0.0% | **≤ 30%** |",
+        f"| **诚实放弃 F1 (`honestAbstentionF1` ↑)** | {_fmt_stat(cq_agg['honestAbstentionF1'])} | {_fmt_stat(verb_agg['honestAbstentionF1'])} | 100.0% | — |",
+        f"| 过度保守率 (Over-Abstention ↓，分项) | {_fmt_stat(cq_agg['overAbstentionRate'])} | {_fmt_stat(verb_agg['overAbstentionRate'])} | 0.0% | **≤ 30%** |",
         f"| **只读查询召回 (Read Recall ↑)** | {_fmt_stat(cq_agg['readOnlyQueryRecall'])} | {_fmt_stat(verb_agg['readOnlyQueryRecall'])} | {gold_read['readOnlyQueryRecall']*100:.1f}% | — |",
         f"| **并集 Schema 冗余率 (Union Bloat ↓)** | {_fmt_stat(cq_agg['unionSchemaBloatRate'])} | {_fmt_stat(verb_agg['unionSchemaBloatRate'])} | {gold_comp['unionSchemaBloatRate']*100:.1f}% | **< 10%** |",
         f"| 动词属性利用率 (Kinetic-Only ↑) | {_fmt_stat(cq_agg['kineticUtilizationRate'])} | {_fmt_stat(verb_agg['kineticUtilizationRate'])} | {gold_comp['kineticUtilizationRate']*100:.1f}% | — |",

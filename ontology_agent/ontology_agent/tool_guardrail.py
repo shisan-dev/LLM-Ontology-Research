@@ -1,10 +1,14 @@
-"""Generic tool-signature binding, validation, and list-unrolling guardrail wrapper (Phase 0.6).
+"""Generic tool-signature binding, validation, and list/dict-unrolling guardrail wrapper (Phase 0.6/0.7).
 
-100% domain-agnostic: NEVER hardcodes retail tool names or domain entities.
+100% domain-agnostic: NEVER hardcodes retail or airline tool names or domain entities.
+ZERO heuristic primary-key guessing for List[Dict] parameters: all key fields must be
+declared explicitly in ``ActionType.toolBinding.parameterBindings``.
 Shared identically by CQ-First (builder.py) and Action-Anchored (verb_builder.py).
 """
 from __future__ import annotations
 
+import itertools
+import json
 import re
 from typing import Any
 
@@ -15,33 +19,47 @@ from .schema import (
     Comparison,
     NotCondition,
     Ontology,
+    StructuredParamBinding,
     parse_parameter_type,
 )
 
 # ---------------------------------------------------------------------------
-# Cross-domain symmetric tool-binding guidance (ZERO retail examples!)
+# Cross-domain symmetric tool-binding guidance (ZERO retail / airline examples!)
 # ---------------------------------------------------------------------------
-SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表展开约定（tool_schema 模式，严格遵守）】
-1. 写操作 1-to-1 绑定：输入中的 `toolSignatures.writeTools` 列出了全部写操作工具签名（仅含函数名、参数名/类型、返回类型，不含 docstring 与函数体）。
+SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化字典展开约定（tool_schema 模式，严格遵守）】
+1. 写操作 1-to-1 绑定：输入中的 `toolSignatures.writeTools` 列出了全部写操作工具签名（仅含函数名、参数名/类型、纯结构化字典字段表 `itemFields` 与返回类型，不含 docstring 与函数体）。
    - 本体 `actionTypes` 必须与 `writeTools` 严格一一对应：不多建、不漏建，每个 `ActionType.apiName` 必须等于 `toolName` 的 kebab-case（下划线改连字符，如 `batch_replace_turbine_parts` -> `batch-replace-turbine-parts`）。
    - `toolSignatures.readTools` 是只读查询工具，**严禁**建为 `ActionType`，仅用于确保 Semantic 层的对象与属性支持这些只读查询。
-2. 显式 `toolBinding` IR 字段：每个 `ActionType` 必须包含 `"toolBinding"` 字段，声明与上游工具及全部参数的对应关系：
-   ```json
-   "toolBinding": {
-     "toolName": "batch_replace_turbine_parts",
-     "parameterBindings": {
-       "workOrder": "work_order_id",
-       "oldPart": "old_part_ids",
-       "newPart": "new_part_ids"
+2. 显式 `toolBinding` IR 字段：每个 `ActionType` 必须包含 `"toolBinding"` 字段，覆盖上游工具的**全部参数**：
+   - **标量或 `List[str]` 主键参数**（字符串简写）：
+     ```json
+     "toolBinding": {
+       "toolName": "batch_replace_turbine_parts",
+       "parameterBindings": {
+         "workOrder": "work_order_id",
+         "oldPart": "old_part_ids",
+         "newPart": "new_part_ids"
+       }
      }
-   }
-   ```
-   - `parameterBindings` 的键是 `ActionType.parameters` 中的 camelCase 参数名，值是工具签名中的原始参数名；工具签名的**每一个参数**都必须被覆盖。
-   - 若上游参数是业务对象主键（如 `work_order_id: str`），在 `ActionType.parameters` 中声明为 `objectReference<WorkOrder>` 并绑定到 `"work_order_id"`，以便在 `submissionCriteria` 中直接读取 `param.workOrder.status`、`param.workOrder.requesterId` 等属性。
-3. 通用 `List[T]` 展开约定（由运行时 Wrapper 自动执行，对所有领域通用）：
-   - 当工具签名包含 `List[str]` 参数（例如 `old_part_ids: List[str]`、`new_part_ids: List[str]`，或单列表 `sensor_ids: List[str]`）时，**在 `ActionType.parameters` 中声明为单值 `objectReference<T>` 参数**（例如 `oldPart: objectReference<SparePart>`、`newPart: objectReference<SparePart>`）并分别绑定到对应列表参数名。
-   - 运行时 Wrapper 会自动执行通用集合检查（多列表等长、列表内无重复），并对单列表逐元素展开、对多列表按下标逐对展开（zip），逐条调用 `ActionExecutor` 校验你的 `submissionCriteria`（例如 `param.newPart.equipmentTypeId eq param.oldPart.equipmentTypeId`）。
-   - 若工具签名包含多个标量文本字段（如 `locationLine1`..`postalCode`），全部声明为 `string` 并绑定到对应工具参数名，可对可选的次要行设置 `required: false`。"""
+     ```
+   - **结构化字典列表 `List[Dict]` 参数（禁止启发式猜主键，必须显式声明对象绑定）**：
+     - 绑定到实体对象引用 `objectReference<T>` 时，用 `{"toolParam": "<参数名>", "keyFields": ["<主键字段1>", ...]}` 显式声明单主键或复合主键（复合主键以 `":"` 拼接，如 `["unit_id", "slot_date"]`）；
+     - 无对应实体表的内嵌字典明细，用 `{"toolParam": "<参数名>", "field": "<字段名>"}` 逐元素展开为标量参数；
+     - 需要校验列表长度（如“最多 5 名技术员”或“数量不变”）时，用 `{"toolParam": "<参数名>", "extract": "length"}` 绑定为 `integer` 参数：
+     ```json
+     "toolBinding": {
+       "toolName": "schedule_maintenance_batch",
+       "parameterBindings": {
+         "site": "site_id",
+         "slot": {"toolParam": "work_slots", "keyFields": ["unit_id", "slot_date"]},
+         "techFirstName": {"toolParam": "technicians", "field": "first_name"},
+         "techCount": {"toolParam": "technicians", "extract": "length"}
+       }
+     }
+     ```
+3. 通用列表展开与集合检查约定（由运行时 Wrapper 自动执行，对所有领域通用）：
+   - 同元素类型的多个 `List[T]` 参数（如 `old_part_ids: List[str]` 与 `new_part_ids: List[str]`）强制等长并按下标逐对展开（zip）；不同结构类型的独立列表参数（如 `work_slots: List[SlotSpec]` 与 `technicians: List[TechSpec]`）各自非空去重并独立展开校验。
+   - 跨元素的算术/查表乘法/差价计算/对话口头陈述事实（无数据库字段支撑）必须诚实写入 `unformalizedCriteria`，严禁编造假谓词。"""
 
 
 def build_tool_signatures_prompt_payload(
@@ -51,13 +69,20 @@ def build_tool_signatures_prompt_payload(
 ) -> dict[str, Any]:
     """Strip audit/docstring fields according to ``docstring_mode`` before sending to LLM.
 
-    - ``"none"`` (Phase 0.6 Option A): ONLY name, actionApiName (for write), parameters[{name,type}], returnType.
-    - ``"verbatim_first_line"`` (optional Option B, not run in Phase 0.6): also includes raw first-line docstring.
+    - ``"none"`` (Option A): ONLY name, actionApiName (for write), parameters[{name,type,itemFields?}],
+      returnType, and pure structural typeSchemas (ZERO docstrings, ZERO field descriptions).
+    - ``"verbatim_first_line"`` (optional Option B): also includes raw first-line docstring.
     """
+    def _clean_param(p: dict[str, Any]) -> dict[str, Any]:
+        entry: dict[str, Any] = {"name": p["name"], "type": p["type"]}
+        if isinstance(p.get("itemFields"), dict):
+            entry["itemFields"] = dict(p["itemFields"])
+        return entry
+
     def _clean_tool(t: dict[str, Any], is_write: bool) -> dict[str, Any]:
         entry: dict[str, Any] = {
             "name": t["name"],
-            "parameters": [{"name": p["name"], "type": p["type"]} for p in t.get("parameters", [])],
+            "parameters": [_clean_param(p) for p in t.get("parameters", [])],
             "returnType": t.get("returnType", "Any"),
         }
         if is_write:
@@ -66,11 +91,14 @@ def build_tool_signatures_prompt_payload(
             entry["docstring"] = t["auditDocstringFirstLineRaw"]
         return entry
 
-    return {
+    payload: dict[str, Any] = {
         "docstringMode": docstring_mode,
         "writeTools": [_clean_tool(t, True) for t in tool_signatures.get("writeTools", [])],
         "readTools": [_clean_tool(t, False) for t in tool_signatures.get("readTools", [])],
     }
+    if isinstance(tool_signatures.get("typeSchemas"), dict):
+        payload["typeSchemas"] = dict(tool_signatures["typeSchemas"])
+    return payload
 
 
 def _is_list_tool_type(tool_type: str) -> bool:
@@ -78,27 +106,54 @@ def _is_list_tool_type(tool_type: str) -> bool:
     return t.startswith("List[") or t.startswith("list[")
 
 
+def _list_element_type(tool_type: str) -> str:
+    """Return normalized inner element type of ``List[X]`` (e.g., ``List[FlightInfo | dict]`` -> ``FlightInfo``)."""
+    t = (tool_type or "").strip()
+    m = re.fullmatch(r"(?:List|list)\[(.+)\]", t)
+    if not m:
+        return t
+    inner = m.group(1).strip()
+    parts = [p.strip() for p in inner.split("|") if p.strip().lower() != "dict"]
+    return parts[0] if parts else inner
+
+
 def _tool_type_compatible(tool_type: str, action_param_dtype: str) -> bool:
     """Check compatibility between upstream tool param type and ActionType param dataType."""
     tt = (tool_type or "").strip()
     ref = parse_parameter_type(action_param_dtype)
     if _is_list_tool_type(tt):
-        # Generic list-unrolling convention allows single objectReference/scalar OR array
         return ref.kind in {"object", "object_list", "scalar", "array"}
-    if tt in {"str", "string"}:
-        # String PKs may be typed as objectReference<T> or scalar string
+    if tt in {"str", "string"} or tt.startswith("Literal["):
         return ref.kind == "object" or (ref.kind == "scalar" and ref.name in {"string", "date", "timestamp"})
     if tt in {"int", "integer"}:
-        return ref.kind == "scalar" and ref.name in {"integer", "long"}
+        return ref.kind == "scalar" and ref.name in {"integer", "long", "decimal", "double"}
     if tt in {"float", "Decimal", "decimal"}:
         return ref.kind == "scalar" and ref.name in {"double", "decimal", "integer", "long"}
     if tt in {"bool", "boolean"}:
         return ref.kind == "scalar" and ref.name == "boolean"
+    # Named Literal aliases (e.g. FlightType, CabinClass, Insurance) are string scalars
+    if re.fullmatch(r"[A-Z][A-Za-z0-9_]*", tt):
+        return ref.kind == "object" or (ref.kind == "scalar" and ref.name in {"string", "date", "timestamp"})
     return True
 
 
+def _resolve_item_fields(param_spec: dict[str, Any], tool_signatures: dict[str, Any]) -> dict[str, str] | None:
+    if isinstance(param_spec.get("itemFields"), dict):
+        return param_spec["itemFields"]
+    elem = _list_element_type(param_spec.get("type", ""))
+    schemas = tool_signatures.get("typeSchemas") or {}
+    if isinstance(schemas.get(elem), dict):
+        return schemas[elem]
+    return None
+
+
 def validate_ontology_tool_bindings(ont: Ontology, tool_signatures: dict[str, Any]) -> list[str]:
-    """Validate strict 1-to-1 ActionType <-> WRITE tool signature binding (shared by both paradigms)."""
+    """Validate strict 1-to-1 ActionType <-> WRITE tool signature binding (shared by both paradigms).
+
+    Enforces ZERO heuristic primary-key guessing for List[Dict] parameters:
+    any List[Dict] parameter mapped to ``objectReference<T>`` MUST use ``StructuredParamBinding``
+    with explicit ``keyFields`` validated against ``itemFields`` and target ObjectType ``T``.
+    """
     errors: list[str] = []
     write_tools = {t["name"]: t for t in tool_signatures.get("writeTools", [])}
     expected_api_to_tool = {
@@ -122,27 +177,105 @@ def validate_ontology_tool_bindings(ont: Ontology, tool_signatures: dict[str, An
             errors.append(f"工具 {tname} 被重复绑定到动作 {seen_tools[tname]} 与 {at.api_name}")
         seen_tools[tname] = at.api_name
 
-        tool_params = {p["name"]: p["type"] for p in write_tools[tname].get("parameters", [])}
+        tool_param_specs = {p["name"]: p for p in write_tools[tname].get("parameters", [])}
         p_bindings = at.tool_binding.parameter_bindings
-        bound_tool_params: dict[str, str] = {}
-        for act_param, tool_param in p_bindings.items():
+        covered_tool_params: set[str] = set()
+        seen_plain_tool_params: dict[str, str] = {}
+        seen_struct_selectors: dict[tuple[Any, ...], str] = {}
+
+        for act_param, binding in p_bindings.items():
             if act_param not in at.parameters:
                 errors.append(f"动作 {at.api_name} toolBinding 引用了未定义参数 {act_param!r}")
                 continue
-            if tool_param not in tool_params:
-                errors.append(f"动作 {at.api_name} toolBinding 映射了不存在的工具参数 {tool_param!r}（工具 {tname}）")
-                continue
-            if tool_param in bound_tool_params:
-                errors.append(
-                    f"动作 {at.api_name} toolBinding 将工具参数 {tool_param!r} 重复映射到 {bound_tool_params[tool_param]} 与 {act_param}"
-                )
-            bound_tool_params[tool_param] = act_param
-            if not _tool_type_compatible(tool_params[tool_param], at.parameters[act_param].data_type):
-                errors.append(
-                    f"动作 {at.api_name} 参数 {act_param}({at.parameters[act_param].data_type}) 与工具参数 {tool_param}({tool_params[tool_param]}) 类型不兼容"
-                )
+            pdef = at.parameters[act_param]
+            ref = parse_parameter_type(pdef.data_type)
 
-        missing_tool_params = sorted(set(tool_params) - set(bound_tool_params))
+            if isinstance(binding, str):
+                tool_param = binding
+                if tool_param not in tool_param_specs:
+                    errors.append(f"动作 {at.api_name} toolBinding 映射了不存在的工具参数 {tool_param!r}（工具 {tname}）")
+                    continue
+                spec = tool_param_specs[tool_param]
+                item_fields = _resolve_item_fields(spec, tool_signatures)
+                if item_fields is not None and ref.kind in {"object", "object_list"}:
+                    errors.append(
+                        f"动作 {at.api_name} 参数 {act_param}({pdef.data_type}) 绑定到结构化列表参数 {tool_param}，"
+                        "严禁省略 keyFields（必须显式声明 StructuredParamBinding.keyFields，禁止启发式猜主键）"
+                    )
+                    continue
+                if tool_param in seen_plain_tool_params:
+                    errors.append(
+                        f"动作 {at.api_name} toolBinding 将工具参数 {tool_param!r} 重复映射到 {seen_plain_tool_params[tool_param]} 与 {act_param}"
+                    )
+                seen_plain_tool_params[tool_param] = act_param
+                covered_tool_params.add(tool_param)
+                if not _tool_type_compatible(spec["type"], pdef.data_type):
+                    errors.append(
+                        f"动作 {at.api_name} 参数 {act_param}({pdef.data_type}) 与工具参数 {tool_param}({spec['type']}) 类型不兼容"
+                    )
+            else:
+                assert isinstance(binding, StructuredParamBinding)
+                tool_param = binding.tool_param
+                if tool_param not in tool_param_specs:
+                    errors.append(f"动作 {at.api_name} toolBinding 映射了不存在的工具参数 {tool_param!r}（工具 {tname}）")
+                    continue
+                spec = tool_param_specs[tool_param]
+                item_fields = _resolve_item_fields(spec, tool_signatures)
+                covered_tool_params.add(tool_param)
+
+                selector_key = (
+                    tool_param,
+                    tuple(binding.key_fields) if binding.key_fields is not None else None,
+                    binding.field,
+                    binding.extract,
+                )
+                if selector_key in seen_struct_selectors:
+                    errors.append(
+                        f"动作 {at.api_name} toolBinding 对 {tool_param} 的同一选择器被重复绑定到 "
+                        f"{seen_struct_selectors[selector_key]} 与 {act_param}"
+                    )
+                seen_struct_selectors[selector_key] = act_param
+
+                if binding.extract == "length":
+                    if not _is_list_tool_type(spec["type"]):
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 的 extract=length 仅支持列表参数，{tool_param} 类型为 {spec['type']}")
+                    if not (ref.kind == "scalar" and ref.name in {"integer", "long"}):
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 使用 extract=length，其 dataType 必须为 integer/long，实际为 {pdef.data_type}")
+                elif binding.key_fields is not None:
+                    if item_fields is None:
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 声明了 keyFields，但工具参数 {tool_param} 无结构化字段定义 itemFields")
+                        continue
+                    if ref.kind not in {"object", "object_list"}:
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 使用 keyFields，其 dataType 必须为 objectReference<T>，实际为 {pdef.data_type}")
+                        continue
+                    target_ot = ont.object_type(ref.name)
+                    if target_ot is None:
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 引用的目标对象类型 {ref.name} 不存在")
+                        continue
+                    if not target_ot.primary_key or target_ot.primary_key not in target_ot.properties:
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 目标对象 {ref.name} 缺少有效主键属性")
+                    if len(binding.key_fields) != len(set(binding.key_fields)):
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 的 keyFields 存在重复字段：{binding.key_fields}")
+                    missing_kf = [f for f in binding.key_fields if f not in item_fields]
+                    if missing_kf:
+                        errors.append(
+                            f"动作 {at.api_name} 参数 {act_param} 的 keyFields 引用了 {tool_param}.itemFields 中不存在的字段：{missing_kf}"
+                        )
+                elif binding.field is not None:
+                    if item_fields is None:
+                        errors.append(f"动作 {at.api_name} 参数 {act_param} 声明了 field={binding.field!r}，但工具参数 {tool_param} 无 itemFields 定义")
+                        continue
+                    if binding.field not in item_fields:
+                        errors.append(
+                            f"动作 {at.api_name} 参数 {act_param} 的 field={binding.field!r} 不存在于 {tool_param}.itemFields ({sorted(item_fields)})"
+                        )
+                        continue
+                    if not _tool_type_compatible(item_fields[binding.field], pdef.data_type):
+                        errors.append(
+                            f"动作 {at.api_name} 参数 {act_param}({pdef.data_type}) 与 {tool_param}.{binding.field}({item_fields[binding.field]}) 类型不兼容"
+                        )
+
+        missing_tool_params = sorted(set(tool_param_specs) - covered_tool_params)
         if missing_tool_params:
             errors.append(f"动作 {at.api_name} toolBinding 遗漏了工具 {tname} 的参数：{missing_tool_params}")
 
@@ -161,13 +294,20 @@ def validate_ontology_tool_bindings(ont: Ontology, tool_signatures: dict[str, An
     return errors
 
 
+def _canonical_elem_key(val: Any) -> str:
+    if isinstance(val, (dict, list)):
+        return json.dumps(val, sort_keys=True, ensure_ascii=False)
+    return f"{type(val).__name__}:{val!r}"
+
+
 class ToolGuardrailWrapper:
-    """Domain-agnostic runtime wrapper enforcing generic collection checks + List[T] unrolling."""
+    """Domain-agnostic runtime wrapper enforcing generic collection checks + explicit List[T]/List[Dict] unrolling."""
 
     def __init__(self, ontology: Ontology, store: ObjectStore, tool_signatures: dict[str, Any]) -> None:
         self.ontology = ontology
         self.store = store
         self.executor = ActionExecutor(store)
+        self.tool_signatures = tool_signatures
         self.write_tools = {t["name"]: t for t in tool_signatures.get("writeTools", [])}
         self.action_by_tool: dict[str, Any] = {}
         for at in ontology.action_types:
@@ -193,12 +333,14 @@ class ToolGuardrailWrapper:
                 "collectionCheckFailed": None,
             }
 
-        tool_param_types = {p["name"]: p["type"] for p in tool_spec.get("parameters", [])}
-        p_bindings = at.tool_binding.parameter_bindings  # action_param -> tool_param
+        tool_param_specs = {p["name"]: p for p in tool_spec.get("parameters", [])}
+        tool_param_types = {pname: pspec["type"] for pname, pspec in tool_param_specs.items()}
+        p_bindings = at.tool_binding.parameter_bindings  # action_param -> str | StructuredParamBinding
 
         # 1. Generic collection-level checks on all List[T] parameters (independent of domain!)
         list_tool_params = [pname for pname, ptype in tool_param_types.items() if _is_list_tool_type(ptype)]
         list_lengths: dict[str, int] = {}
+        list_groups_by_elem_type: dict[str, list[str]] = {}
         for lp in list_tool_params:
             val = tool_args.get(lp)
             if not isinstance(val, list) or len(val) == 0:
@@ -209,7 +351,8 @@ class ToolGuardrailWrapper:
                     "failedCriteria": [],
                     "collectionCheckFailed": "list_non_empty",
                 }
-            if len(val) != len(set(val)):
+            canon_keys = [_canonical_elem_key(item) for item in val]
+            if len(canon_keys) != len(set(canon_keys)):
                 return {
                     "allowed": False,
                     "evaluable": True,
@@ -218,39 +361,108 @@ class ToolGuardrailWrapper:
                     "collectionCheckFailed": "list_no_duplicates",
                 }
             list_lengths[lp] = len(val)
+            elem_type = _list_element_type(tool_param_types[lp])
+            list_groups_by_elem_type.setdefault(elem_type, []).append(lp)
 
-        if len(list_lengths) >= 2 and len(set(list_lengths.values())) > 1:
-            return {
-                "allowed": False,
-                "evaluable": True,
-                "failureKind": "collection_length_mismatch",
-                "failedCriteria": [],
-                "collectionCheckFailed": "list_length_equal",
-            }
+        # Enforce equal length across paired lists sharing the SAME element type
+        for elem_type, group_params in list_groups_by_elem_type.items():
+            if len(group_params) >= 2:
+                lens = {list_lengths[lp] for lp in group_params}
+                if len(lens) > 1:
+                    return {
+                        "allowed": False,
+                        "evaluable": True,
+                        "failureKind": "collection_length_mismatch",
+                        "failedCriteria": [],
+                        "collectionCheckFailed": "list_length_equal",
+                    }
 
-        # 2. Identify which List[T] params are unrolled (bound to single-valued ActionType params)
-        unrolled_action_params: list[tuple[str, str]] = []
-        for act_p, tool_p in p_bindings.items():
-            if tool_p in list_lengths:
+        # 2. Identify active unrolled list groups (only groups that actually have unrolled bindings)
+        group_for_tool_param: dict[str, str] = {}
+        for etype, gparams in list_groups_by_elem_type.items():
+            for lp in gparams:
+                group_for_tool_param[lp] = etype
+
+        active_groups: list[str] = []
+        for act_p, binding in p_bindings.items():
+            pdef = at.parameters[act_p]
+            ref = parse_parameter_type(pdef.data_type)
+            if isinstance(binding, str):
+                if binding in list_lengths and ref.kind in {"object", "scalar"}:
+                    g = group_for_tool_param[binding]
+                    if g not in active_groups:
+                        active_groups.append(g)
+            else:
+                assert isinstance(binding, StructuredParamBinding)
+                if binding.extract != "length" and binding.tool_param in list_lengths and ref.kind in {"object", "scalar"}:
+                    g = group_for_tool_param[binding.tool_param]
+                    if g not in active_groups:
+                        active_groups.append(g)
+
+        # 3. Build unrolled invocation parameter dicts:
+        #    - Same-element-type list params zip by index;
+        #    - Distinct-element-type list groups take Cartesian product.
+        if not active_groups:
+            index_combos = [{}]
+        else:
+            ranges = [range(list_lengths[list_groups_by_elem_type[g][0]]) for g in active_groups]
+            index_combos = [dict(zip(active_groups, combo)) for combo in itertools.product(*ranges)]
+
+        invocations: list[dict[str, Any]] = []
+        for idx_by_group in index_combos:
+            inv: dict[str, Any] = {}
+            for act_p, binding in p_bindings.items():
                 pdef = at.parameters[act_p]
                 ref = parse_parameter_type(pdef.data_type)
-                if ref.kind in {"object", "scalar"}:
-                    unrolled_action_params.append((act_p, tool_p))
-
-        # 3. Build unrolled invocation parameter dicts
-        invocations: list[dict[str, Any]] = []
-        if not unrolled_action_params:
-            invocations.append({act_p: tool_args.get(tool_p) for act_p, tool_p in p_bindings.items()})
-        else:
-            n_items = next(iter(list_lengths.values()))
-            for idx in range(n_items):
-                inv: dict[str, Any] = {}
-                for act_p, tool_p in p_bindings.items():
-                    if (act_p, tool_p) in unrolled_action_params:
-                        inv[act_p] = tool_args[tool_p][idx]
+                if isinstance(binding, str):
+                    if binding in list_lengths and ref.kind in {"object", "scalar"}:
+                        inv[act_p] = tool_args[binding][idx_by_group[group_for_tool_param[binding]]]
                     else:
-                        inv[act_p] = tool_args.get(tool_p)
-                invocations.append(inv)
+                        inv[act_p] = tool_args.get(binding)
+                else:
+                    assert isinstance(binding, StructuredParamBinding)
+                    tp = binding.tool_param
+                    raw_val = tool_args.get(tp)
+                    if binding.extract == "length":
+                        inv[act_p] = len(raw_val) if isinstance(raw_val, list) else 0
+                        continue
+                    elem = (
+                        raw_val[idx_by_group[group_for_tool_param[tp]]]
+                        if (tp in list_lengths and ref.kind in {"object", "scalar"})
+                        else raw_val
+                    )
+                    if binding.key_fields is not None:
+                        if not isinstance(elem, dict):
+                            return {
+                                "allowed": False,
+                                "evaluable": True,
+                                "failureKind": "parameter",
+                                "failedCriteria": [],
+                                "collectionCheckFailed": None,
+                            }
+                        parts: list[str] = []
+                        for kf in binding.key_fields:
+                            if kf not in elem or elem[kf] is None:
+                                return {
+                                    "allowed": False,
+                                    "evaluable": True,
+                                    "failureKind": "parameter",
+                                    "failedCriteria": [],
+                                    "collectionCheckFailed": None,
+                                }
+                            parts.append(str(elem[kf]))
+                        inv[act_p] = binding.key_separator.join(parts)
+                    elif binding.field is not None:
+                        if not isinstance(elem, dict):
+                            return {
+                                "allowed": False,
+                                "evaluable": True,
+                                "failureKind": "parameter",
+                                "failedCriteria": [],
+                                "collectionCheckFailed": None,
+                            }
+                        inv[act_p] = elem.get(binding.field)
+            invocations.append(inv)
 
         # 4. Verify referenced objectReference PKs exist in ObjectStore (detect eval_tool_seed_error)
         for inv in invocations:
@@ -307,7 +519,7 @@ def _has_session_auth_ownership_check(cond: Any) -> bool:
     if isinstance(cond, NotCondition):
         return _has_session_auth_ownership_check(cond.not_)
     if isinstance(cond, Comparison) and cond.op == "eq":
-        left = cond.left
+        left = cond.left if isinstance(cond.left, str) else ""
         right = cond.right if isinstance(cond.right, str) else ""
         if left == "session.authenticatedUserId" and right.startswith("param.") and len(right.split(".")) >= 3:
             return True

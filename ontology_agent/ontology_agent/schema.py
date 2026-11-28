@@ -513,10 +513,38 @@ ActionRule = Annotated[
 ]
 
 
+class StructuredParamBinding(IRModel):
+    """Explicit binding from a structured dict / List[Dict] tool parameter to an ActionType parameter.
+
+    ZERO heuristic key guessing:
+    - ``key_fields``: explicit dict field(s) constructing ``objectReference<T>`` primary key
+      (1 field for single PK, 2+ fields joined by ``key_separator`` for composite PK).
+    - ``field``: explicit scalar field extracted from each embedded dict element.
+    - ``extract="length"``: integer length of a list parameter.
+    """
+    tool_param: str = Field(min_length=1)
+    key_fields: list[str] | None = None
+    key_separator: str = ":"
+    field: str | None = None
+    extract: Literal["length"] | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one_selector(self):
+        chosen = sum(x is not None for x in (self.key_fields, self.field, self.extract))
+        if chosen != 1:
+            raise ValueError("StructuredParamBinding 必须在 keyFields / field / extract 中严格指定恰好一项")
+        if self.key_fields is not None and (not self.key_fields or any(not k.strip() for k in self.key_fields)):
+            raise ValueError("StructuredParamBinding.keyFields 必须是非空字段名列表")
+        return self
+
+
+ToolParamBindingValue = Union[str, StructuredParamBinding]
+
+
 class ToolBindingDef(IRModel):
     """Explicit IR binding from an ActionType to an upstream tool signature."""
     tool_name: str = Field(min_length=1)
-    parameter_bindings: dict[str, str] = Field(default_factory=dict)  # ActionType paramId -> tool param name
+    parameter_bindings: dict[str, ToolParamBindingValue] = Field(default_factory=dict)  # ActionType paramId -> tool param name or StructuredParamBinding
 
 
 class ActionTypeDef(Provenanced):
@@ -1091,11 +1119,17 @@ def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
         errors += check_condition(idx, c.condition, params, f"{where} 条件 {c.criterion_id}")
     errors += _dupes([c.criterion_id for c in at.submission_criteria], f"{where} 条件")
     if at.tool_binding is not None:
-        for param_id, tool_param in at.tool_binding.parameter_bindings.items():
+        for param_id, binding in at.tool_binding.parameter_bindings.items():
             if param_id not in at.parameters:
                 errors.append(f"{where} toolBinding：参数 {param_id} 未在 parameters 中声明")
-            if not isinstance(tool_param, str) or not tool_param.strip():
-                errors.append(f"{where} toolBinding：工具参数名不能为空")
+            if isinstance(binding, str):
+                if not binding.strip():
+                    errors.append(f"{where} toolBinding：工具参数名不能为空")
+            elif isinstance(binding, StructuredParamBinding):
+                if not binding.tool_param.strip():
+                    errors.append(f"{where} toolBinding：工具参数名不能为空")
+            else:
+                errors.append(f"{where} toolBinding：不支持的参数绑定类型 {type(binding).__name__}")
 
     created: dict[str, str] = {}
     for i, rule in enumerate(at.rules, 1):

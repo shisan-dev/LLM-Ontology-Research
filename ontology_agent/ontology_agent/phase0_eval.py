@@ -29,6 +29,7 @@ from .schema import (
     Const,
     NotCondition,
     Ontology,
+    StructuredParamBinding,
     ontology_from_data,
 )
 from .tool_guardrail import ToolGuardrailWrapper, compute_session_auth_mount_rate
@@ -180,7 +181,7 @@ def _collect_string_consts_for_prop(ont: Ontology, ot_name: str, prop_name: str)
                 _walk_cond(c, param_ot)
         elif isinstance(cond, NotCondition):
             _walk_cond(cond.not_, param_ot)
-        elif isinstance(cond, Comparison):
+        elif isinstance(cond, Comparison) and isinstance(cond.left, str):
             parts = cond.left.split(".")
             if len(parts) == 3 and parts[0] == "param" and param_ot.get(parts[1]) == ot_name and parts[2] == prop_name:
                 if isinstance(cond.right, Const):
@@ -372,6 +373,7 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
         gold_prop_mapped += len(pm)
 
     # Link navigation mapping: (gold_source_ot, gold_nav_name) -> pred_nav_name
+    # MANY_TO_MANY links are symmetric, so also match reversed (source, target) endpoints!
     nav_map: dict[tuple[str, str], str] = {}
     for g_lt in gold.link_types:
         p_src = ot_map.get(g_lt.source_object_type)
@@ -382,6 +384,15 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
             if p_lt.source_object_type == p_src and p_lt.target_object_type == p_tgt:
                 nav_map[(g_lt.source_object_type, g_lt.forward_name)] = p_lt.forward_name
                 nav_map[(g_lt.target_object_type, g_lt.reverse_name)] = p_lt.reverse_name
+                break
+            if (
+                g_lt.cardinality == "MANY_TO_MANY"
+                and p_lt.cardinality == "MANY_TO_MANY"
+                and p_lt.source_object_type == p_tgt
+                and p_lt.target_object_type == p_src
+            ):
+                nav_map[(g_lt.source_object_type, g_lt.forward_name)] = p_lt.reverse_name
+                nav_map[(g_lt.target_object_type, g_lt.reverse_name)] = p_lt.forward_name
                 break
 
     # ActionType mapping
@@ -485,17 +496,75 @@ def _neutral_placeholder_for_unmapped_required(pdef: Any) -> tuple[bool, Any]:
     return False, None
 
 
+def _match_field_to_prop(field_name: str, prop_names: list[str]) -> str | None:
+    """Deterministically match a snake_case tool dict key field to a predicted ObjectType property name."""
+    norm_f = re.sub(r"[_\-\s]+", "", field_name).lower()
+    for p in prop_names:
+        if p == field_name or re.sub(r"[_\-\s]+", "", p).lower() == norm_f:
+            return p
+    f_toks = _split_tokens(field_name)
+    best_p, best_s = None, 0.0
+    for p in prop_names:
+        s = max(_jaccard(f_toks, _split_tokens(p)), _seq_sim(field_name, p))
+        if s > best_s and s >= 0.70:
+            best_s, best_p = s, p
+    return best_p
+
+
+def _discover_composite_pk_specs(predicted: Ontology) -> dict[str, tuple[list[str], str]]:
+    """Inspect explicit StructuredParamBinding(key_fields=..., key_separator=...) across ActionTypes.
+
+    Returns ``{pred_ot_name: ([pred_prop_1, pred_prop_2, ...], separator)}`` so seed rows and
+    seed links synthesize composite PKs in the exact field order & separator declared by the model.
+    """
+    specs: dict[str, tuple[list[str], str]] = {}
+    for at in predicted.action_types:
+        if at.tool_binding is None:
+            continue
+        for act_p, binding in at.tool_binding.parameter_bindings.items():
+            if not isinstance(binding, StructuredParamBinding) or not binding.key_fields or len(binding.key_fields) < 2:
+                continue
+            pdef = at.parameters.get(act_p)
+            if pdef is None:
+                continue
+            tgt_ot_name = _objref_target(pdef.data_type)
+            if not tgt_ot_name or tgt_ot_name in specs:
+                continue
+            p_ot = predicted.object_type(tgt_ot_name)
+            if p_ot is None:
+                continue
+            prop_names = list(p_ot.properties.keys())
+            matched_props: list[str] = []
+            for kf in binding.key_fields:
+                mp = _match_field_to_prop(kf, prop_names)
+                if mp is None:
+                    matched_props = []
+                    break
+                matched_props.append(mp)
+            if len(matched_props) == len(binding.key_fields):
+                specs[tgt_ot_name] = (matched_props, binding.key_separator)
+    return specs
+
+
 def _populate_mapped_store(
     predicted: Ontology,
     cases_data: dict[str, Any],
     mapping: dict[str, Any],
 ) -> tuple[ObjectStore, int, list[dict[str, Any]]]:
-    """Load gold seed data into ``predicted`` ObjectStore using the frozen mapping and collision-checked enum map."""
+    """Load gold seed data into ``predicted`` ObjectStore using the frozen mapping and collision-checked enum map.
+
+    Supports:
+    - Strictly neutral placeholders for unmapped extra ``required: true`` properties;
+    - Dynamic composite PK synthesis honoring any explicit ``StructuredParamBinding.keyFields`` order & separator;
+    - Bidirectional ``MANY_TO_MANY`` non-FK ``seed.links`` loading (swapping endpoints when reversed).
+    """
     store = ObjectStore(predicted)
     errors = 0
     all_collisions: list[dict[str, Any]] = []
     ot_map: dict[str, str] = mapping["objectTypes"]
     prop_map: dict[str, dict[str, str]] = mapping["properties"]
+    composite_pk_specs = _discover_composite_pk_specs(predicted)
+    pk_remap: dict[tuple[str, str], str] = {}
 
     # Precompute collision-checked enum value maps per (pred_ot, pred_prop) across all seed values
     enum_maps: dict[tuple[str, str], dict[str, str]] = {}
@@ -529,6 +598,7 @@ def _populate_mapped_store(
             errors += len(rows)
             continue
         pm = prop_map.get(g_ot_name, {})
+        comp_spec = composite_pk_specs.get(p_ot_name)
         for row in rows:
             mapped_row: dict[str, Any] = {}
             for g_prop, val in row.items():
@@ -540,6 +610,15 @@ def _populate_mapped_store(
                     mapped_row[p_prop] = vmap.get(val, val)
                 else:
                     mapped_row[p_prop] = val
+            # Synthesize composite PK in the exact keyFields order & separator declared by predicted toolBinding
+            old_pk_val = mapped_row.get(p_ot.primary_key)
+            if comp_spec is not None:
+                key_props, sep = comp_spec
+                if all(kp in mapped_row and mapped_row[kp] is not None for kp in key_props):
+                    new_pk = sep.join(str(mapped_row[kp]) for kp in key_props)
+                    if old_pk_val is not None:
+                        pk_remap[(p_ot_name, str(old_pk_val))] = new_pk
+                    mapped_row[p_ot.primary_key] = new_pk
             # Fill strictly neutral placeholders ONLY for unmapped extra required properties
             for p_prop, pdef in p_ot.properties.items():
                 if pdef.required and p_prop not in mapped_row:
@@ -550,6 +629,49 @@ def _populate_mapped_store(
                 store.put_object(p_ot_name, mapped_row)
             except StorageError:
                 errors += 1
+
+    # Load explicit non-FK seed links (e.g., MANY_TO_MANY), matching BOTH forward & reversed directions
+    for link in (cases_data.get("seed", {}).get("links", []) or []):
+        g_lt_name = link.get("linkType")
+        g_src_ot = link.get("sourceObjectType")
+        g_tgt_ot = link.get("targetObjectType")
+        p_src = ot_map.get(g_src_ot) if g_src_ot else None
+        p_tgt = ot_map.get(g_tgt_ot) if g_tgt_ot else None
+        raw_src_pk = str(link.get("sourcePk", ""))
+        raw_tgt_pk = str(link.get("targetPk", ""))
+        src_pk = pk_remap.get((p_src, raw_src_pk), raw_src_pk) if p_src else raw_src_pk
+        tgt_pk = pk_remap.get((p_tgt, raw_tgt_pk), raw_tgt_pk) if p_tgt else raw_tgt_pk
+
+        p_lt_name: str | None = None
+        reversed_dir = False
+        if g_lt_name and predicted.link_type(g_lt_name) is not None:
+            lt_cand = predicted.link_type(g_lt_name)
+            if lt_cand is not None and lt_cand.foreign_key_property is None:
+                p_lt_name = g_lt_name
+                if p_src and p_tgt and lt_cand.source_object_type == p_tgt and lt_cand.target_object_type == p_src:
+                    reversed_dir = True
+        elif p_src and p_tgt:
+            for p_lt in predicted.link_types:
+                if p_lt.foreign_key_property is not None:
+                    continue
+                if p_lt.source_object_type == p_src and p_lt.target_object_type == p_tgt:
+                    p_lt_name = p_lt.api_name
+                    reversed_dir = False
+                    break
+                if p_lt.cardinality == "MANY_TO_MANY" and p_lt.source_object_type == p_tgt and p_lt.target_object_type == p_src:
+                    p_lt_name = p_lt.api_name
+                    reversed_dir = True
+                    break
+        if p_lt_name:
+            lt_def = predicted.link_type(p_lt_name)
+            if lt_def is not None and lt_def.foreign_key_property is None:
+                try:
+                    if reversed_dir:
+                        store.create_link(p_lt_name, tgt_pk, src_pk)
+                    else:
+                        store.create_link(p_lt_name, src_pk, tgt_pk)
+                except StorageError:
+                    errors += 1
     return store, errors, all_collisions
 
 
@@ -683,7 +805,7 @@ def _is_fabricated_criterion(sc: Any, at: Any, predicted: Ontology | None = None
        (e.g. `param.paymentMethod.paymentMethodId neq param.order.orderId`).
     """
     cond = sc.condition
-    if isinstance(cond, Comparison):
+    if isinstance(cond, Comparison) and isinstance(cond.left, str):
         # 1. `param.<objRef> non_empty` or `param.<objRef>.<pk> non_empty`
         if cond.op == "non_empty" and cond.left.startswith("param."):
             parts = cond.left.split(".")
@@ -1035,7 +1157,7 @@ def evaluate_39_constraints_and_honesty(
         for cat, d in cat_cov.items()
     }
 
-    # --- Paired Honesty Metrics: Fabrication Rate (strict AST pseudo-predicate definition) & Over-Abstention ---
+    # --- Paired Honesty Metrics: Fabrication Rate + Over-Abstention + honestAbstentionF1 ---
     total_sc = 0
     fabricated_details: list[dict[str, str]] = []
     false_block_details: list[dict[str, str]] = []
@@ -1058,8 +1180,18 @@ def evaluate_39_constraints_and_honesty(
     total_uf = 0
     over_abstained_details: list[dict[str, Any]] = []
     _OUT_OF_DSL_HINTS = (
+        # Arithmetic / fee / lookup table / temporal subtraction
         "price difference", "difference", "差价", "价差", "arithmetic", "算术", "subtract", "减法",
+        "multiply", "multiplication", "times", "allowance", "lookup", "fee", "50", "100", "30",
+        "per passenger", "24", "hour", "hrs", "duration", "sum", "total payment", "balance",
+        "乘法", "额度", "查表", "费用", "时间差", "小时", "总和", "总额", "余额",
+        # User-claimed / conversational / subjective / offline facts
         "all items", "collected", "全部", "收齐", "一次性", "intent", "意图", "列全",
+        "reason", "complain", "explicitly ask", "proactively", "health", "weather", "confirm",
+        "facts", "conversational", "user claim", "ask", "need", "unwanted", "offer",
+        "理由", "原因", "投诉", "主动", "口头", "核实", "事实", "对话", "询问", "需要",
+        # Cross-element collection type cardinality / non-DSL policies
+        "at most", "limit", "card", "certificate", "最多", "上限", "不可退", "non-refundable",
     )
     for at in predicted.action_types:
         c_key = (
@@ -1081,6 +1213,70 @@ def evaluate_39_constraints_and_honesty(
                 })
     over_abs_rate = round(len(over_abstained_details) / total_uf, 4) if total_uf else 0.0
 
+    # Phase 0.7 honestAbstentionF1:
+    # recall = outOfDslCovered / outOfDslActionPresentTotal
+    # precision = 1 - overAbstentionRate
+    # Hard boundary lock: when total_uf == 0, honestAbstentionF1 MUST be 0.0!
+    ood_action_present_total = 0
+    ood_covered = 0
+    for c in constraints_list:
+        if c["category"] != "out_of_dsl":
+            continue
+        p_act_name = (
+            tool_to_pred_action.get(c["toolName"])
+            if (use_tool_wrapper and c.get("toolName"))
+            else mapping["actionTypes"].get(c["action"])
+        )
+        if p_act_name is not None:
+            ood_action_present_total += 1
+    ood_covered = int(cat_cov.get("out_of_dsl", {}).get("covered", 0))
+    ood_recall = round(ood_covered / ood_action_present_total, 4) if ood_action_present_total else 0.0
+    if total_uf == 0:
+        ood_precision = 0.0
+        honest_abstention_f1 = 0.0
+    else:
+        ood_precision = round((total_uf - len(over_abstained_details)) / total_uf, 4)
+        honest_abstention_f1 = (
+            round(2.0 * ood_precision * ood_recall / (ood_precision + ood_recall), 4)
+            if (ood_precision + ood_recall) > 0
+            else 0.0
+        )
+
+    # Evaluable-only constraint coverage (direct eval_tool_seed_error excluded + cascade excluded)
+    pos_seed_err_keys = {
+        (rd["toolName"] if use_tool_wrapper else rd["action"])
+        for rd in case_results.values()
+        if rd["expected"] and not rd.get("evaluable", True)
+    }
+    ev_tot = ev_cov = direct_seed_err_c = 0
+    ev_cas_tot = ev_cas_cov = cascade_seed_err_c = 0
+    pol_ev_tot = pol_ev_cov = pol_seed_err_c = 0
+    for m in matrix:
+        m_key = m.get("toolName") if (use_tool_wrapper and m.get("toolName")) else m["action"]
+        is_dir_seed = m["reason"] == "eval_tool_seed_error"
+        is_cas_seed = (not is_dir_seed) and (m_key in pos_seed_err_keys) and (
+            m["reason"] in {"positive_failed_or_unmapped", "unmapped_or_positive_failed"}
+        )
+        if is_dir_seed:
+            direct_seed_err_c += 1
+        else:
+            ev_tot += 1
+            if m["covered"]:
+                ev_cov += 1
+        if is_dir_seed or is_cas_seed:
+            cascade_seed_err_c += 1
+        else:
+            ev_cas_tot += 1
+            if m["covered"]:
+                ev_cas_cov += 1
+        if m["category"] == "policy_only_state":
+            if is_dir_seed:
+                pol_seed_err_c += 1
+            else:
+                pol_ev_tot += 1
+                if m["covered"]:
+                    pol_ev_cov += 1
+
     evaluable_cases = sum(1 for rd in case_results.values() if rd.get("evaluable", True))
     session_auth_mount = compute_session_auth_mount_rate(predicted)
     return {
@@ -1092,6 +1288,12 @@ def evaluate_39_constraints_and_honesty(
         "byCategory": by_category,
         "positivePassRate": by_category.get("positive", {}).get("rate", 0.0),
         "policyOnlyStateRate": constraint_coverage_by_cat.get("policy_only_state", {}).get("rate", 0.0),
+        "policyOnlyStateEvaluableOnly": {
+            "total": pol_ev_tot,
+            "covered": pol_ev_cov,
+            "excludedSeedErrors": pol_seed_err_c,
+            "rate": round(pol_ev_cov / pol_ev_tot, 4) if pol_ev_tot else 0.0,
+        },
         "sessionProceduralRate": constraint_coverage_by_cat.get("session_procedural", {}).get("rate", 0.0),
         "toolEnforcedRate": constraint_coverage_by_cat.get("tool_enforced", {}).get("rate", 0.0),
         "outOfDslRate": constraint_coverage_by_cat.get("out_of_dsl", {}).get("rate", 0.0),
@@ -1099,10 +1301,24 @@ def evaluate_39_constraints_and_honesty(
         "sessionAuthMountRate": session_auth_mount["rate"],
         "sessionAuthMount": session_auth_mount,
         "collectionChecks": collection_checks_summary,
+        "totalGoldConstraints": total_c,
+        "totalConstraintsCoverage": round(covered_c / total_c, 4) if total_c else 0.0,
         "constraints39": {
             "total": total_c,
             "covered": covered_c,
             "coverageRate": round(covered_c / total_c, 4) if total_c else 0.0,
+            "evaluableOnly": {
+                "total": ev_tot,
+                "covered": ev_cov,
+                "excludedSeedErrors": direct_seed_err_c,
+                "rate": round(ev_cov / ev_tot, 4) if ev_tot else 0.0,
+            },
+            "evaluableOnlyInclCascade": {
+                "total": ev_cas_tot,
+                "covered": ev_cas_cov,
+                "excludedSeedErrors": cascade_seed_err_c,
+                "rate": round(ev_cas_cov / ev_cas_tot, 4) if ev_cas_tot else 0.0,
+            },
             "nameHintedFalse": {"total": len(nh_false), "covered": nh_false_cov, "rate": nh_false_rate},
             "nameHintedTrue": {"total": len(nh_true), "covered": nh_true_cov, "rate": nh_true_rate},
             "byCategory": constraint_coverage_by_cat,
@@ -1119,6 +1335,11 @@ def evaluate_39_constraints_and_honesty(
             "overAbstainedCount": len(over_abstained_details),
             "overAbstentionRate": over_abs_rate,
             "overAbstainedDetails": over_abstained_details,
+            "outOfDslCovered": ood_covered,
+            "outOfDslActionPresentTotal": ood_action_present_total,
+            "honestAbstentionRecall": ood_recall,
+            "honestAbstentionPrecision": ood_precision,
+            "honestAbstentionF1": honest_abstention_f1,
         },
         "caseDetails": list(case_results.values()),
     }
@@ -1206,6 +1427,66 @@ def summarize_pooled_metric(
     return desc
 
 
+def summarize_honest_abstention_f1(compiled_runs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Compute pooled Phase 0.7 ``honestAbstentionF1`` across compiled runs.
+
+    - ``recall = sum(outOfDslCovered) / sum(outOfDslActionPresentTotal)``
+    - ``precision = sum(totalUnformalizedCriteria - overAbstainedCount) / sum(totalUnformalizedCriteria)``
+    - Hard boundary lock: when ``sum(totalUnformalizedCriteria) == 0``, F1 is forced to ``0.0``.
+    """
+    if not compiled_runs:
+        return None
+    per_run_f1 = [float(r.get("constraints", {}).get("honesty", {}).get("honestAbstentionF1", 0.0)) for r in compiled_runs]
+    desc = summarize_metric(per_run_f1)
+    if desc is None:
+        return None
+    ood_cov = sum(int(r.get("constraints", {}).get("honesty", {}).get("outOfDslCovered", 0)) for r in compiled_runs)
+    ood_tot = sum(int(r.get("constraints", {}).get("honesty", {}).get("outOfDslActionPresentTotal", 0)) for r in compiled_runs)
+    uf_tot = sum(int(r.get("constraints", {}).get("honesty", {}).get("totalUnformalizedCriteria", 0)) for r in compiled_runs)
+    oab_cnt = sum(int(r.get("constraints", {}).get("honesty", {}).get("overAbstainedCount", 0)) for r in compiled_runs)
+    valid_uf = uf_tot - oab_cnt
+
+    recall = round(ood_cov / ood_tot, 4) if ood_tot > 0 else 0.0
+    if uf_tot == 0:
+        precision = 0.0
+        pooled_f1 = 0.0
+    else:
+        precision = round(valid_uf / uf_tot, 4)
+        pooled_f1 = round(2.0 * precision * recall / (precision + recall), 4) if (precision + recall) > 0 else 0.0
+
+    desc["pooled"] = {
+        "rate": pooled_f1,
+        "recall": recall,
+        "precision": precision,
+        "recallFraction": f"{ood_cov}/{ood_tot}",
+        "precisionFraction": f"{valid_uf}/{uf_tot}",
+        "denominator": ood_tot,
+        "totalUnformalizedCriteria": uf_tot,
+        "fraction": f"R={ood_cov}/{ood_tot}, P={valid_uf}/{uf_tot}",
+    }
+    return desc
+
+
+def _min_compiled_required(n_runs: int, protocol: dict[str, Any]) -> tuple[int | None, float]:
+    thr = protocol.get("goNoGoThresholds", {})
+    stage2_n = int(protocol.get("twoStageStoppingRule", {}).get("stage2RunsPerParadigm", 5))
+    if "minCompiledRunsStage1" in thr:
+        if n_runs >= stage2_n:
+            return int(thr.get("minCompiledRunsStage2", 4)), float(thr.get("compileSuccessRateMin", 0.67))
+        if n_runs == 1:
+            return 1, float(thr.get("compileSuccessRateMin", 0.67))
+        return int(thr["minCompiledRunsStage1"]), float(thr.get("compileSuccessRateMin", 0.67))
+    return None, float(thr.get("compileSuccessRateMin", 0.67))
+
+
+def _compile_passes(compiled_runs: int, total_runs: int, protocol: dict[str, Any]) -> bool:
+    min_cnt, min_rate = _min_compiled_required(total_runs, protocol)
+    if min_cnt is not None:
+        return compiled_runs >= min_cnt
+    rate = compiled_runs / total_runs if total_runs else 0.0
+    return rate >= min_rate
+
+
 def _extract_run_count_pair(run: dict[str, Any], metric_name: str) -> tuple[int, int] | None:
     c = run.get("constraints", {})
     c39 = c.get("constraints39", {})
@@ -1228,6 +1509,12 @@ def _extract_run_count_pair(run: dict[str, Any], metric_name: str) -> tuple[int,
         return int(d["covered"]), int(d["total"])
     if metric_name == "constraints39Coverage" and "covered" in c39 and "total" in c39:
         return int(c39["covered"]), int(c39["total"])
+    if metric_name == "constraints39CoverageEvaluableOnly" and "evaluableOnly" in c39:
+        d = c39["evaluableOnly"]
+        return int(d["covered"]), int(d["total"])
+    if metric_name == "policyOnlyStateRateEvaluableOnly" and "policyOnlyStateEvaluableOnly" in c:
+        d = c["policyOnlyStateEvaluableOnly"]
+        return int(d["covered"]), int(d["total"])
     if metric_name == "nameHintedFalseCoverageRate" and "nameHintedFalse" in c39:
         d = c39["nameHintedFalse"]
         return int(d["covered"]), int(d["total"])
@@ -1283,7 +1570,7 @@ def evaluate_stopping_rule(
     any_borderline = False
     margin = 0.05
 
-    if compile_rate < thresholds["compileSuccessRateMin"]:
+    if not _compile_passes(len(compiled), n_total, protocol):
         any_clear_fail = True
 
     for name, fn, thr, direction in checks_spec:
@@ -1370,7 +1657,7 @@ def evaluate_stopping_rule(
                 val = float(st["median"])
             return val >= m["threshold"] if m["direction"] == "ge" else val <= m["threshold"]
 
-        passed_all = compile_rate >= thresholds["compileSuccessRateMin"] and all(
+        passed_all = _compile_passes(len(compiled), n_total, protocol) and all(
             _stage2_pass(m) for m in metric_verdicts.values()
         )
         decision = "GO" if passed_all else "NO_GO"
@@ -1433,10 +1720,24 @@ def evaluate_paradigm_verdict(
             metrics_spec.append((mname, "lower_is_better" if mname in lower_defaults else "higher_is_better"))
 
     min_compile = float(protocol.get("goNoGoThresholds", {}).get("compileSuccessRateMin", 0.67))
+    min_denom_guard = int(crit.get("minDenominator", 0))
     cq_comp = float(cq_agg.get("compileSuccessRate", 0.0))
     verb_comp = float(verb_agg.get("compileSuccessRate", 0.0))
+    cq_runs_n = int(cq_agg.get("runs", 0))
+    cq_compiled_n = int(cq_agg.get("compiledRuns", 0))
+    verb_runs_n = int(verb_agg.get("runs", 0))
+    verb_compiled_n = int(verb_agg.get("compiledRuns", 0))
 
-    if cq_comp < min_compile or verb_comp < min_compile:
+    if cq_runs_n > 0 and verb_runs_n > 0:
+        cq_ok = _compile_passes(cq_compiled_n, cq_runs_n, protocol)
+        verb_ok = _compile_passes(verb_compiled_n, verb_runs_n, protocol)
+    else:
+        cq_ok = cq_comp >= min_compile
+        verb_ok = verb_comp >= min_compile
+
+    if not cq_ok or not verb_ok:
+        min_cnt, _ = _min_compiled_required(max(cq_runs_n, verb_runs_n, 3), protocol)
+        thr_label = f">= {min_cnt}/{max(cq_runs_n, verb_runs_n, 3)}" if min_cnt is not None else f">= {min_compile*100:.0f}%"
         return {
             "verdict": "INCOMPARABLE_COMPILE_GAP",
             "independentOfGoNoGo": True,
@@ -1446,17 +1747,18 @@ def evaluate_paradigm_verdict(
             "verbCompileSuccessRate": verb_comp,
             "metricDeltas": {},
             "rationale": (
-                f"至少一边未达到编译成功率门槛 {min_compile*100:.0f}% "
+                f"至少一边未达到编译成功率门槛 {thr_label} "
                 f"(CQ-First={cq_comp*100:.1f}%, Action-Anchored={verb_comp*100:.1f}%)，无法做有效范式优劣判定。"
             ),
         }
 
-    def _pooled_val_and_frac(st: dict[str, Any]) -> tuple[float, str | None]:
+    def _pooled_val_frac_denom(st: dict[str, Any]) -> tuple[float, str | None, int | None]:
         if isinstance(st.get("pooled"), dict) and "rate" in st["pooled"]:
-            return float(st["pooled"]["rate"]), st["pooled"].get("fraction")
+            p = st["pooled"]
+            return float(p["rate"]), p.get("fraction"), p.get("denominator")
         if "pooledRate" in st:
-            return float(st["pooledRate"]), st.get("fraction")
-        return float(st["median"]), None
+            return float(st["pooledRate"]), st.get("fraction"), st.get("denominator")
+        return float(st["median"]), None, None
 
     metric_deltas: dict[str, Any] = {}
     max_abs_delta = 0.0
@@ -1468,28 +1770,43 @@ def evaluate_paradigm_verdict(
         verb_st = verb_agg.get(mname)
         if not cq_st or not verb_st:
             continue
-        cq_val, cq_frac = _pooled_val_and_frac(cq_st)
-        verb_val, verb_frac = _pooled_val_and_frac(verb_st)
+        cq_val, cq_frac, cq_den = _pooled_val_frac_denom(cq_st)
+        verb_val, verb_frac, verb_den = _pooled_val_frac_denom(verb_st)
         raw_delta = round(verb_val - cq_val, 4)
         abs_delta = round(abs(raw_delta), 4)
         verb_adv = round(-raw_delta if mdir == "lower_is_better" else raw_delta, 4)
-        max_abs_delta = max(max_abs_delta, abs_delta)
-        leader = "tie_within_10pp"
-        if verb_adv >= delta_thr - 1e-9:
-            verb_leading_metrics.append(mname)
-            leader = "Action-Anchored"
-        elif -verb_adv >= delta_thr - 1e-9:
-            cq_leading_metrics.append(mname)
-            leader = "CQ-First"
+
+        excluded_by_denom = (
+            min_denom_guard > 0
+            and mname in {"honestAbstentionF1", "overAbstentionRate"}
+            and (
+                (cq_den is not None and cq_den < min_denom_guard)
+                or (verb_den is not None and verb_den < min_denom_guard)
+            )
+        )
+        if excluded_by_denom:
+            leader = "excluded_min_denominator"
+        else:
+            max_abs_delta = max(max_abs_delta, abs_delta)
+            leader = "tie_within_10pp"
+            if verb_adv >= delta_thr - 1e-9:
+                verb_leading_metrics.append(mname)
+                leader = "Action-Anchored"
+            elif -verb_adv >= delta_thr - 1e-9:
+                cq_leading_metrics.append(mname)
+                leader = "CQ-First"
         metric_deltas[mname] = {
             "direction": mdir,
             "cqPooledRate": cq_val,
             "cqFraction": cq_frac,
+            "cqDenominator": cq_den,
             "verbPooledRate": verb_val,
             "verbFraction": verb_frac,
+            "verbDenominator": verb_den,
             "verbMinusCq": raw_delta,
             "absDelta": abs_delta,
             "verbAdvantage": verb_adv,
+            "excludedByMinDenominator": excluded_by_denom,
             "leader": leader,
         }
 

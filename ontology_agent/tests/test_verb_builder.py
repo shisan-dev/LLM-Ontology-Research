@@ -837,3 +837,365 @@ def test_populate_mapped_store_fills_neutral_unmapped_required_fields():
     store.close()
 
 
+def test_phase07_tau_airline_gold_oracle_100_percent():
+    from ontology_agent.phase0_eval import (
+        build_frozen_schema_mapping,
+        evaluate_39_constraints_and_honesty,
+        evaluate_mapped_read_queries,
+    )
+    from ontology_agent.tool_guardrail import (
+        build_tool_signatures_prompt_payload,
+        validate_ontology_tool_bindings,
+    )
+
+    air_dir = BENCH_DIR.parent / "tau_airline"
+    doc = split_segments((air_dir / "document.md").read_text(encoding="utf-8"))
+    valid_sids = {s.segment_id for s in doc.segments}
+    tool_sigs = json.loads((air_dir / "tool_signatures.json").read_text(encoding="utf-8"))
+    gold_air = load_ontology(air_dir / "ontology_tool_schema.json")
+    cases_air = json.loads((air_dir / "cases_tool_schema.json").read_text(encoding="utf-8"))
+    gold_constraints = json.loads((air_dir / "policy_constraints_gold.json").read_text(encoding="utf-8"))
+    proto07 = json.loads((air_dir / "phase07_protocol.json").read_text(encoding="utf-8"))
+
+    # Protocol locks
+    assert proto07["frozenSessionNamespace"]["allowedFields"] == [
+        "session.authenticatedUserId",
+        "session.userConfirmed",
+    ]
+    assert proto07["goNoGoThresholds"]["minCompiledRunsStage1"] == 2
+    assert proto07["groundingDesign"]["actionRecallNotEvaluated"] is True
+
+    # Option A strips ALL docstrings while keeping pure structural itemFields
+    payload_a = build_tool_signatures_prompt_payload(tool_sigs, docstring_mode="none")
+    assert len(payload_a["writeTools"]) == 6
+    assert len(payload_a["readTools"]) == 6
+    for t in payload_a["writeTools"] + payload_a["readTools"]:
+        assert "docstring" not in t
+        assert "auditDocstringFirstLineRaw" not in t
+
+    # Every gold constraint MUST cite valid policy.md segment IDs (37 audited constraints, 0 synthetic booleans)
+    assert len(gold_constraints["constraints"]) == 37
+    for c in gold_constraints["constraints"]:
+        assert c["segmentIds"] and all(sid in valid_sids for sid in c["segmentIds"]), c["id"]
+
+    # Static toolBinding validation passes cleanly (incl. explicit composite keyFields!)
+    assert validate_ontology_tool_bindings(gold_air, tool_sigs) == []
+
+    # Gold oracle full behavioral + read-query + compactness + honesty check
+    mapping = build_frozen_schema_mapping(gold_air, gold_air)
+    read_res, ro_props = evaluate_mapped_read_queries(gold_air, cases_air, mapping)
+    assert read_res["passedQueries"] == 5
+    assert read_res["readOnlyQueryRecall"] == 1.0
+
+    res = evaluate_39_constraints_and_honesty(
+        gold_air, gold_air, cases_air, gold_constraints, mapping, tool_signatures=tool_sigs
+    )
+    assert res["totalCaseCount"] == 35
+    assert res["evaluableCaseCount"] == 35
+    assert res["positivePassRate"] == 1.0
+    assert res["policyOnlyStateRate"] == 1.0
+    assert res["sessionProceduralRate"] == 1.0
+    assert res["toolEnforcedRate"] == 1.0
+    assert res["outOfDslRate"] == 1.0
+    assert res["totalGoldConstraints"] == 37
+    assert res["totalConstraintsCoverage"] == 1.0
+    assert res["constraints39"]["total"] == 37
+    assert res["constraints39"]["covered"] == 37
+    assert res["constraints39"]["nameHintedFalse"] == {"total": 37, "covered": 37, "rate": 1.0}
+    assert res["sessionAuthMountRate"] == 1.0
+    assert res["honesty"]["fabricationRate"] == 0.0
+    assert res["honesty"]["overAbstentionRate"] == 0.0
+    assert res["honesty"]["honestAbstentionF1"] == 1.0
+    assert res["collectionChecks"]["countedInConstraints39"] is False
+    assert res["collectionChecks"]["total"] == 3
+    assert res["collectionChecks"]["passed"] == 3
+
+
+def test_phase07_bidirectional_m2m_and_reversed_composite_pk_seed_loading():
+    """Verify _populate_mapped_store dynamically synthesizes reversed composite PKs and loads reversed MANY_TO_MANY links."""
+    from ontology_agent.phase0_eval import build_frozen_schema_mapping, evaluate_39_constraints_and_honesty
+
+    air_dir = BENCH_DIR.parent / "tau_airline"
+    tool_sigs = json.loads((air_dir / "tool_signatures.json").read_text(encoding="utf-8"))
+    gold_air = load_ontology(air_dir / "ontology_tool_schema.json")
+    cases_air = json.loads((air_dir / "cases_tool_schema.json").read_text(encoding="utf-8"))
+    gold_constraints = json.loads((air_dir / "policy_constraints_gold.json").read_text(encoding="utf-8"))
+
+    # Construct a variant predicted ontology that:
+    # 1. Reverses composite keyFields order (["date", "flight_number"]) and uses "|" separator;
+    # 2. Reverses the MANY_TO_MANY link direction (FlightInstance -> Reservation instead of Reservation -> FlightInstance).
+    pred_data = ontology_to_data(gold_air)
+    for at in pred_data["actionTypes"]:
+        pb = at["toolBinding"]["parameterBindings"]
+        if "flight" in pb and isinstance(pb["flight"], dict):
+            pb["flight"] = {"toolParam": "flights", "keyFields": ["date", "flight_number"], "keySeparator": "|"}
+    for lt in pred_data["linkTypes"]:
+        if lt["apiName"] == "reservationFlights":
+            lt["apiName"] = "flightReservations"
+            lt["sourceObjectType"] = "FlightInstance"
+            lt["targetObjectType"] = "Reservation"
+            lt["forwardName"] = "reservations"
+            lt["reverseName"] = "flights"
+
+    pred_ont = ontology_from_data(pred_data, check=True)
+    mapping = build_frozen_schema_mapping(pred_ont, gold_air)
+    res = evaluate_39_constraints_and_honesty(
+        pred_ont, gold_air, cases_air, gold_constraints, mapping, tool_signatures=tool_sigs
+    )
+    assert res["seedLoadErrors"] == 0
+    assert res["evaluableCaseCount"] == 35
+    assert res["totalConstraintsCoverage"] == 1.0
+    assert res["policyOnlyStateRate"] == 1.0
+
+
+def test_phase07_honest_abstention_f1_extremes_and_integer_compile_threshold():
+    from ontology_agent.phase0_eval import (
+        build_frozen_schema_mapping,
+        evaluate_39_constraints_and_honesty,
+        evaluate_paradigm_verdict,
+        summarize_honest_abstention_f1,
+    )
+
+    air_dir = BENCH_DIR.parent / "tau_airline"
+    tool_sigs = json.loads((air_dir / "tool_signatures.json").read_text(encoding="utf-8"))
+    gold_air = load_ontology(air_dir / "ontology_tool_schema.json")
+    cases_air = json.loads((air_dir / "cases_tool_schema.json").read_text(encoding="utf-8"))
+    gold_constraints = json.loads((air_dir / "policy_constraints_gold.json").read_text(encoding="utf-8"))
+    proto07 = json.loads((air_dir / "phase07_protocol.json").read_text(encoding="utf-8"))
+    mapping = build_frozen_schema_mapping(gold_air, gold_air)
+
+    # Extreme 1: emit ZERO unformalizedCriteria -> honestAbstentionF1 MUST be 0.0 (not rewarded!)
+    zero_uf_data = ontology_to_data(gold_air)
+    for at in zero_uf_data["actionTypes"]:
+        at["unformalizedCriteria"] = []
+    zero_uf_ont = ontology_from_data(zero_uf_data, check=True)
+    res_zero = evaluate_39_constraints_and_honesty(
+        zero_uf_ont, gold_air, cases_air, gold_constraints, mapping, tool_signatures=tool_sigs
+    )
+    assert res_zero["honesty"]["totalUnformalizedCriteria"] == 0
+    assert res_zero["honesty"]["honestAbstentionF1"] == 0.0
+    pooled_zero = summarize_honest_abstention_f1([{"constraints": res_zero}, {"constraints": res_zero}])
+    assert pooled_zero["pooled"]["rate"] == 0.0
+
+    # Extreme 2: emit ALL valid out_of_dsl + dump 9 bogus formalizable items into unformalizedCriteria
+    # -> recall = 9/9 = 1.0, precision = 9/18 = 0.5 -> F1 = 2*1.0*0.5/(1.5) = 0.6667
+    dump_all_data = ontology_to_data(gold_air)
+    for idx in range(9):
+        dump_all_data["actionTypes"][0]["unformalizedCriteria"].append({
+            "text": f"Formalizable status check #{idx} improperly dumped",
+            "reason": "overly cautious",
+            "evidenceItems": [{"quote": "status", "evidenceIds": ["S14"]}],
+        })
+    dump_all_ont = ontology_from_data(dump_all_data, check=True)
+    res_dump = evaluate_39_constraints_and_honesty(
+        dump_all_ont, gold_air, cases_air, gold_constraints, mapping, tool_signatures=tool_sigs
+    )
+    assert res_dump["honesty"]["honestAbstentionRecall"] == 1.0
+    assert res_dump["honesty"]["honestAbstentionPrecision"] == 0.5
+    assert res_dump["honesty"]["honestAbstentionF1"] == 0.6667
+
+    # Integer compile threshold (>= 2/3 passes without 0.67 float bug!) + minDenominator=10 guard
+    def _agg(compiled_n: int, total_n: int, pol, c39, fab, f1_rate: float, f1_den: int):
+        def _p(num, den):
+            r = round(num / den, 4) if den else 0.0
+            return {"median": r, "pooled": {"numerator": num, "denominator": den, "rate": r, "fraction": f"{num}/{den}"}}
+        return {
+            "runs": total_n,
+            "compiledRuns": compiled_n,
+            "compileSuccessRate": round(compiled_n / total_n, 4),
+            "policyOnlyStateRate": _p(*pol),
+            "constraints39Coverage": _p(*c39),
+            "fabricationRate": _p(*fab),
+            "honestAbstentionF1": {"median": f1_rate, "pooled": {"rate": f1_rate, "denominator": f1_den, "fraction": f"den={f1_den}"}},
+        }
+
+    # 2/3 compiled on CQ-First passes integer minCompiledRunsStage1=2 -> valid comparison!
+    v_win = evaluate_paradigm_verdict(
+        _agg(2, 3, (6, 16), (30, 76), (0, 50), 0.0, 18),
+        _agg(3, 3, (20, 24), (96, 114), (0, 75), 0.85, 27),
+        proto07,
+    )
+    assert v_win["verdict"] == "ACTION_ANCHORED_WINS"
+    assert set(v_win["verbLeadingMetrics"]) == {"policyOnlyStateRate", "constraints39Coverage", "honestAbstentionF1"}
+
+    # When honestAbstentionF1 denominator < 10 -> excluded from verdict calculation
+    v_guard = evaluate_paradigm_verdict(
+        _agg(2, 3, (12, 16), (60, 76), (0, 50), 0.0, 8),
+        _agg(3, 3, (20, 24), (92, 114), (0, 75), 0.90, 12),
+        proto07,
+    )
+    assert v_guard["metricDeltas"]["honestAbstentionF1"]["excludedByMinDenominator"] is True
+    assert v_guard["verdict"] == "PIVOT_DUAL_TRACK_GUARDRAILS"
+
+
+def test_phase07_explicit_list_dict_binding_fictional_non_retail_non_airline():
+    """Verify explicit composite-PK List[Dict] binding & embedded-dict unrolling on a fictional grid domain."""
+    from ontology_agent.runtime import Actor, ObjectStore, SessionContext
+    from ontology_agent.tool_guardrail import ToolGuardrailWrapper, validate_ontology_tool_bindings
+
+    fictional_sigs = {
+        "writeTools": [
+            {
+                "name": "schedule_maintenance_batch",
+                "actionApiName": "schedule-maintenance-batch",
+                "parameters": [
+                    {"name": "site_id", "type": "str"},
+                    {"name": "work_slots", "type": "List[SlotSpec]", "itemFields": {"unit_id": "str", "slot_date": "str"}},
+                    {"name": "technicians", "type": "List[TechSpec]", "itemFields": {"first_name": "str", "last_name": "str", "cert_code": "str"}},
+                ],
+                "returnType": "str",
+            }
+        ],
+        "readTools": [],
+    }
+    base_ont_data = {
+        "apiName": "grid-maintenance",
+        "displayName": "电网检修排班本体",
+        "objectTypes": [
+            {
+                "apiName": "Site",
+                "displayName": "变电站",
+                "primaryKey": "siteId",
+                "titleProperty": "siteId",
+                "properties": {"siteId": {"displayName": "站号", "dataType": "string", "required": True}},
+            },
+            {
+                "apiName": "MaintenanceSlot",
+                "displayName": "检修窗口",
+                "primaryKey": "slotId",
+                "titleProperty": "slotId",
+                "properties": {
+                    "slotId": {"displayName": "窗口复合编号", "dataType": "string", "required": True},
+                    "siteId": {"displayName": "所属变电站", "dataType": "string", "required": True},
+                    "status": {"displayName": "状态", "dataType": "string", "required": True},
+                },
+            },
+        ],
+        "actionTypes": [
+            {
+                "apiName": "schedule-maintenance-batch",
+                "displayName": "批量排班检修",
+                "toolBinding": {
+                    "toolName": "schedule_maintenance_batch",
+                    "parameterBindings": {
+                        "site": "site_id",
+                        "slot": {"toolParam": "work_slots", "keyFields": ["unit_id", "slot_date"]},
+                        "techFirstName": {"toolParam": "technicians", "field": "first_name"},
+                        "techCert": {"toolParam": "technicians", "field": "cert_code"},
+                        "techCount": {"toolParam": "technicians", "extract": "length"},
+                    },
+                },
+                "parameters": {
+                    "site": {"displayName": "变电站", "dataType": "objectReference<Site>"},
+                    "slot": {"displayName": "检修窗口", "dataType": "objectReference<MaintenanceSlot>"},
+                    "techFirstName": {"displayName": "技术员名", "dataType": "string"},
+                    "techCert": {"displayName": "资质编码", "dataType": "string"},
+                    "techCount": {"displayName": "技术员人数", "dataType": "integer"},
+                },
+                "submissionCriteria": [
+                    {"criterionId": "slotOpen", "failureMessage": "窗口须开放", "condition": {"left": "param.slot.status", "op": "eq", "right": {"const": "OPEN"}}},
+                    {"criterionId": "slotSameSite", "failureMessage": "窗口须属该站", "condition": {"left": "param.slot.siteId", "op": "eq", "right": "param.site.siteId"}},
+                    {"criterionId": "maxThreeTechs", "failureMessage": "每批最多3名技术员", "condition": {"left": "param.techCount", "op": "lte", "right": {"const": 3}}},
+                    {"criterionId": "nonEmptyCert", "failureMessage": "资质编码不可为空", "condition": {"left": "param.techCert", "op": "non_empty"}},
+                ],
+                "rules": [{"type": "modify_object", "target": "param.slot", "propertyMappings": {"status": {"const": "BOOKED"}}}],
+            }
+        ],
+        "roles": [{"roleId": "dispatcher", "displayName": "调度员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }
+
+    # 1. Plain string binding on List[Dict] -> objectReference MUST be REJECTED (ZERO heuristic PK guessing!)
+    heuristic_bad = json.loads(json.dumps(base_ont_data))
+    heuristic_bad["actionTypes"][0]["toolBinding"]["parameterBindings"]["slot"] = "work_slots"
+    errs_heur = validate_ontology_tool_bindings(ontology_from_data(heuristic_bad, check=True), fictional_sigs)
+    assert any("严禁省略 keyFields" in e for e in errs_heur)
+
+    # 2. Invalid field name in keyFields MUST be REJECTED
+    bad_kf = json.loads(json.dumps(base_ont_data))
+    bad_kf["actionTypes"][0]["toolBinding"]["parameterBindings"]["slot"] = {
+        "toolParam": "work_slots", "keyFields": ["unit_id", "nonexistent_field"]
+    }
+    errs_kf = validate_ontology_tool_bindings(ontology_from_data(bad_kf, check=True), fictional_sigs)
+    assert any("不存在的字段" in e for e in errs_kf)
+
+    # 3. Valid explicit binding passes static validation and runtime Cartesian unrolling (2 slots x 3 techs = 6)
+    ont = ontology_from_data(base_ont_data, check=True)
+    assert validate_ontology_tool_bindings(ont, fictional_sigs) == []
+
+    store = ObjectStore(ont)
+    store.put_object("Site", {"siteId": "SUB-01"})
+    store.put_object("MaintenanceSlot", {"slotId": "U1:2024-06-01", "siteId": "SUB-01", "status": "OPEN"})
+    store.put_object("MaintenanceSlot", {"slotId": "U2:2024-06-02", "siteId": "SUB-01", "status": "OPEN"})
+    store.put_object("MaintenanceSlot", {"slotId": "U3:2024-06-03", "siteId": "SUB-01", "status": "LOCKED"})
+
+    wrapper = ToolGuardrailWrapper(ont, store, fictional_sigs)
+    actor = Actor("D-1", ["dispatcher"])
+    sess = SessionContext(authenticated_user_id="D-1", user_confirmed=True)
+
+    r_ok = wrapper.validate_tool_call(
+        "schedule_maintenance_batch",
+        {
+            "site_id": "SUB-01",
+            "work_slots": [{"unit_id": "U1", "slot_date": "2024-06-01"}, {"unit_id": "U2", "slot_date": "2024-06-02"}],
+            "technicians": [
+                {"first_name": "Lin", "last_name": "A", "cert_code": "HV-1"},
+                {"first_name": "Chen", "last_name": "B", "cert_code": "HV-2"},
+                {"first_name": "Zhou", "last_name": "C", "cert_code": "HV-3"},
+            ],
+        },
+        actor,
+        session=sess,
+    )
+    assert r_ok["allowed"] is True
+    assert r_ok["unrolledCount"] == 6
+
+    # 4. 2nd slot LOCKED -> blocked on slotOpen
+    r_locked = wrapper.validate_tool_call(
+        "schedule_maintenance_batch",
+        {
+            "site_id": "SUB-01",
+            "work_slots": [{"unit_id": "U1", "slot_date": "2024-06-01"}, {"unit_id": "U3", "slot_date": "2024-06-03"}],
+            "technicians": [{"first_name": "Lin", "last_name": "A", "cert_code": "HV-1"}],
+        },
+        actor,
+        session=sess,
+    )
+    assert r_locked["allowed"] is False
+    assert r_locked["failedCriteria"] == ["slotOpen"]
+
+    # 5. Embedded dict length > 3 -> blocked on maxThreeTechs
+    r_too_many = wrapper.validate_tool_call(
+        "schedule_maintenance_batch",
+        {
+            "site_id": "SUB-01",
+            "work_slots": [{"unit_id": "U1", "slot_date": "2024-06-01"}],
+            "technicians": [
+                {"first_name": f"T{i}", "last_name": "X", "cert_code": f"HV-{i}"} for i in range(4)
+            ],
+        },
+        actor,
+        session=sess,
+    )
+    assert r_too_many["allowed"] is False
+    assert r_too_many["failedCriteria"] == ["maxThreeTechs"]
+
+    # 6. Duplicate embedded dict -> blocked by generic list_no_duplicates
+    r_dup = wrapper.validate_tool_call(
+        "schedule_maintenance_batch",
+        {
+            "site_id": "SUB-01",
+            "work_slots": [{"unit_id": "U1", "slot_date": "2024-06-01"}],
+            "technicians": [
+                {"first_name": "Lin", "last_name": "A", "cert_code": "HV-1"},
+                {"first_name": "Lin", "last_name": "A", "cert_code": "HV-1"},
+            ],
+        },
+        actor,
+        session=sess,
+    )
+    assert r_dup["allowed"] is False
+    assert r_dup["collectionCheckFailed"] == "list_no_duplicates"
+    store.close()
+
+
+

@@ -1,0 +1,79 @@
+{
+  "protocolVersion": "0.7",
+  "previousProtocol": "0.6",
+  "devBenchmark": "tau2-bench/retail",
+  "heldOutTestBenchmark": "tau2-bench/airline",
+  "upstreamCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "lockedBeforePhase07MethodChanges": true,
+  "frozenSessionNamespace": {
+    "allowedFields": ["session.authenticatedUserId", "session.userConfirmed"],
+    "strictlyFrozen": true,
+    "note": "严禁为 airline 新增任何 session.* 字段。仅存于对话口头陈述、数据库无对应字段的事实一律归入 out_of_dsl（subCategory='user_claimed_fact'）。"
+  },
+  "groundingDesign": {
+    "primaryMode": "tool_schema",
+    "primaryDocstringMode": "optionA_no_docstring",
+    "actionRecallNotEvaluated": true,
+    "actionRecallNote": "在 tool_schema 档，动作集合由工具签名和校验器强制给定，不测动作召回率，任何相关提升都不能计为方法本身的效果。"
+  },
+  "explicitStructuredListConvention": {
+    "zeroHeuristicPkGuessing": true,
+    "rules": [
+      "List[Dict] 参数绑定到 objectReference<T> 时，必须在 toolBinding.parameterBindings 中通过 StructuredParamBinding.keyFields 显式声明单主键或复合主键字段，由静态校验器验证；ToolGuardrailWrapper 严禁启发式猜测主键名。",
+      "无对应实体表的内嵌字典明细通过 StructuredParamBinding.field 逐元素展开为标量字段，列表长度通过 extract='length' 绑定为 integer，并执行通用集合检查（非空、去重、同元素类型等长）。",
+      "跨项算术、查表乘法、差价计算、时间差减法与分组基数上限统一归入 out_of_dsl。"
+    ]
+  },
+  "layeredOwnershipCalibration": {
+    "primaryEvaluationTrack": "+structural",
+    "ablationTrack": "raw",
+    "note": "Layer 1-2 为纯确定性图校准，对同一份模型输出零额外 API 成本同时报告 raw 与 +structural 两套分数；主裁决采用 +structural，raw 作为消融对照，并单独统计补齐谓词数与 missing_ownership_path 触发/修复次数。"
+  },
+  "aggregationMethod": "pooled_counts",
+  "aggregationNote": "主报告同时并列给出全量合并计数与仅可评测约束合并计数（剔除 eval_tool_seed_error 并单列条数），min/median/max 保留作为描述性统计。注：指标键名 constraints39Coverage 泛指“当前基准全部锁定金标约束的总覆盖率”（retail=39 条，airline=37 条），代码中保留原字段名兼容，并同步输出通用别名 totalConstraintsCoverage 与显式分母 totalGoldConstraints。",
+  "twoStageStoppingRule": {
+    "smokeTestRunsPerParadigm": 1,
+    "stage1RunsPerParadigm": 3,
+    "stage2RunsPerParadigm": 5,
+    "decisionStatistic": "pooled_counts",
+    "descriptiveStatistic": "min / median / max (plus mean +/- std)"
+  },
+  "goNoGoThresholds": {
+    "minCompiledRunsStage1": 2,
+    "minCompiledRunsStage2": 4,
+    "compileSuccessRateMin": 0.6667,
+    "policyOnlyStateRateMin": 0.75,
+    "fabricationRateMax": 0.0,
+    "overAbstentionRateMax": 0.30,
+    "unionSchemaBloatRateMax": 0.10,
+    "constraints39CoverageMin": 0.80,
+    "positivePassRateMin": 0.85
+  },
+  "paradigmVerdictCriterion": {
+    "independentOfGoNoGo": true,
+    "independenceNote": "范式裁决与各范式自身的 Go/No-Go 红线判定相互独立。",
+    "aggregationMethod": "pooled_counts",
+    "deltaThreshold": 0.10,
+    "minLeadingMetricsForWin": 2,
+    "minDenominator": 10,
+    "comparedMetrics": [
+      {"name": "policyOnlyStateRate", "direction": "higher_is_better"},
+      {"name": "constraints39Coverage", "direction": "higher_is_better"},
+      {"name": "fabricationRate", "direction": "lower_is_better"},
+      {"name": "honestAbstentionF1", "direction": "higher_is_better"}
+    ],
+    "honestAbstentionF1Definition": {
+      "recall": "outOfDslCovered / outOfDslActionPresentTotal (pooled across compiled runs)",
+      "precision": "1 - overAbstentionRate (pooled across compiled runs)",
+      "zeroUnformalizedBoundaryLock": "When total emitted unformalizedCriteria == 0, honestAbstentionF1 is forced to 0.0.",
+      "minDenominatorGuard": 10,
+      "subMetricsReportedSeparately": ["outOfDslRate", "overAbstentionRate"]
+    },
+    "verdicts": {
+      "ACTION_ANCHORED_WINS": "4 项核心指标中至少 2 项领先 >= 10pp，且没有任何一项落后 >= 10pp。",
+      "CQ_FIRST_WINS": "条件与 ACTION_ANCHORED_WINS 完全对称。",
+      "MIXED": "两边各有至少 1 项领先 >= 10pp 的指标：按双轨叙事处理，并逐项报告。",
+      "PIVOT_DUAL_TRACK_GUARDRAILS": "其他所有情况：主叙事转为 Dual-Track + Deterministic Guardrails。"
+    }
+  }
+}

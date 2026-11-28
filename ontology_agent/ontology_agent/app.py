@@ -607,7 +607,9 @@ def _cmd_compare_phase0(args: argparse.Namespace) -> int:
 
     tool_sigs_path = (bdir / "tool_signatures.json") if use_tool_schema_files and bdir else None
     gold_constraints_path = bdir / "policy_constraints_gold.json" if bdir and (bdir / "policy_constraints_gold.json").is_file() else None
-    if use_tool_schema_files and bdir and (bdir / "phase06_protocol.json").is_file():
+    if use_tool_schema_files and bdir and (bdir / "phase07_protocol.json").is_file():
+        protocol_path = bdir / "phase07_protocol.json"
+    elif use_tool_schema_files and bdir and (bdir / "phase06_protocol.json").is_file():
         protocol_path = bdir / "phase06_protocol.json"
     else:
         protocol_path = bdir / "phase05_protocol.json" if bdir and (bdir / "phase05_protocol.json").is_file() else None

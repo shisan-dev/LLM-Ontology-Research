@@ -1,0 +1,159 @@
+{
+  "benchmark": "tau2-bench/airline",
+  "sourceRepo": "sierra-research/tau2-bench",
+  "sourceCommit": "989d3285ae669e49503324bdb9981bf14fccedeb",
+  "sourceFiles": [
+    "src/tau2/domains/airline/tools.py",
+    "src/tau2/domains/airline/data_model.py"
+  ],
+  "activeDocstringMode": "none",
+  "docstringModeNote": "Phase 0.7 Option A locked: ONLY function name, parameter names/types, pure structural itemFields/typeSchemas, and returnType are passed to LLMs. ZERO docstrings, ZERO field descriptions, ZERO function bodies.",
+  "typeSchemas": {
+    "FlightType": "Literal['round_trip', 'one_way']",
+    "CabinClass": "Literal['business', 'economy', 'basic_economy']",
+    "Insurance": "Literal['yes', 'no']",
+    "MembershipLevel": "Literal['gold', 'silver', 'regular']",
+    "PaymentMethodSource": "Literal['credit_card', 'gift_card', 'certificate']",
+    "FlightDateStatus": "Literal['available', 'on time', 'delayed', 'flying', 'landed', 'cancelled']",
+    "FlightInfo": {
+      "flight_number": "str",
+      "date": "str"
+    },
+    "Passenger": {
+      "first_name": "str",
+      "last_name": "str",
+      "dob": "str"
+    },
+    "Payment": {
+      "payment_id": "str",
+      "amount": "int"
+    }
+  },
+  "writeTools": [
+    {
+      "name": "book_reservation",
+      "actionApiName": "book-reservation",
+      "parameters": [
+        {"name": "user_id", "type": "str"},
+        {"name": "origin", "type": "str"},
+        {"name": "destination", "type": "str"},
+        {"name": "flight_type", "type": "FlightType"},
+        {"name": "cabin", "type": "CabinClass"},
+        {"name": "flights", "type": "List[FlightInfo]", "itemFields": {"flight_number": "str", "date": "str"}},
+        {"name": "passengers", "type": "List[Passenger]", "itemFields": {"first_name": "str", "last_name": "str", "dob": "str"}},
+        {"name": "payment_methods", "type": "List[Payment]", "itemFields": {"payment_id": "str", "amount": "int"}},
+        {"name": "total_baggages", "type": "int"},
+        {"name": "nonfree_baggages", "type": "int"},
+        {"name": "insurance", "type": "Insurance"}
+      ],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Book a reservation."
+    },
+    {
+      "name": "cancel_reservation",
+      "actionApiName": "cancel-reservation",
+      "parameters": [
+        {"name": "reservation_id", "type": "str"}
+      ],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Cancel the whole reservation."
+    },
+    {
+      "name": "update_reservation_flights",
+      "actionApiName": "update-reservation-flights",
+      "parameters": [
+        {"name": "reservation_id", "type": "str"},
+        {"name": "cabin", "type": "CabinClass"},
+        {"name": "flights", "type": "List[FlightInfo]", "itemFields": {"flight_number": "str", "date": "str"}},
+        {"name": "payment_id", "type": "str"}
+      ],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Update the flight information of a reservation."
+    },
+    {
+      "name": "update_reservation_baggages",
+      "actionApiName": "update-reservation-baggages",
+      "parameters": [
+        {"name": "reservation_id", "type": "str"},
+        {"name": "total_baggages", "type": "int"},
+        {"name": "nonfree_baggages", "type": "int"},
+        {"name": "payment_id", "type": "str"}
+      ],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Update the baggage information of a reservation."
+    },
+    {
+      "name": "update_reservation_passengers",
+      "actionApiName": "update-reservation-passengers",
+      "parameters": [
+        {"name": "reservation_id", "type": "str"},
+        {"name": "passengers", "type": "List[Passenger]", "itemFields": {"first_name": "str", "last_name": "str", "dob": "str"}}
+      ],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Update the passenger information of a reservation."
+    },
+    {
+      "name": "send_certificate",
+      "actionApiName": "send-certificate",
+      "parameters": [
+        {"name": "user_id", "type": "str"},
+        {"name": "amount", "type": "int"}
+      ],
+      "returnType": "str",
+      "auditDocstringFirstLineRaw": "Send a certificate to a user. Be careful!"
+    }
+  ],
+  "readTools": [
+    {
+      "name": "get_reservation_details",
+      "parameters": [{"name": "reservation_id", "type": "str"}],
+      "returnType": "Reservation",
+      "auditDocstringFirstLineRaw": "Get the details of a reservation."
+    },
+    {
+      "name": "get_user_details",
+      "parameters": [{"name": "user_id", "type": "str"}],
+      "returnType": "User",
+      "auditDocstringFirstLineRaw": "Get the details of a user, including their reservations."
+    },
+    {
+      "name": "list_all_airports",
+      "parameters": [],
+      "returnType": "AirportInfo",
+      "auditDocstringFirstLineRaw": "Returns a list of all available airports."
+    },
+    {
+      "name": "search_direct_flight",
+      "parameters": [
+        {"name": "origin", "type": "str"},
+        {"name": "destination", "type": "str"},
+        {"name": "date", "type": "str"}
+      ],
+      "returnType": "list[DirectFlight]",
+      "auditDocstringFirstLineRaw": "Search for direct flights between two cities on a specific date."
+    },
+    {
+      "name": "search_onestop_flight",
+      "parameters": [
+        {"name": "origin", "type": "str"},
+        {"name": "destination", "type": "str"},
+        {"name": "date", "type": "str"}
+      ],
+      "returnType": "list[tuple[DirectFlight, DirectFlight]]",
+      "auditDocstringFirstLineRaw": "Search for one-stop flights between two cities on a specific date."
+    },
+    {
+      "name": "get_flight_status",
+      "parameters": [
+        {"name": "flight_number", "type": "str"},
+        {"name": "date", "type": "str"}
+      ],
+      "returnType": "str",
+      "auditDocstringFirstLineRaw": "Get the status of a flight."
+    }
+  ],
+  "excludedGenericTools": [
+    {"name": "calculate", "reason": "ToolType.GENERIC pure math helper, no DB mutation"},
+    {"name": "transfer_to_human_agents", "reason": "ToolType.GENERIC human escalation, no DB mutation"}
+  ]
+}

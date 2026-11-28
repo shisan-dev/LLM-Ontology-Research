@@ -1,0 +1,283 @@
+{
+  "apiName": "tau-airline",
+  "displayName": "Tau2-Bench 航司订票售后本体（tool_schema 留出金标）",
+  "description": "依据 tau2-bench airline policy.md 与上游 tools.py 签名构建的 tool_schema 留出金标参考本体（全部 6 个写操作显式携带 toolBinding，含 List[Dict] 显式主键/字段/长度绑定，38 条约束全部有原文段落 ID 支撑，session.* 冻结为 2 个字段）。",
+  "version": 1,
+  "objectTypes": [
+    {
+      "apiName": "User",
+      "displayName": "用户",
+      "primaryKey": "userId",
+      "titleProperty": "userId",
+      "properties": {
+        "userId": {"displayName": "用户编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "user id", "evidenceIds": ["S10"]}]},
+        "email": {"displayName": "邮箱", "dataType": "string", "required": true, "markingIds": ["PII"], "evidenceItems": [{"quote": "email", "evidenceIds": ["S10"]}]},
+        "dob": {"displayName": "出生日期", "dataType": "date", "required": true, "markingIds": ["PII"], "evidenceItems": [{"quote": "date of birth", "evidenceIds": ["S10"]}]},
+        "membership": {"displayName": "会员等级", "dataType": "string", "required": true, "constraints": {"enum": ["regular", "silver", "gold"]}, "evidenceItems": [{"quote": "There are three membership levels: regular, silver, gold.", "evidenceIds": ["S12"]}]}
+      },
+      "evidenceItems": [{"quote": "Each user has a profile containing:", "evidenceIds": ["S10"]}]
+    },
+    {
+      "apiName": "PaymentMethod",
+      "displayName": "支付方式",
+      "primaryKey": "paymentMethodId",
+      "titleProperty": "paymentMethodId",
+      "properties": {
+        "paymentMethodId": {"displayName": "支付方式编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "payment methods", "evidenceIds": ["S10"]}]},
+        "userId": {"displayName": "所属用户编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "All payment methods must already be in user profile for safety reasons.", "evidenceIds": ["S24"]}]},
+        "source": {"displayName": "支付来源", "dataType": "string", "required": true, "constraints": {"enum": ["credit_card", "gift_card", "certificate"]}, "evidenceItems": [{"quote": "There are three types of payment methods: credit card, gift card, travel certificate.", "evidenceIds": ["S11"]}]},
+        "balance": {"displayName": "可用余额", "dataType": "decimal", "required": true, "markingIds": ["FINANCIAL"], "constraints": {"min": 0}, "evidenceItems": [{"quote": "payment methods", "evidenceIds": ["S11", "S24"]}]}
+      },
+      "evidenceItems": [{"quote": "There are three types of payment methods: credit card, gift card, travel certificate.", "evidenceIds": ["S11"]}]
+    },
+    {
+      "apiName": "FlightInstance",
+      "displayName": "日期航班实例",
+      "primaryKey": "flightInstanceId",
+      "titleProperty": "flightNumber",
+      "properties": {
+        "flightInstanceId": {"displayName": "航班日期复合编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "A flight can be available at multiple dates.", "evidenceIds": ["S13", "S14"]}]},
+        "flightNumber": {"displayName": "航班号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "flight number", "evidenceIds": ["S13"]}]},
+        "date": {"displayName": "航班日期", "dataType": "date", "required": true, "evidenceItems": [{"quote": "A flight can be available at multiple dates.", "evidenceIds": ["S14"]}]},
+        "origin": {"displayName": "出发机场", "dataType": "string", "required": true, "evidenceItems": [{"quote": "origin", "evidenceIds": ["S13"]}]},
+        "destination": {"displayName": "到达机场", "dataType": "string", "required": true, "evidenceItems": [{"quote": "destination", "evidenceIds": ["S13"]}]},
+        "status": {"displayName": "航班状态", "dataType": "string", "required": true, "constraints": {"enum": ["available", "on time", "delayed", "flying", "landed", "cancelled"]}, "evidenceItems": [{"quote": "If the status is available ... delayed or on time ... flying", "evidenceIds": ["S14"]}]},
+        "basicEconomySeats": {"displayName": "基础经济舱余座", "dataType": "integer", "required": true, "constraints": {"min": 0}, "evidenceItems": [{"quote": "Seat availability and prices are listed for each cabin class.", "evidenceIds": ["S16"]}]},
+        "economySeats": {"displayName": "经济舱余座", "dataType": "integer", "required": true, "constraints": {"min": 0}, "evidenceItems": [{"quote": "Seat availability and prices are listed for each cabin class.", "evidenceIds": ["S16"]}]},
+        "businessSeats": {"displayName": "商务舱余座", "dataType": "integer", "required": true, "constraints": {"min": 0}, "evidenceItems": [{"quote": "Seat availability and prices are listed for each cabin class.", "evidenceIds": ["S16"]}]}
+      },
+      "evidenceItems": [{"quote": "Each flight has the following attributes:", "evidenceIds": ["S13", "S14"]}]
+    },
+    {
+      "apiName": "Reservation",
+      "displayName": "机票预订",
+      "primaryKey": "reservationId",
+      "titleProperty": "reservationId",
+      "properties": {
+        "reservationId": {"displayName": "预订编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "reservation id", "evidenceIds": ["S17"]}]},
+        "userId": {"displayName": "预订用户编号", "dataType": "string", "required": true, "evidenceItems": [{"quote": "user id", "evidenceIds": ["S17"]}]},
+        "origin": {"displayName": "出发机场", "dataType": "string", "required": true, "evidenceItems": [{"quote": "origin", "evidenceIds": ["S21", "S30"]}]},
+        "destination": {"displayName": "到达机场", "dataType": "string", "required": true, "evidenceItems": [{"quote": "destination", "evidenceIds": ["S21", "S30"]}]},
+        "flightType": {"displayName": "行程类型", "dataType": "string", "required": true, "constraints": {"enum": ["one_way", "round_trip"]}, "evidenceItems": [{"quote": "There are two types of trip: one way and round trip.", "evidenceIds": ["S18"]}]},
+        "cabin": {"displayName": "舱位等级", "dataType": "string", "required": true, "constraints": {"enum": ["basic_economy", "economy", "business"]}, "evidenceItems": [{"quote": "There are three cabin classes: basic economy, economy, business.", "evidenceIds": ["S15"]}]},
+        "createdAt": {"displayName": "创建时间", "dataType": "timestamp", "required": true, "evidenceItems": [{"quote": "created time", "evidenceIds": ["S17"]}]},
+        "totalBaggages": {"displayName": "总托运行李数", "dataType": "integer", "required": true, "constraints": {"min": 0}, "evidenceItems": [{"quote": "baggages", "evidenceIds": ["S17", "S32"]}]},
+        "nonfreeBaggages": {"displayName": "付费托运行李数", "dataType": "integer", "required": true, "constraints": {"min": 0}, "evidenceItems": [{"quote": "baggages", "evidenceIds": ["S17", "S25", "S32"]}]},
+        "insurance": {"displayName": "旅行保险", "dataType": "string", "required": true, "constraints": {"enum": ["yes", "no"]}, "evidenceItems": [{"quote": "travel insurance information", "evidenceIds": ["S17", "S27"]}]},
+        "passengerCount": {"displayName": "乘客人数", "dataType": "integer", "required": true, "constraints": {"min": 1}, "evidenceItems": [{"quote": "cannot modify the number of passengers.", "evidenceIds": ["S17", "S33"]}]},
+        "status": {"displayName": "预订状态", "dataType": "string", "required": true, "constraints": {"enum": ["active", "cancelled"]}, "evidenceItems": [{"quote": "cancel flight reservations", "evidenceIds": ["S3", "S39"]}]}
+      },
+      "evidenceItems": [{"quote": "Each reservation specifies the following:", "evidenceIds": ["S17"]}]
+    }
+  ],
+  "interfaceTypes": [],
+  "linkTypes": [
+    {"apiName": "userReservations", "displayName": "用户预订", "sourceObjectType": "User", "targetObjectType": "Reservation", "cardinality": "ONE_TO_MANY", "forwardName": "reservations", "reverseName": "user", "foreignKeyProperty": "userId", "evidenceItems": [{"quote": "reservation numbers", "evidenceIds": ["S10", "S17"]}]},
+    {"apiName": "userPaymentMethods", "displayName": "用户支付方式", "sourceObjectType": "User", "targetObjectType": "PaymentMethod", "cardinality": "ONE_TO_MANY", "forwardName": "paymentMethods", "reverseName": "owner", "foreignKeyProperty": "userId", "evidenceItems": [{"quote": "payment methods", "evidenceIds": ["S10", "S24"]}]},
+    {"apiName": "reservationFlights", "displayName": "预订关联航班实例", "sourceObjectType": "Reservation", "targetObjectType": "FlightInstance", "cardinality": "MANY_TO_MANY", "forwardName": "flights", "reverseName": "reservations", "evidenceItems": [{"quote": "flights", "evidenceIds": ["S17"]}]}
+  ],
+  "actionTypes": [
+    {
+      "apiName": "book-reservation",
+      "displayName": "预订机票",
+      "toolBinding": {
+        "toolName": "book_reservation",
+        "parameterBindings": {
+          "user": "user_id",
+          "origin": "origin",
+          "destination": "destination",
+          "flightType": "flight_type",
+          "cabin": "cabin",
+          "flight": {"toolParam": "flights", "keyFields": ["flight_number", "date"]},
+          "passengerFirstName": {"toolParam": "passengers", "field": "first_name"},
+          "passengerLastName": {"toolParam": "passengers", "field": "last_name"},
+          "passengerDob": {"toolParam": "passengers", "field": "dob"},
+          "passengerCount": {"toolParam": "passengers", "extract": "length"},
+          "paymentMethod": {"toolParam": "payment_methods", "keyFields": ["payment_id"]},
+          "paymentAmount": {"toolParam": "payment_methods", "field": "amount"},
+          "totalBaggages": "total_baggages",
+          "nonfreeBaggages": "nonfree_baggages",
+          "insurance": "insurance"
+        }
+      },
+      "parameters": {
+        "user": {"displayName": "预订用户", "dataType": "objectReference<User>"},
+        "origin": {"displayName": "出发机场", "dataType": "string"},
+        "destination": {"displayName": "到达机场", "dataType": "string"},
+        "flightType": {"displayName": "行程类型", "dataType": "string", "allowedValues": ["one_way", "round_trip"]},
+        "cabin": {"displayName": "舱位等级", "dataType": "string", "allowedValues": ["basic_economy", "economy", "business"]},
+        "flight": {"displayName": "航班实例", "dataType": "objectReference<FlightInstance>"},
+        "passengerFirstName": {"displayName": "乘客名", "dataType": "string"},
+        "passengerLastName": {"displayName": "乘客姓", "dataType": "string"},
+        "passengerDob": {"displayName": "乘客出生日期", "dataType": "date"},
+        "passengerCount": {"displayName": "乘客总数", "dataType": "integer"},
+        "paymentMethod": {"displayName": "支付方式", "dataType": "objectReference<PaymentMethod>"},
+        "paymentAmount": {"displayName": "支付金额", "dataType": "integer"},
+        "totalBaggages": {"displayName": "总托运行李数", "dataType": "integer"},
+        "nonfreeBaggages": {"displayName": "付费托运行李数", "dataType": "integer"},
+        "insurance": {"displayName": "旅行保险", "dataType": "string", "allowedValues": ["yes", "no"]}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须先核验用户身份且仅能为当前用户预订", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.user.userId"}, "evidenceItems": [{"quote": "The agent must first obtain the user id from the user.", "evidenceIds": ["S20"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "更新预订数据库前必须获用户明确确认", "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}, "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S4"]}]},
+        {"criterionId": "flightAvailable", "failureMessage": "所选日期航班必须处于 available 状态", "condition": {"left": "param.flight.status", "op": "eq", "right": {"const": "available"}}, "evidenceItems": [{"quote": "If the status is available ... delayed/on time/flying cannot be booked.", "evidenceIds": ["S14"]}]},
+        {"criterionId": "maxFivePassengers", "failureMessage": "每笔预订最多 5 名乘客", "condition": {"left": "param.passengerCount", "op": "lte", "right": {"const": 5}}, "evidenceItems": [{"quote": "Each reservation can have at most five passengers.", "evidenceIds": ["S23"]}]},
+        {"criterionId": "paymentInUserProfile", "failureMessage": "支付方式必须属于当前预订用户资料", "condition": {"left": "param.paymentMethod.userId", "op": "eq", "right": "param.user.userId"}, "evidenceItems": [{"quote": "All payment methods must already be in user profile for safety reasons.", "evidenceIds": ["S24"]}]},
+        {"criterionId": "enoughSeatsForCabin", "failureMessage": "所选舱位余座必须不少于乘客人数", "condition": {"any": [{"all": [{"left": "param.cabin", "op": "eq", "right": {"const": "basic_economy"}}, {"left": "param.flight.basicEconomySeats", "op": "gte", "right": "param.passengerCount"}]}, {"all": [{"left": "param.cabin", "op": "eq", "right": {"const": "economy"}}, {"left": "param.flight.economySeats", "op": "gte", "right": "param.passengerCount"}]}, {"all": [{"left": "param.cabin", "op": "eq", "right": {"const": "business"}}, {"left": "param.flight.businessSeats", "op": "gte", "right": "param.passengerCount"}]}]}, "evidenceItems": [{"quote": "Seat availability and prices are listed for each cabin class.", "evidenceIds": ["S14", "S16"]}]},
+        {"criterionId": "paymentBalanceCoversAmount", "failureMessage": "礼品卡或代金券余额必须覆盖扣款金额", "condition": {"any": [{"left": "param.paymentMethod.source", "op": "eq", "right": {"const": "credit_card"}}, {"left": "param.paymentMethod.balance", "op": "gte", "right": "param.paymentAmount"}]}, "evidenceItems": [{"quote": "All payment methods must already be in user profile for safety reasons.", "evidenceIds": ["S11", "S24"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "Each reservation can use at most one travel certificate, at most one credit card, and at most three gift cards.", "reason": "Cross-element grouped cardinality limit by payment source over list parameter is outside per-element zero-eval DSL.", "evidenceItems": [{"quote": "Each reservation can use at most one travel certificate, at most one credit card, and at most three gift cards.", "evidenceIds": ["S24"]}]},
+        {"text": "Free checked bag allowance lookup table (membership x cabin x passengers), $50 extra bag fee, and total payment sum.", "reason": "Arithmetic lookup-table multiplication and payment sum across list elements are outside zero-eval DSL.", "evidenceItems": [{"quote": "Checked bag allowance ... Each extra baggage is 50 dollars.", "evidenceIds": ["S25"]}]},
+        {"text": "Do not add checked bags the user does not need; ask user whether they want travel insurance ($30/passenger).", "reason": "Conversational user-claimed intent / preference check with no DB state field.", "evidenceItems": [{"quote": "Do not add checked bags that the user does not need.", "evidenceIds": ["S26", "S27"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.flight", "propertyMappings": {"status": {"const": "available"}}}],
+      "evidenceItems": [{"quote": "Book flight", "evidenceIds": ["S19", "S20"]}]
+    },
+    {
+      "apiName": "cancel-reservation",
+      "displayName": "取消机票预订",
+      "toolBinding": {
+        "toolName": "cancel_reservation",
+        "parameterBindings": {"reservation": "reservation_id"}
+      },
+      "parameters": {
+        "reservation": {"displayName": "预订记录", "dataType": "objectReference<Reservation>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须核验用户身份且仅能取消本人预订", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "First, the agent must obtain the user id and reservation id.", "evidenceIds": ["S36"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "取消预订前必须获用户明确确认", "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}, "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S4"]}]},
+        {"criterionId": "noFlightFlown", "failureMessage": "若已有任意航段起飞/执飞则不可取消，须转人工", "condition": {"left": {"agg": "count", "path": "param.reservation.flights", "where": {"status": "flying"}}, "op": "eq", "right": {"const": 0}}, "evidenceItems": [{"quote": "If any portion of the flight has already been flown, the agent cannot help and transfer is needed.", "evidenceIds": ["S38", "S40"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "Indivisible 4-way OR cancellation eligibility (within 24 hours of creation OR airline cancelled OR business class OR travel insurance with covered health/weather reason).", "reason": "Mixed disjunction includes 24-hour temporal arithmetic and oral insurance reason outside zero-eval DSL.", "evidenceItems": [{"quote": "Otherwise, flight can be cancelled if any of the following is true", "evidenceIds": ["S2", "S39", "S40"]}]},
+        {"text": "Obtain oral cancellation reason (change of plan, airline cancelled, health/weather) and verify travel insurance covers health or weather reason.", "reason": "User-claimed oral cancellation reason is not in tool signature or DB (user_claimed_fact).", "evidenceItems": [{"quote": "The agent must also obtain the reason for cancellation", "evidenceIds": ["S27", "S37", "S39"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.reservation", "propertyMappings": {"status": {"const": "cancelled"}}}],
+      "evidenceItems": [{"quote": "Cancel flight", "evidenceIds": ["S35", "S36"]}]
+    },
+    {
+      "apiName": "update-reservation-flights",
+      "displayName": "改签航班或变更舱位",
+      "toolBinding": {
+        "toolName": "update_reservation_flights",
+        "parameterBindings": {
+          "reservation": "reservation_id",
+          "cabin": "cabin",
+          "flight": {"toolParam": "flights", "keyFields": ["flight_number", "date"]},
+          "paymentMethod": "payment_id"
+        }
+      },
+      "parameters": {
+        "reservation": {"displayName": "预订记录", "dataType": "objectReference<Reservation>"},
+        "cabin": {"displayName": "新舱位", "dataType": "string", "allowedValues": ["basic_economy", "economy", "business"]},
+        "flight": {"displayName": "新航班实例", "dataType": "objectReference<FlightInstance>"},
+        "paymentMethod": {"displayName": "支付/退款方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须核验用户身份且仅能修改本人预订", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "First, the agent must obtain the user id and reservation id.", "evidenceIds": ["S29"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "改签或改舱前必须获用户明确确认", "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}, "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S4"]}]},
+        {"criterionId": "basicEconomyCannotModifyFlight", "failureMessage": "基础经济舱不可改签航班（仅可在未飞时改舱）", "condition": {"any": [{"left": "param.reservation.cabin", "op": "neq", "right": {"const": "basic_economy"}}, {"left": "param.cabin", "op": "neq", "right": "param.reservation.cabin"}]}, "evidenceItems": [{"quote": "Basic economy flights cannot be modified.", "evidenceIds": ["S30", "S31"]}]},
+        {"criterionId": "sameOriginAndDestination", "failureMessage": "改签航班不可改变出发地与目的地", "condition": {"all": [{"left": "param.flight.origin", "op": "eq", "right": "param.reservation.origin"}, {"left": "param.flight.destination", "op": "eq", "right": "param.reservation.destination"}]}, "evidenceItems": [{"quote": "Other reservations can be modified without changing the origin, destination, and trip type.", "evidenceIds": ["S30"]}]},
+        {"criterionId": "noCabinChangeIfFlown", "failureMessage": "已有航段执飞时不可变更舱位", "condition": {"any": [{"left": "param.cabin", "op": "eq", "right": "param.reservation.cabin"}, {"left": {"agg": "count", "path": "param.reservation.flights", "where": {"status": "flying"}}, "op": "eq", "right": {"const": 0}}]}, "evidenceItems": [{"quote": "Cabin cannot be changed if any flight in the reservation has already been flown.", "evidenceIds": ["S31"]}]},
+        {"criterionId": "newFlightAvailable", "failureMessage": "目标新航班必须处于 available 状态", "condition": {"left": "param.flight.status", "op": "eq", "right": {"const": "available"}}, "evidenceItems": [{"quote": "If the status is available ... delayed/on time/flying cannot be booked.", "evidenceIds": ["S14"]}]},
+        {"criterionId": "paymentBelongsToUser", "failureMessage": "支付方式必须属于预订用户资料", "condition": {"left": "param.paymentMethod.userId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "The payment method must already be in user profile for safety reasons.", "evidenceIds": ["S34"]}]},
+        {"criterionId": "paymentNotCertificate", "failureMessage": "改签支付/退款须使用信用卡或礼品卡，不可使用代金券", "condition": {"left": "param.paymentMethod.source", "op": "in", "right": {"const": ["gift_card", "credit_card"]}}, "evidenceItems": [{"quote": "user needs to provide a single gift card or credit card for payment or refund method.", "evidenceIds": ["S34"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "Price difference calculation between original and modified flights/cabin and gift card balance coverage.", "reason": "Multi-segment arithmetic price difference calculation is outside zero-eval DSL.", "evidenceItems": [{"quote": "If the price after cabin change is higher than the original price, the user is required to pay for the difference.", "evidenceIds": ["S31", "S34"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.reservation", "propertyMappings": {"cabin": "param.cabin"}}],
+      "evidenceItems": [{"quote": "Modify flight", "evidenceIds": ["S28", "S30", "S31"]}]
+    },
+    {
+      "apiName": "update-reservation-baggages",
+      "displayName": "修改托运行李",
+      "toolBinding": {
+        "toolName": "update_reservation_baggages",
+        "parameterBindings": {
+          "reservation": "reservation_id",
+          "totalBaggages": "total_baggages",
+          "nonfreeBaggages": "nonfree_baggages",
+          "paymentMethod": "payment_id"
+        }
+      },
+      "parameters": {
+        "reservation": {"displayName": "预订记录", "dataType": "objectReference<Reservation>"},
+        "totalBaggages": {"displayName": "新总行李数", "dataType": "integer"},
+        "nonfreeBaggages": {"displayName": "新付费行李数", "dataType": "integer"},
+        "paymentMethod": {"displayName": "支付方式", "dataType": "objectReference<PaymentMethod>"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须核验用户身份且仅能修改本人预订", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "First, the agent must obtain the user id and reservation id.", "evidenceIds": ["S29"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "编辑行李前必须获用户明确确认", "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}, "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S4"]}]},
+        {"criterionId": "cannotRemoveCheckedBags", "failureMessage": "只能增加托运行李，不能减少", "condition": {"all": [{"left": "param.totalBaggages", "op": "gte", "right": "param.reservation.totalBaggages"}, {"left": "param.nonfreeBaggages", "op": "gte", "right": "param.reservation.nonfreeBaggages"}]}, "evidenceItems": [{"quote": "The user can add but not remove checked bags.", "evidenceIds": ["S32"]}]},
+        {"criterionId": "paymentBelongsToUser", "failureMessage": "支付方式必须属于预订用户资料", "condition": {"left": "param.paymentMethod.userId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "The payment method must already be in user profile for safety reasons.", "evidenceIds": ["S34"]}]},
+        {"criterionId": "paymentNotCertificate", "failureMessage": "不可使用代金券支付增购行李费用", "condition": {"left": "param.paymentMethod.source", "op": "in", "right": {"const": ["gift_card", "credit_card"]}}, "evidenceItems": [{"quote": "user needs to provide a single gift card or credit card for payment or refund method.", "evidenceIds": ["S34"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "Extra baggage fee difference ($50 per additional non-free bag) and gift card balance coverage.", "reason": "Arithmetic fee difference ($50 * delta_bags) is outside zero-eval DSL.", "evidenceItems": [{"quote": "Each extra baggage is 50 dollars.", "evidenceIds": ["S25"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.reservation", "propertyMappings": {"totalBaggages": "param.totalBaggages", "nonfreeBaggages": "param.nonfreeBaggages"}}],
+      "evidenceItems": [{"quote": "Change baggage and insurance", "evidenceIds": ["S32"]}]
+    },
+    {
+      "apiName": "update-reservation-passengers",
+      "displayName": "修改乘客信息",
+      "toolBinding": {
+        "toolName": "update_reservation_passengers",
+        "parameterBindings": {
+          "reservation": "reservation_id",
+          "passengerFirstName": {"toolParam": "passengers", "field": "first_name"},
+          "passengerLastName": {"toolParam": "passengers", "field": "last_name"},
+          "passengerDob": {"toolParam": "passengers", "field": "dob"},
+          "passengerCount": {"toolParam": "passengers", "extract": "length"}
+        }
+      },
+      "parameters": {
+        "reservation": {"displayName": "预订记录", "dataType": "objectReference<Reservation>"},
+        "passengerFirstName": {"displayName": "乘客名", "dataType": "string"},
+        "passengerLastName": {"displayName": "乘客姓", "dataType": "string"},
+        "passengerDob": {"displayName": "乘客出生日期", "dataType": "date"},
+        "passengerCount": {"displayName": "乘客总数", "dataType": "integer"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "必须核验用户身份且仅能修改本人预订", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.reservation.userId"}, "evidenceItems": [{"quote": "First, the agent must obtain the user id and reservation id.", "evidenceIds": ["S29"]}]},
+        {"criterionId": "explicitUserConfirmed", "failureMessage": "更新乘客信息前必须获用户明确确认", "condition": {"left": "session.userConfirmed", "op": "eq", "right": {"const": true}}, "evidenceItems": [{"quote": "obtain explicit user confirmation (yes) to proceed.", "evidenceIds": ["S4"]}]},
+        {"criterionId": "passengerCountUnchanged", "failureMessage": "不得增减预订的乘客人数", "condition": {"left": "param.passengerCount", "op": "eq", "right": "param.reservation.passengerCount"}, "evidenceItems": [{"quote": "The user can modify passengers but cannot modify the number of passengers.", "evidenceIds": ["S33"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.reservation", "propertyMappings": {"passengerCount": "param.passengerCount"}}],
+      "evidenceItems": [{"quote": "Change passengers", "evidenceIds": ["S33"]}]
+    },
+    {
+      "apiName": "send-certificate",
+      "displayName": "发放补偿代金券",
+      "toolBinding": {
+        "toolName": "send_certificate",
+        "parameterBindings": {"user": "user_id", "amount": "amount"}
+      },
+      "parameters": {
+        "user": {"displayName": "受补偿用户", "dataType": "objectReference<User>"},
+        "amount": {"displayName": "补偿金额", "dataType": "integer"}
+      },
+      "submissionCriteria": [
+        {"criterionId": "userAuthenticated", "failureMessage": "仅能向当前核验身份的用户发放补偿", "condition": {"left": "session.authenticatedUserId", "op": "eq", "right": "param.user.userId"}, "evidenceItems": [{"quote": "The agent must first obtain the user id", "evidenceIds": ["S20", "S29", "S36", "S44"]}]},
+        {"criterionId": "compensationEligibility", "failureMessage": "普通会员且无保险且乘坐经济/基础经济舱不可发放补偿", "condition": {"any": [{"left": "param.user.membership", "op": "in", "right": {"const": ["silver", "gold"]}}, {"left": {"agg": "count", "path": "param.user.reservations", "where": {"insurance": "yes"}}, "op": "gt", "right": {"const": 0}}, {"left": {"agg": "count", "path": "param.user.reservations", "where": {"cabin": "business"}}, "op": "gt", "right": {"const": 0}}]}, "evidenceItems": [{"quote": "Only compensate if the user is a silver/gold member or has travel insurance or flies business.", "evidenceIds": ["S43", "S45"]}]}
+      ],
+      "unformalizedCriteria": [
+        {"text": "Do not proactively offer compensation unless user explicitly asks; confirm facts; only compensate for user complaint about cancelled flight or delayed flight with change/cancel.", "reason": "Conversational user-claimed request/complaint & fact verification have no DB fields (user_claimed_fact).", "evidenceItems": [{"quote": "Do not proactively offer a compensation unless the user explicitly asks for one.", "evidenceIds": ["S42", "S44", "S46", "S47", "S48"]}]},
+        {"text": "Certificate amount must equal $100 times number of passengers (cancelled) or $50 times number of passengers (delayed).", "reason": "Arithmetic multiplication ($100/$50 * passenger_count) is outside zero-eval DSL.", "evidenceItems": [{"quote": "with the amount being $100 times the number of passengers.", "evidenceIds": ["S46", "S47"]}]}
+      ],
+      "rules": [{"type": "modify_object", "target": "param.user", "propertyMappings": {"membership": "param.user.membership"}}],
+      "evidenceItems": [{"quote": "Refunds and Compensation", "evidenceIds": ["S42", "S45", "S46", "S47"]}]
+    }
+  ],
+  "markings": [
+    {"markingId": "PII", "displayName": "个人敏感信息", "category": "privacy", "description": "邮箱与出生日期"},
+    {"markingId": "FINANCIAL", "displayName": "金融资产信息", "category": "finance", "description": "支付余额"}
+  ],
+  "roles": [
+    {"roleId": "airline-agent", "displayName": "航司客服代理", "markings": ["PII", "FINANCIAL"], "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"], "evidenceItems": [{"quote": "As an airline agent, you can help users book, modify, or cancel flight reservations.", "evidenceIds": ["S3"]}]}
+  ],
+  "competencyQuestions": []
+}
