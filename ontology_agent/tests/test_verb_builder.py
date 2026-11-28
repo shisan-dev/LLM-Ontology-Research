@@ -1762,6 +1762,330 @@ def test_phase07_post_smoke_inline_value_object_materialization_and_guards():
     store3.close()
 
 
+def test_phase08_bug1_tool_bound_empty_rules_and_auto_pk_and_compactness():
+    """Bug 1 unit test (fictional SupportTicket domain):
+    1. Standalone ActionType (toolBinding=None) with rules=[] STILL fails validation.
+    2. Tool-bound ActionType (toolBinding!=None) allows rules=[] and compactness counts toolBinding keys/fields.
+    3. CreateObjectRule supports 'auto()' for server-generated PK -> deterministic UUID in runtime;
+       ModifyObjectRule rejects 'auto()'.
+    """
+    from ontology_agent.runtime import ActionExecutor, Actor, ObjectStore
+    from ontology_agent.schema import OntologyValidationError
+    from ontology_agent.verb_builder import compute_schema_compactness
+
+    base_ot = {
+        "apiName": "SupportTicket",
+        "displayName": "工单",
+        "primaryKey": "ticketId",
+        "titleProperty": "ticketId",
+        "properties": {
+            "ticketId": {"displayName": "工单号", "dataType": "string", "required": True},
+            "unitCode": {"displayName": "机组号", "dataType": "string", "required": True},
+            "shiftDate": {"displayName": "班次日期", "dataType": "date", "required": True},
+            "summary": {"displayName": "摘要", "dataType": "string", "required": True},
+        },
+    }
+    # 1. Standalone without toolBinding MUST still reject rules=[]
+    with pytest.raises(OntologyValidationError):
+        ontology_from_data({
+            "apiName": "helpdesk",
+            "displayName": "工单本体",
+            "objectTypes": [base_ot],
+            "actionTypes": [{
+                "apiName": "open-ticket",
+                "displayName": "开单",
+                "parameters": {"summary": {"displayName": "摘要", "dataType": "string"}},
+                "rules": [],
+            }],
+        }, check=True)
+
+    # 2. Tool-bound ActionType allows rules=[] AND compactness counts toolBinding PK + keyFields
+    tb_ont = ontology_from_data({
+        "apiName": "helpdesk",
+        "displayName": "工单本体",
+        "objectTypes": [base_ot],
+        "actionTypes": [{
+            "apiName": "open-ticket",
+            "displayName": "开单",
+            "toolBinding": {
+                "toolName": "open_ticket",
+                "parameterBindings": {
+                    "ticket": {"toolParam": "tickets", "keyFields": ["unit_code", "shift_date"]},
+                    "summary": "summary",
+                },
+            },
+            "parameters": {
+                "ticket": {"displayName": "工单", "dataType": "objectReference<SupportTicket>"},
+                "summary": {"displayName": "摘要", "dataType": "string"},
+            },
+            "rules": [],
+        }],
+        "roles": [{"roleId": "ops", "displayName": "运维", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+    comp = compute_schema_compactness(tb_ont)
+    assert "SupportTicket.unitCode" not in comp["unusedProperties"]
+    assert "SupportTicket.shiftDate" not in comp["unusedProperties"]
+    assert comp["kineticReferencedProperties"] >= 3  # ticketId, unitCode, shiftDate
+
+    # 3. CreateObjectRule supports 'auto()' and produces deterministic UUID string in runtime
+    auto_ont = ontology_from_data({
+        "apiName": "helpdesk-auto",
+        "displayName": "工单自动主键本体",
+        "objectTypes": [base_ot],
+        "actionTypes": [{
+            "apiName": "open-ticket",
+            "displayName": "开单",
+            "parameters": {"summary": {"displayName": "摘要", "dataType": "string"}},
+            "rules": [{
+                "type": "create_object",
+                "objectType": "SupportTicket",
+                "propertyMappings": {
+                    "ticketId": "auto()",
+                    "unitCode": {"const": "U-1"},
+                    "shiftDate": "auto()",
+                    "summary": "param.summary",
+                },
+            }],
+        }],
+        "roles": [{"roleId": "ops", "displayName": "运维", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+    store = ObjectStore(auto_ont)
+    exec1 = ActionExecutor(store)
+    res = exec1.apply_action("open-ticket", {"summary": "Valve leak"}, Actor("A-1", ["ops"]))
+    assert res.allowed is True
+    created_pk = res.edits[0]["pk"]
+    assert len(created_pk) == 36 and created_pk.count("-") == 4
+    # Deterministic UUID generation on fixed EvalContext timestamp
+    from ontology_agent.runtime import EvalContext
+    fixed_ctx = EvalContext(
+        store=store, idx=store.index, params={"summary": "Valve leak"},
+        param_types={}, actor=Actor("A-1", ["ops"]), now_iso="2026-07-01T09:00:00Z",
+    )
+    m1 = exec1._eval_mappings({"ticketId": "auto()", "shiftDate": "auto()"}, fixed_ctx, target_object_type="SupportTicket")
+    m2 = exec1._eval_mappings({"ticketId": "auto()", "shiftDate": "auto()"}, fixed_ctx, target_object_type="SupportTicket")
+    assert m1["ticketId"] == m2["ticketId"] and len(m1["ticketId"]) == 36
+    assert m1["shiftDate"] == "2026-07-01"
+    store.close()
+
+    # ModifyObjectRule MUST reject 'auto()'
+    with pytest.raises(OntologyValidationError):
+        ontology_from_data({
+            "apiName": "helpdesk-bad-auto",
+            "displayName": "非法自动主键修改",
+            "objectTypes": [base_ot],
+            "actionTypes": [{
+                "apiName": "edit-ticket",
+                "displayName": "改单",
+                "parameters": {"ticket": {"displayName": "工单", "dataType": "objectReference<SupportTicket>"}},
+                "rules": [{
+                    "type": "modify_object",
+                    "target": "param.ticket",
+                    "propertyMappings": {"summary": "auto()"},
+                }],
+            }],
+        }, check=True)
+
+
+def test_phase08_bug2_compile_time_pseudo_predicate_guard_symmetric():
+    """Bug 2 unit test (fictional LabSlot domain): verifies BOTH CQ-First (assemble_and_validate)
+    and Action-Anchored (compile_and_validate_verb_ontology) reject fabricated pseudo-predicates
+    at compile time with actionable feedback.
+    """
+    from ontology_agent.builder import assemble_and_validate
+    from ontology_agent.verb_builder import compile_and_validate_verb_ontology
+
+    doc = split_segments("S1: A researcher reserves up to 3 lab slots using a lab bench.")
+    raw_bad = {
+        "apiName": "lab-booking",
+        "displayName": "实验室预约本体",
+        "objectTypes": [
+            {
+                "apiName": "LabSlot",
+                "displayName": "实验时段",
+                "primaryKey": "slotId",
+                "titleProperty": "slotId",
+                "properties": {"slotId": {"displayName": "时段号", "dataType": "string", "required": True, "evidenceIds": ["S1"]}},
+                "evidenceIds": ["S1"],
+            },
+            {
+                "apiName": "LabBench",
+                "displayName": "实验台",
+                "primaryKey": "benchId",
+                "titleProperty": "benchId",
+                "properties": {"benchId": {"displayName": "台号", "dataType": "string", "required": True, "evidenceIds": ["S1"]}},
+                "evidenceIds": ["S1"],
+            },
+        ],
+        "actionTypes": [{
+            "apiName": "reserve-lab-slots",
+            "displayName": "预约实验时段",
+            "parameters": {
+                "slot": {"displayName": "时段", "dataType": "objectReference<LabSlot>"},
+                "bench": {"displayName": "实验台", "dataType": "objectReference<LabBench>"},
+            },
+            "submissionCriteria": [
+                {
+                    "criterionId": "fakeSlotLimit",
+                    "failureMessage": "假谓词",
+                    "condition": {"left": "param.slot", "op": "non_empty"},
+                    "evidenceIds": ["S1"],
+                },
+                {
+                    "criterionId": "tautologyCheck",
+                    "failureMessage": "永真",
+                    "condition": {"left": "param.slot.slotId", "op": "eq", "right": "param.slot.slotId"},
+                    "evidenceIds": ["S1"],
+                },
+                {
+                    "criterionId": "crossEntityPk",
+                    "failureMessage": "跨实体主键比较",
+                    "condition": {"left": "param.slot.slotId", "op": "neq", "right": "param.bench.benchId"},
+                    "evidenceIds": ["S1"],
+                },
+            ],
+            "rules": [{"type": "modify_object", "target": "param.slot", "propertyMappings": {}}],
+            "evidenceIds": ["S1"],
+        }],
+        "roles": [{"roleId": "researcher", "displayName": "研究员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"], "evidenceIds": ["S1"]}],
+    }
+    # Give valid non-empty modify_object propertyMappings by adding status prop
+    raw_bad["objectTypes"][0]["properties"]["status"] = {"displayName": "状态", "dataType": "string", "required": True, "evidenceIds": ["S1"]}
+    raw_bad["actionTypes"][0]["rules"][0]["propertyMappings"] = {"status": {"const": "RESERVED"}}
+
+    cqs = {"cqs": [], "unresolved": []}
+    plan = {"decisions": [], "globalPolicies": []}
+    vf = {"verbFrames": [], "readOnlyAnchors": [], "excluded": [], "unresolved": []}
+    ind = {"objectTypes": [], "linkTypes": [], "markings": [], "roles": []}
+
+    with pytest.raises(ValueError) as exc_cq:
+        assemble_and_validate(raw_bad, plan, cqs, doc, default_api_name="lab-booking", default_display_name="实验室预约本体")
+    msg_cq = str(exc_cq.value)
+    assert "伪谓词校验失败" in msg_cq
+    assert "StructuredParamBinding(extract='length')" in msg_cq
+    assert "unformalizedCriteria" in msg_cq
+    assert "fakeSlotLimit" in msg_cq and "tautologyCheck" in msg_cq and "crossEntityPk" in msg_cq
+
+    with pytest.raises(ValueError) as exc_vb:
+        compile_and_validate_verb_ontology(raw_bad, vf, ind, doc, default_api_name="lab-booking", default_display_name="实验室预约本体")
+    msg_vb = str(exc_vb.value)
+    assert "伪谓词校验失败" in msg_vb
+    assert "StructuredParamBinding(extract='length')" in msg_vb
+    assert "unformalizedCriteria" in msg_vb
+
+
+def test_phase08_bug3_composite_pk_no_double_concat():
+    """Bug 3 unit test (fictional VesselBerth domain):
+    Gold has synthesized PK berthSlotId='VSL99:2026-07-01' plus vesselCode='VSL99', berthDate='2026-07-01'.
+    Predicted names its PK 'vesselCode' (a component field!) AND declares toolBinding keyFields=['vessel_code', 'berth_date'].
+    Must NOT double-concatenate 'VSL99:2026-07-01:2026-07-01'; must resolve 'VSL99:2026-07-01' cleanly.
+    """
+    from ontology_agent.phase0_eval import _populate_mapped_store, build_frozen_schema_mapping
+    from ontology_agent.runtime import Actor, SessionContext
+    from ontology_agent.tool_guardrail import ToolGuardrailWrapper
+
+    gold_ont = ontology_from_data({
+        "apiName": "port-gold",
+        "displayName": "港口泊位金标",
+        "objectTypes": [{
+            "apiName": "VesselBerth",
+            "displayName": "泊位班次",
+            "primaryKey": "berthSlotId",
+            "titleProperty": "berthSlotId",
+            "properties": {
+                "berthSlotId": {"displayName": "班次号", "dataType": "string", "required": True},
+                "vesselCode": {"displayName": "船号", "dataType": "string", "required": True},
+                "berthDate": {"displayName": "靠泊日期", "dataType": "date", "required": True},
+                "status": {"displayName": "状态", "dataType": "string", "required": True},
+            },
+        }],
+        "actionTypes": [{
+            "apiName": "assign-berth",
+            "displayName": "分配泊位",
+            "parameters": {"berth": {"displayName": "泊位", "dataType": "objectReference<VesselBerth>"}},
+            "rules": [{"type": "modify_object", "target": "param.berth", "propertyMappings": {"status": {"const": "ASSIGNED"}}}],
+        }],
+        "roles": [{"roleId": "dispatcher", "displayName": "调度员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+
+    pred_ont = ontology_from_data({
+        "apiName": "port-pred",
+        "displayName": "港口泊位预测",
+        "objectTypes": [{
+            "apiName": "Vessel",
+            "displayName": "船舶泊位",
+            "primaryKey": "vesselCode",
+            "titleProperty": "vesselCode",
+            "properties": {
+                "vesselCode": {"displayName": "船号", "dataType": "string", "required": True},
+                "berthDate": {"displayName": "靠泊日期", "dataType": "date", "required": True},
+                "status": {"displayName": "状态", "dataType": "string", "required": True},
+            },
+        }],
+        "actionTypes": [{
+            "apiName": "assign-berth",
+            "displayName": "分配泊位",
+            "toolBinding": {
+                "toolName": "assign_berth",
+                "parameterBindings": {
+                    "berth": {"toolParam": "berths", "keyFields": ["vessel_code", "berth_date"], "keySeparator": ":"},
+                },
+            },
+            "parameters": {"berth": {"displayName": "泊位", "dataType": "objectReference<Vessel>"}},
+            "submissionCriteria": [{
+                "criterionId": "berthOpen",
+                "failureMessage": "泊位需开放",
+                "condition": {"left": "param.berth.status", "op": "eq", "right": {"const": "OPEN"}},
+            }],
+            "rules": [],
+        }],
+        "roles": [{"roleId": "dispatcher", "displayName": "调度员", "viewableObjectTypes": ["*"], "applicableActionTypes": ["*"]}],
+    }, check=True)
+
+    mapping = build_frozen_schema_mapping(pred_ont, gold_ont)
+    assert mapping["objectTypes"]["VesselBerth"] == "Vessel"
+    # Component field vesselCode maps to vesselCode (NOT overwritten by berthSlotId!)
+    assert mapping["properties"]["VesselBerth"]["vesselCode"] == "vesselCode"
+    assert mapping["properties"]["VesselBerth"]["berthDate"] == "berthDate"
+    assert "berthSlotId" not in mapping["properties"]["VesselBerth"]
+
+    cases_data = {
+        "seed": {
+            "objects": {
+                "VesselBerth": [{
+                    "berthSlotId": "VSL99:2026-07-01",
+                    "vesselCode": "VSL99",
+                    "berthDate": "2026-07-01",
+                    "status": "OPEN",
+                }]
+            }
+        }
+    }
+    store, errs, _ = _populate_mapped_store(pred_ont, cases_data, mapping)
+    assert errs == 0
+    obj = store.get_object("Vessel", "VSL99:2026-07-01")
+    assert obj is not None
+    assert store.get_object("Vessel", "VSL99:2026-07-01:2026-07-01") is None
+
+    sigs = {
+        "writeTools": [{
+            "name": "assign_berth",
+            "actionApiName": "assign-berth",
+            "parameters": [{"name": "berths", "type": "List[BerthSpec]", "itemFields": {"vessel_code": "str", "berth_date": "str"}}],
+        }]
+    }
+    w = ToolGuardrailWrapper(pred_ont, store, sigs)
+    res = w.validate_tool_call(
+        "assign_berth",
+        {"berths": [{"vessel_code": "VSL99", "berth_date": "2026-07-01"}]},
+        Actor("D-1", ["dispatcher"]),
+        session=SessionContext(authenticated_user_id="D-1", user_confirmed=True),
+    )
+    assert res["allowed"] is True
+    assert res["evaluable"] is True
+    store.close()
+
+
+
 
 
 

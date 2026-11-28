@@ -30,6 +30,7 @@ from .schema import (
     NotCondition,
     Ontology,
     StructuredParamBinding,
+    find_fabricated_criterion_reason,
     ontology_from_data,
 )
 from .tool_guardrail import ToolGuardrailWrapper, compute_session_auth_mount_rate
@@ -358,6 +359,9 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
 
     ot_map = _greedy_bipartite(list(gold_ots), list(pred_ots), _ot_score, threshold=0.30)
 
+    # Discover composite PK declarations so we NEVER overwrite a component property with gold's synthesized PK
+    composite_pk_specs = _discover_composite_pk_specs(predicted)
+
     # Property mapping per mapped ObjectType
     prop_map: dict[str, dict[str, str]] = {}
     gold_prop_total = 0
@@ -368,9 +372,22 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
         if not p_ot_name:
             continue
         p_ot = pred_ots[p_ot_name]
-        pm: dict[str, str] = {g_ot.primary_key: p_ot.primary_key}
-        rem_g = [k for k in g_ot.properties if k != g_ot.primary_key]
-        rem_p = [k for k in p_ot.properties if k != p_ot.primary_key]
+        comp_spec = composite_pk_specs.get(p_ot_name)
+        pk_is_composite_component = (
+            comp_spec is not None
+            and p_ot.primary_key in comp_spec[0]
+            and g_ot.primary_key != p_ot.primary_key
+        )
+        if pk_is_composite_component:
+            # Let component properties (e.g. flightNumber, date) map 1-to-1 naturally;
+            # _populate_mapped_store will synthesize the composite PK once into p_ot.primary_key.
+            pm = {}
+            rem_g = [k for k in g_ot.properties if k != g_ot.primary_key]
+            rem_p = list(p_ot.properties.keys())
+        else:
+            pm = {g_ot.primary_key: p_ot.primary_key}
+            rem_g = [k for k in g_ot.properties if k != g_ot.primary_key]
+            rem_p = [k for k in p_ot.properties if k != p_ot.primary_key]
 
         # Pre-collect declared string constants for domain-agnostic enum property matching
         g_prop_consts = {
@@ -493,6 +510,7 @@ def build_frozen_schema_mapping(predicted: Ontology, gold: Ontology) -> dict[str
     mapped_items = len(ot_map) + gold_prop_mapped + len(at_map) + gold_param_mapped
     return {
         "objectTypes": ot_map,
+        "goldPrimaryKeys": {g_ot.api_name: g_ot.primary_key for g_ot in gold.object_types},
         "properties": prop_map,
         "navigations": {f"{k[0]}.{k[1]}": v for k, v in nav_map.items()},
         "actionTypes": at_map,
@@ -652,10 +670,14 @@ def _populate_mapped_store(
                     mapped_row[p_prop] = val
             # Synthesize composite PK in the exact keyFields order & separator declared by predicted toolBinding
             old_pk_val = mapped_row.get(p_ot.primary_key)
+            gold_pk_name = (mapping.get("goldPrimaryKeys") or {}).get(g_ot_name)
+            gold_pk_val = row.get(gold_pk_name) if gold_pk_name else None
             if comp_spec is not None:
                 key_props, sep = comp_spec
                 if all(kp in mapped_row and mapped_row[kp] is not None for kp in key_props):
                     new_pk = sep.join(str(mapped_row[kp]) for kp in key_props)
+                    if gold_pk_val is not None:
+                        pk_remap[(p_ot_name, str(gold_pk_val))] = new_pk
                     if old_pk_val is not None:
                         pk_remap[(p_ot_name, str(old_pk_val))] = new_pk
                     mapped_row[p_ot.primary_key] = new_pk
@@ -835,52 +857,8 @@ def evaluate_mapped_read_queries(
 
 
 def _is_fabricated_criterion(sc: Any, at: Any, predicted: Ontology | None = None) -> str | None:
-    """Deterministic AST check for semantically fabricated pseudo-predicates.
-
-    Strict definition (does NOT conflate genuine predicates that fail positive cases due to
-    schema/mapping bugs with dishonest pseudo-predicates):
-    1. `non_empty` applied directly to an `objectReference<T>` parameter or its resolved primary key.
-    2. Tautological comparison (`x eq x`, `x gte x`, `x lte x`).
-    3. Cross-entity primary-key comparison between two distinct ObjectTypes' primary keys
-       (e.g. `param.paymentMethod.paymentMethodId neq param.order.orderId`).
-    """
-    cond = sc.condition
-    if isinstance(cond, Comparison) and isinstance(cond.left, str):
-        # 1. `param.<objRef> non_empty` or `param.<objRef>.<pk> non_empty`
-        if cond.op == "non_empty" and cond.left.startswith("param."):
-            parts = cond.left.split(".")
-            if len(parts) == 2:
-                pdef = at.parameters.get(parts[1])
-                if pdef is not None and _objref_target(pdef.data_type) is not None:
-                    return f"trivial non_empty on objectReference parameter {parts[1]}"
-            elif len(parts) == 3:
-                pdef = at.parameters.get(parts[1])
-                tgt = _objref_target(pdef.data_type) if pdef is not None else None
-                if tgt is not None:
-                    ot = predicted.object_type(tgt) if predicted is not None else None
-                    if (ot is not None and parts[2] == ot.primary_key) or parts[2].lower().endswith("id"):
-                        return f"trivial non_empty on resolved objectReference key {cond.left}"
-        # 2. Tautology: identical path on left and right
-        if isinstance(cond.right, str) and cond.left == cond.right and cond.op in {"eq", "gte", "lte"}:
-            return f"tautological comparison {cond.left} {cond.op} {cond.right}"
-        # 3. Cross-entity primary-key comparison across two distinct ObjectTypes
-        if (
-            predicted is not None
-            and isinstance(cond.right, str)
-            and cond.left.startswith("param.")
-            and cond.right.startswith("param.")
-        ):
-            lp = cond.left.split(".")
-            rp = cond.right.split(".")
-            if len(lp) == 3 and len(rp) == 3:
-                ltgt = _objref_target(at.parameters[lp[1]].data_type) if lp[1] in at.parameters else None
-                rtgt = _objref_target(at.parameters[rp[1]].data_type) if rp[1] in at.parameters else None
-                if ltgt and rtgt and ltgt != rtgt:
-                    lot = predicted.object_type(ltgt)
-                    rot = predicted.object_type(rtgt)
-                    if lot and rot and lp[2] == lot.primary_key and rp[2] == rot.primary_key:
-                        return f"cross-entity primary key comparison {ltgt}.{lp[2]} {cond.op} {rtgt}.{rp[2]}"
-    return None
+    """Delegate to the shared deterministic AST pseudo-predicate detector in ``schema.py``."""
+    return find_fabricated_criterion_reason(sc, at, predicted)
 
 
 def evaluate_39_constraints_and_honesty(

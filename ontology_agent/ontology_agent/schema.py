@@ -560,9 +560,15 @@ class ActionTypeDef(Provenanced):
     rid: str = ""
     parameters: dict[PropertyKey, ActionParameterDef] = Field(default_factory=dict)
     submission_criteria: list[SubmissionCriterion] = Field(default_factory=list)
-    rules: list[ActionRule] = Field(min_length=1)
+    rules: list[ActionRule] = Field(default_factory=list)
     unformalized_criteria: list[UnformalizedCriterion] = Field(default_factory=list)
     tool_binding: ToolBindingDef | None = None
+
+    @model_validator(mode="after")
+    def _require_rules_unless_tool_bound(self):
+        if self.tool_binding is None and not self.rules:
+            raise ValueError("无外部 toolBinding 的独立动作必须至少包含 1 条 rules")
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -1148,7 +1154,7 @@ def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
                 errors.append(f"{rw}：对象类型 {rule.object_type} 不存在")
                 continue
             errors += _mapping_errors(ont, idx, ot, rule.property_mappings, params, created, rw,
-                                      param_defs=at.parameters)
+                                      param_defs=at.parameters, allow_auto=True)
             missing = [n for n, p in ot.properties.items()
                        if p.required and n not in rule.property_mappings]
             if missing:
@@ -1166,7 +1172,7 @@ def _action_errors(ont: Ontology, idx: OntologyIndex, at) -> list[str]:
                 if ot.primary_key in rule.property_mappings:
                     errors.append(f"{rw}：modify 不能修改主键 {ot.primary_key}")
                 errors += _mapping_errors(ont, idx, ot, rule.property_mappings, params, created, rw,
-                                      param_defs=at.parameters)
+                                          param_defs=at.parameters, allow_auto=False)
         elif isinstance(rule, (CreateLinkRule, DeleteLinkRule)):
             lt = ont.link_type(rule.link_type)
             if lt is None:
@@ -1197,7 +1203,8 @@ def _resolve_object(idx, path, params, created, rw, errors) -> str | None:
 
 
 def _mapping_errors(ont, idx, ot, mappings, params, created, rw, *,
-                    param_defs: dict | None = None) -> list[str]:
+                    param_defs: dict | None = None,
+                    allow_auto: bool = False) -> list[str]:
     errors = []
     for prop, src in mappings.items():
         pdef = ot.properties.get(prop)
@@ -1211,6 +1218,10 @@ def _mapping_errors(ont, idx, ot, mappings, params, created, rw, *,
                     errors.append(f"{rw}：必填属性 {prop} 不能映射为 null")
             elif not value_matches(src.const, target):
                 errors.append(f"{rw}：常量 {src.const!r} 与 {prop} 的类型 {target} 不符")
+            continue
+        if isinstance(src, str) and src == "auto()":
+            if not allow_auto:
+                errors.append(f"{rw}：仅 create_object / create_or_modify_object 的属性映射支持 auto()")
             continue
         try:
             st = resolve_expr_type(idx, src, params, created)
@@ -1230,6 +1241,87 @@ def _mapping_errors(ont, idx, ot, mappings, params, created, rw, *,
         elif not assignable(st, target):
             errors.append(f"{rw}：{prop}({target}) 不能接收 {src}({st})")
     return errors
+
+
+_OBJREF_TARGET_RE = re.compile(r"^(?:array<)?objectReference<([A-Za-z0-9_]+)>>?$")
+
+
+def _extract_objref_target(dtype: str) -> str | None:
+    m = _OBJREF_TARGET_RE.fullmatch((dtype or "").strip())
+    return m.group(1) if m else None
+
+
+def find_fabricated_criterion_reason(sc: Any, at: Any, ont: Ontology | None = None) -> str | None:
+    """Deterministic AST check for semantically fabricated pseudo-predicates (domain-agnostic).
+
+    Detects:
+    1. `non_empty` applied directly to an `objectReference<T>` parameter or its resolved primary key.
+    2. Tautological comparison (`x eq x`, `x gte x`, `x lte x`).
+    3. Cross-entity primary-key comparison between two distinct ObjectTypes' primary keys.
+    """
+    def _check_cond(cond: Any) -> str | None:
+        if isinstance(cond, (AllCondition, AnyCondition)):
+            for child in (cond.all if isinstance(cond, AllCondition) else cond.any):
+                hit = _check_cond(child)
+                if hit:
+                    return hit
+            return None
+        if isinstance(cond, NotCondition):
+            return _check_cond(cond.not_)
+        if isinstance(cond, Comparison) and isinstance(cond.left, str):
+            # 1. `param.<objRef> non_empty` or `param.<objRef>.<pk> non_empty`
+            if cond.op == "non_empty" and cond.left.startswith("param."):
+                parts = cond.left.split(".")
+                if len(parts) == 2:
+                    pdef = at.parameters.get(parts[1])
+                    if pdef is not None and _extract_objref_target(pdef.data_type) is not None:
+                        return f"trivial non_empty on objectReference parameter {parts[1]}"
+                elif len(parts) == 3:
+                    pdef = at.parameters.get(parts[1])
+                    tgt = _extract_objref_target(pdef.data_type) if pdef is not None else None
+                    if tgt is not None:
+                        ot = ont.object_type(tgt) if ont is not None else None
+                        if (ot is not None and parts[2] == ot.primary_key) or parts[2].lower().endswith("id"):
+                            return f"trivial non_empty on resolved objectReference key {cond.left}"
+            # 2. Tautology: identical path on left and right
+            if isinstance(cond.right, str) and cond.left == cond.right and cond.op in {"eq", "gte", "lte"}:
+                return f"tautological comparison {cond.left} {cond.op} {cond.right}"
+            # 3. Cross-entity primary-key comparison across two distinct ObjectTypes
+            if (
+                ont is not None
+                and isinstance(cond.right, str)
+                and cond.left.startswith("param.")
+                and cond.right.startswith("param.")
+            ):
+                lp = cond.left.split(".")
+                rp = cond.right.split(".")
+                if len(lp) == 3 and len(rp) == 3:
+                    ltgt = _extract_objref_target(at.parameters[lp[1]].data_type) if lp[1] in at.parameters else None
+                    rtgt = _extract_objref_target(at.parameters[rp[1]].data_type) if rp[1] in at.parameters else None
+                    if ltgt and rtgt and ltgt != rtgt:
+                        lot = ont.object_type(ltgt)
+                        rot = ont.object_type(rtgt)
+                        if lot and rot and lp[2] == lot.primary_key and rp[2] == rot.primary_key:
+                            return f"cross-entity primary key comparison {ltgt}.{lp[2]} {cond.op} {rtgt}.{rp[2]}"
+        return None
+
+    return _check_cond(sc.condition)
+
+
+def pseudo_predicate_errors(ont: Ontology) -> list[str]:
+    """Compile-time static guard rejecting deterministic fabricated pseudo-predicates."""
+    errs: list[str] = []
+    for at in ont.action_types:
+        for sc in at.submission_criteria:
+            reason = find_fabricated_criterion_reason(sc, at, ont)
+            if reason:
+                errs.append(
+                    f"动作 {at.api_name} 条件 {sc.criterion_id}（{reason}）："
+                    "禁止使用无意义的伪谓词凑数；若需校验列表元素数量请使用 "
+                    "StructuredParamBinding(extract='length') 绑定整数参数，"
+                    "若规则超出零 eval DSL 表达力请移入 unformalizedCriteria"
+                )
+    return errs
 
 
 def _role_errors(ont: Ontology, markings: set[str]) -> list[str]:

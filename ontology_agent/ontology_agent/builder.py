@@ -13,6 +13,7 @@ from .schema import (
     CAMEL, KEBAB, LEGAL_CARDINALITIES, PASCAL, SHARED_ENUM_SCHEMA_GUIDANCE, UPPER,
     DuplicateKeyError, EvidenceItem, Ontology,
     OntologyValidationError, ontology_from_data, ontology_to_data, parse_json_strict,
+    pseudo_predicate_errors,
 )
 from .tool_guardrail import (
     SHARED_TOOL_BINDING_GUIDANCE,
@@ -235,7 +236,7 @@ STAGE_INSTRUCTIONS = {
 - actionTypes: [{apiName(kebab-case), displayName, toolBinding(可选，tool_schema模式必填):{toolName,parameterBindings}, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
-5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string）。
+5. 独立模式下每个 actionType 必须至少包含 1 条非空 rules（`tool_schema` 绑定外部工具的护栏模式下 `rules` 可写 `[]`，或对 `create_object` 的服务端生成主键映射 `"auto()"`）；只读查询或无对象修改的动作不要建为 actionType；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string）。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
@@ -742,6 +743,9 @@ def assemble_and_validate(
         ont = ontology_from_data(assembled, check=True)
     except OntologyValidationError as e:
         raise ValueError(str(e)) from None
+    pp_errs = pseudo_predicate_errors(ont)
+    if pp_errs:
+        raise ValueError("伪谓词校验失败：" + "; ".join(pp_errs))
     if tool_signatures is not None:
         tb_errs = validate_ontology_tool_bindings(ont, tool_signatures)
         if tb_errs:

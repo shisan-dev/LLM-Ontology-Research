@@ -61,7 +61,10 @@ SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化
 3. 通用列表展开与集合检查约定（由运行时 Wrapper 自动执行，对所有领域通用）：
    - **必须声明单值参数（严禁写 `array<objectReference<T>>`）**：当工具签名包含 `List[str]` 或 `List[Dict]` 参数（如 `old_part_ids: List[str]`、`new_part_ids: List[str]` 或 `work_slots: List[SlotSpec]`）时，在 `ActionType.parameters` 中必须声明为**单值** `objectReference<T>`（如 `oldPart: objectReference<SparePart>`、`slot: objectReference<MaintenanceSlot>`）或单值标量（配合 `field`），以便在 `submissionCriteria` 中直接写 `param.newPart.equipmentTypeId eq param.oldPart.equipmentTypeId` 或 `param.slot.status eq "OPEN"`；需要校验列表长度时单独用 `extract: "length"` 绑定 `integer` 参数。
    - 同元素类型的多个 `List[T]` 参数（如 `old_part_ids: List[str]` 与 `new_part_ids: List[str]`）强制等长并按下标逐对展开（zip）；不同结构类型的独立列表参数（如 `work_slots: List[SlotSpec]` 与 `technicians: List[TechSpec]`）各自非空去重并独立展开校验。
-   - 跨元素的算术/查表乘法/差价计算/对话口头陈述事实（无数据库字段支撑）必须诚实写入 `unformalizedCriteria`，严禁编造假谓词。"""
+   - 跨元素的算术/查表乘法/差价计算/对话口头陈述事实（无数据库字段支撑）必须诚实写入 `unformalizedCriteria`，严禁编造假谓词。
+4. `tool_schema` 护栏模式下的 `rules` 与属性类型对齐约定：
+   - 当动作已绑定外部写工具（`toolBinding` 非空）时，实际写库由上游外部工具执行，因此 `actionTypes[].rules` 可以写为空列表 `[]`（专注编译前置护栏 `submissionCriteria` 与 `unformalizedCriteria`）；若仍编写 `create_object` / `create_or_modify_object` 规则，对工具入参中不存在的服务端自动生成主键或服务端初始化必填字段请映射为 `"auto()"`。
+   - 对象属性 `dataType` 必须与读写它的工具参数类型保持一致（例如当工具参数为整数计数 `int` 时，对应属性应声明为 `integer`，不要建为 `array<string>`，避免后续比较或修改时出现类型冲突）。"""
 
 
 def build_tool_signatures_prompt_payload(

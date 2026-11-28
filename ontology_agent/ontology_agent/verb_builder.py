@@ -61,6 +61,7 @@ from .phase0_eval import (
 from .tool_guardrail import (
     SHARED_TOOL_BINDING_GUIDANCE,
     build_tool_signatures_prompt_payload,
+    match_inline_field_strict,
     validate_ontology_tool_bindings,
 )
 from .runtime import ActionExecutor, Actor, ObjectStore, OntologyQuery, SessionContext, StorageError
@@ -81,8 +82,10 @@ from .schema import (
     DeleteLinkRule,
     DeleteObjectRule,
     FnCallExpr,
+    StructuredParamBinding,
     TypeSyntaxError,
     parse_property_type,
+    pseudo_predicate_errors,
     ModifyObjectRule,
     NotCondition,
     Ontology,
@@ -218,7 +221,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 - actionTypes: [{apiName(kebab-case), displayName, toolBinding(可选，tool_schema模式必填):{toolName,parameterBindings}, parameters:{paramId:{displayName,dataType(支持 objectReference<T>),required,default,allowedValues}}, submissionCriteria:[{criterionId,condition,failureMessage,evidenceIds}], unformalizedCriteria:[{text,reason,evidenceIds}], rules, evidenceIds}]
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
-5. 每个 actionType 必须至少包含 1 条非空 rules（只读查询或无对象修改的动作不要建为 actionType）；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
+5. 独立模式下每个 actionType 必须至少包含 1 条非空 rules（`tool_schema` 绑定外部工具的护栏模式下 `rules` 可写 `[]`，或对 `create_object` 的服务端生成主键映射 `"auto()"`）；只读查询或无对象修改的动作不要建为 actionType；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
 6. 每个 verbFrames 中的动作及 formalPreconditions 必须完整编译进入 actionTypes，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
@@ -569,6 +572,9 @@ def compile_and_validate_verb_ontology(
         ont = ontology_from_data(assembled, check=True)
     except OntologyValidationError as exc:
         raise ValueError(str(exc)) from None
+    pp_errs = pseudo_predicate_errors(ont)
+    if pp_errs:
+        raise ValueError("伪谓词校验失败：" + "; ".join(pp_errs))
     if tool_signatures is not None:
         tb_errs = validate_ontology_tool_bindings(ont, tool_signatures)
         if tb_errs:
@@ -698,6 +704,25 @@ def compute_schema_compactness(
             _collect_paths_from_condition(sc.condition, paths)
         for path in paths:
             _resolve_path_to_props(path, param_types, ont, kinetic_props, kinetic_links)
+
+        # Count properties bound via ActionType.toolBinding (referenced object PKs & StructuredParamBinding fields)
+        if at.tool_binding is not None:
+            for act_p, binding in at.tool_binding.parameter_bindings.items():
+                tgt_ot_name = param_types.get(act_p)
+                if tgt_ot_name:
+                    tgt_ot = ont.object_type(tgt_ot_name)
+                    if tgt_ot is not None:
+                        kinetic_props.add((tgt_ot_name, tgt_ot.primary_key))
+                        if isinstance(binding, StructuredParamBinding):
+                            prop_names = list(tgt_ot.properties.keys())
+                            for kf in (binding.key_fields or []):
+                                mp = match_inline_field_strict(kf, prop_names)
+                                if mp:
+                                    kinetic_props.add((tgt_ot_name, mp))
+                            if binding.field:
+                                mp = match_inline_field_strict(binding.field, prop_names)
+                                if mp:
+                                    kinetic_props.add((tgt_ot_name, mp))
 
         for rule in at.rules:
             if isinstance(rule, (CreateObjectRule, CreateOrModifyObjectRule)):

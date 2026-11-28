@@ -2000,10 +2000,43 @@ class ActionExecutor:
                 failed.audit_id = self._append_audit(failed, actor, clean_params, now)
             return failed
 
-    def _eval_mappings(self, mappings: dict[str, Any], ctx: EvalContext) -> dict[str, Any]:
+    def _eval_mappings(
+        self,
+        mappings: dict[str, Any],
+        ctx: EvalContext,
+        *,
+        target_object_type: str | None = None,
+    ) -> dict[str, Any]:
+        import uuid as _uuid
+
+        ot = self.store.ontology.object_type(target_object_type) if target_object_type else None
         props: dict[str, Any] = {}
         for prop_name, operand in mappings.items():
-            val = resolve_operand(operand, ctx)
+            if isinstance(operand, str) and operand == "auto()":
+                pdef = ot.properties.get(prop_name) if ot is not None else None
+                dtype = (pdef.data_type or "string").strip() if pdef is not None else "string"
+                seed_str = f"{ctx.now_iso}:{ctx.actor.id}:{target_object_type or ''}:{prop_name}"
+                det_uuid = str(_uuid.uuid5(_uuid.NAMESPACE_OID, seed_str))
+                if dtype == "string":
+                    val: Any = det_uuid
+                elif dtype in {"integer", "long"}:
+                    val = int(det_uuid.replace("-", "")[:12], 16) % (10**9)
+                elif dtype == "double":
+                    val = 0.0
+                elif dtype == "decimal":
+                    val = "0.00"
+                elif dtype == "boolean":
+                    val = False
+                elif dtype == "date":
+                    val = ctx.now_iso[:10]
+                elif dtype == "timestamp":
+                    val = ctx.now_iso
+                elif dtype.startswith("array<"):
+                    val = []
+                else:
+                    val = det_uuid
+            else:
+                val = resolve_operand(operand, ctx)
             if isinstance(val, ObjectInstance):
                 val = val.pk
             if val is not None:
@@ -2012,7 +2045,7 @@ class ActionExecutor:
 
     def _execute_rule(self, rule: Any, ctx: EvalContext) -> dict[str, Any]:
         if isinstance(rule, CreateObjectRule):
-            props = self._eval_mappings(rule.property_mappings, ctx)
+            props = self._eval_mappings(rule.property_mappings, ctx, target_object_type=rule.object_type)
             inst = self.store.create_object(rule.object_type, props)
             if rule.ref:
                 ctx.created[rule.ref] = inst
@@ -2024,7 +2057,7 @@ class ActionExecutor:
                 "after": inst.to_dict(),
             }
         if isinstance(rule, CreateOrModifyObjectRule):
-            props = self._eval_mappings(rule.property_mappings, ctx)
+            props = self._eval_mappings(rule.property_mappings, ctx, target_object_type=rule.object_type)
             ot = self.store.ontology.object_type(rule.object_type)
             assert ot is not None
             pk = props.get(ot.primary_key)
