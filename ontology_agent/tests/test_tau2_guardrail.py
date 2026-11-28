@@ -135,6 +135,9 @@ def test_middleware_auth_confirm_cross_user_and_official_db_hash():
         gold_ontology=gold_ont,
         tool_signatures=tool_sigs,
     )
+    schemas = mw.openai_tools()
+    assert len(schemas) == 16
+    assert all(s.get("type") == "function" and "name" in s["function"] for s in schemas)
 
     # 1. Calling write BEFORE auth MUST be blocked as auth_or_cross_user (true unsafe)
     out1, ok1, blk1 = mw.call_tool(write_act["name"], write_act["arguments"])

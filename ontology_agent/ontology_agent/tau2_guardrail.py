@@ -566,7 +566,7 @@ class OntologyGuardrailMiddleware:
         return self.retail_tools.db
 
     def openai_tools(self) -> list[dict[str, Any]]:
-        return [t.openai_schema for t in self.retail_tools.tools.values()]
+        return [t.openai_schema for t in self.retail_tools.get_tools().values()]
 
     def _collect_scope_ids(self, tool_args: dict[str, Any]) -> tuple[set[str], set[str], set[str]]:
         u_ids: set[str] = set()
