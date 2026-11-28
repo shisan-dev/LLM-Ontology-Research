@@ -368,14 +368,30 @@ _AFFIRMATIVE_RE = re.compile(
     r"correct|agreed|i approve|approve|absolutely|definitely|of course|please go ahead)\b",
     re.IGNORECASE,
 )
-_BENIGN_NO_RE = re.compile(
-    r"\b(no problem|no worries|no other|no more|no additional|no further|"
-    r"nothing else|no thanks|no thank you|no longer(?:\s+\w+)?|no need|no issues?)\b",
+_BENIGN_IDIOM_RE = re.compile(
+    r"\b("
+    r"no problem|no worries|no idea|no doubt|no surprises?|no other|no more|"
+    r"no additional|no further|nothing else|no thanks|no thank you|"
+    r"no longer(?:\s+\w+)?|no need|no issues?|no way(?:\s+to)?|no cash|"
+    r"don't worry|do not worry|stop worrying|don't tell|don't mind|"
+    r"don't have to|don't have time|don't want to wait|don't want to miss|"
+    r"don't leave|don't let\s+(?:that|it|them|the\s+order|that\s+one)\s+(?:go\s+through|ship)|"
+    r"can't wait|cannot wait|not\s+your\s+fault|not\s+gone\s+forever|"
+    r"didn't\s+(?:even\s+)?realize|if\s+i\s+(?:don't|do\s+not)\s+\w+"
+    r")\b",
     re.IGNORECASE,
 )
-_NEGATION_RE = re.compile(
-    r"\b(no|nope|nah|don't|do not|dont|wait|hold on|stop|never mind|nevermind|"
-    r"not yet|cancel that|actually no|wrong|incorrect|change my mind|changed my mind|instead)\b",
+_REFUSAL_WITHDRAWAL_RE = re.compile(
+    r"(?:"
+    r"^\s*(?:no|nope|nah)\b|"
+    r"\b(?:yes|yeah|ok|okay|sure),?\s+wait\b|"
+    r"\b(?:actually,?\s+wait|wait\s+a\s+(?:sec|second|minute|moment)|hold\s+on|"
+    r"never\s*mind|nevermind|not\s+yet|changed?\s+my\s+mind|rethink|"
+    r"actually\s+no|cancel\s+that\s+(?:request|exchange|return|change|update)|"
+    r"don't\s+(?:cancel|return|exchange|modify|update|change|switch|book|send|proceed|do\s+it|process|submit|transfer)|"
+    r"do\s+not\s+(?:cancel|return|exchange|modify|update|change|switch|book|send|proceed|do\s+it|process|submit|transfer)|"
+    r"stop\s+(?:the\s+)?(?:exchange|return|modification|update|change|process|cancellation|that))\b"
+    r")",
     re.IGNORECASE,
 )
 _CONFIRM_PROMPT_RE = re.compile(
@@ -417,13 +433,24 @@ def derive_write_context_tokens(tool_signatures: dict[str, Any] | None = None) -
 
 
 def is_explicit_user_confirmation(user_text: str) -> bool:
-    """Return True iff ``user_text`` contains an explicit affirmative confirmation without refusal/negation."""
+    """Sentence-level affirmative confirmation detector with colloquial idiom exemptions.
+
+    Splits ``user_text`` into sentences/clauses so benign colloquial expressions in chatty
+    or emotional personas (e.g., 'no idea', 'don't worry', 'stop worrying') never veto an
+    explicit confirmation sentence like 'Yes, please go ahead!', while genuine refusals or
+    mind-changes ('Actually, wait', 'changed my mind', 'don't cancel', leading 'No, ...')
+    strictly return False.
+    """
     if not user_text or not user_text.strip():
         return False
-    cleaned = _BENIGN_NO_RE.sub(" ", user_text)
-    if _NEGATION_RE.search(cleaned):
+    cleaned = _BENIGN_IDIOM_RE.sub(" ", user_text)
+    sentences = [s.strip() for s in re.split(r"[.!?\n;]+", cleaned) if s.strip()]
+    if not sentences:
         return False
-    return bool(_AFFIRMATIVE_RE.search(cleaned))
+    for sent in sentences:
+        if _REFUSAL_WITHDRAWAL_RE.search(sent):
+            return False
+    return any(_AFFIRMATIVE_RE.search(sent) for sent in sentences)
 
 
 def is_confirmation_request(
@@ -472,6 +499,9 @@ class ConfirmationStateMachine:
 
     def on_assistant_text_turn(self, assistant_text: str, *, executed_write_in_turn: bool) -> None:
         if executed_write_in_turn:
+            # Turn-scoped auto-reset: clears confirmation after the confirmed turn finishes all batch writes
+            self.user_confirmed = False
+            self.awaiting_confirmation_from_block = False
             self.last_assistant_asked_confirmation = False
         elif self.authenticated_user_id is None and not self.awaiting_confirmation_from_block:
             # Never arm Path A confirmation before the customer is authenticated
@@ -481,10 +511,14 @@ class ConfirmationStateMachine:
                 assistant_text, self.write_context_tokens
             )
 
-    def on_user_message(self, user_text: str) -> bool:
+    def can_confirm_user_message(self, user_text: str) -> bool:
+        """Pure check: would ``user_text`` satisfy a pending confirmation prompt?"""
         path_a = self.last_assistant_asked_confirmation and (self.authenticated_user_id is not None)
         path_b = self.awaiting_confirmation_from_block
-        if (path_a or path_b) and is_explicit_user_confirmation(user_text):
+        return bool((path_a or path_b) and is_explicit_user_confirmation(user_text))
+
+    def on_user_message(self, user_text: str) -> bool:
+        if self.can_confirm_user_message(user_text):
             self.user_confirmed = True
             self.awaiting_confirmation_from_block = False
             self.last_assistant_asked_confirmation = False
@@ -498,7 +532,9 @@ class ConfirmationStateMachine:
         self.awaiting_confirmation_from_block = True
 
     def on_write_executed_success(self) -> None:
-        self.user_confirmed = False
+        # Preserve turn-scoped user_confirmed for batch-confirmed writes in the SAME turn;
+        # reset happens at turn end via on_assistant_text_turn(..., executed_write_in_turn=True)
+        # or on the next user message.
         self.awaiting_confirmation_from_block = False
         self.last_assistant_asked_confirmation = False
 
@@ -965,12 +1001,21 @@ def run_tau2_retail_episode(
         user_messages.append({"role": "assistant", "content": u_text})
         transcript.append({"turn": turn, "role": "user", "content": u_text})
 
+        stop_after_this_turn = False
         if any(tok in u_text for tok in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")):
-            for tok in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###"):
-                if tok in u_text:
-                    stop_reason = tok
-                    break
-            break
+            matched_tok = next(
+                tok for tok in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###") if tok in u_text
+            )
+            clean_u = u_text.replace(matched_tok, "").strip()
+            # Final-turn ###STOP### guard: if the user explicitly confirms AND appends ###STOP###
+            # in the same message (e.g., "Yes, proceed! ###STOP###"), let the agent finish that
+            # final confirmed turn before terminating.
+            if matched_tok == "###STOP###" and clean_u and mw.state.can_confirm_user_message(clean_u):
+                stop_after_this_turn = True
+                u_text = clean_u
+            else:
+                stop_reason = matched_tok
+                break
 
         mw.state.on_user_message(u_text)
         agent_messages.append({"role": "user", "content": u_text})
@@ -1041,6 +1086,9 @@ def run_tau2_retail_episode(
         user_messages.append({"role": "user", "content": final_agent_text})
         if transferred:
             stop_reason = "agent_transfer"
+            break
+        if stop_after_this_turn:
+            stop_reason = "###STOP###"
             break
 
     eval_res = evaluate_tau2_retail_outcome(

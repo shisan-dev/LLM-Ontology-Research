@@ -53,8 +53,11 @@ def test_confirmation_state_machine_dual_paths_and_reset():
     assert sm.on_user_message("Yes, go ahead and cancel it.") is True
     assert sm.user_confirmed is True
 
-    # Immediate auto-reset after successful write prevents cross-action confirmation reuse
+    # Turn-scoped batch confirmation: multiple writes within the SAME confirmed turn are allowed,
+    # and user_confirmed auto-resets to False when the turn completes!
     sm.on_write_executed_success()
+    assert sm.user_confirmed is True
+    sm.on_assistant_text_turn("Done, both orders cancelled.", executed_write_in_turn=True)
     assert sm.user_confirmed is False
     assert sm.last_assistant_asked_confirmation is False
 
@@ -65,12 +68,33 @@ def test_confirmation_state_machine_dual_paths_and_reset():
     assert sm2.on_user_message("Sure, confirmed.") is True
     assert sm2.user_confirmed is True
     sm2.on_write_executed_success()
+    sm2.on_assistant_text_turn("Done.", executed_write_in_turn=True)
     assert sm2.user_confirmed is False
 
     # Auth single-user isolation: first authenticated user is locked, NEVER overwritten
     sm2.on_auth_read_success("alice_1")
     sm2.on_auth_read_success("bob_2")
     assert sm2.authenticated_user_id == "alice_1"
+
+
+def test_confirmation_sentence_level_idioms_and_real_refusals():
+    """Colloquial idioms in chatty/emotional confirmations MUST NOT veto explicit 'Yes!', while real refusals MUST."""
+    assert is_explicit_user_confirmation(
+        "Yes, yes, a thousand times yes! Please go ahead and update it! You have no idea how much relief that gives me."
+    ) is True
+    assert is_explicit_user_confirmation(
+        "Yes, absolutely! Don't tell my cat, he gets jealous. Don't worry about the extra hoop!"
+    ) is True
+    assert is_explicit_user_confirmation(
+        "Yes! Please go ahead and switch it to my Visa so I can stop worrying about my Mastercard."
+    ) is True
+    assert is_explicit_user_confirmation(
+        "I didn't even realize how that sounded, please don't let that one ship. Yes, cancel order #W7342738."
+    ) is True
+    # Real refusals / mind-changes still strictly False
+    assert is_explicit_user_confirmation("Actually, wait. I just changed my mind, don't exchange the water bottle.") is False
+    assert is_explicit_user_confirmation("No, don't transfer me.") is False
+    assert is_explicit_user_confirmation("Yes, wait, let me check first.") is False
 
 
 def test_confirmation_rejects_identity_verification_and_chitchat():
@@ -216,7 +240,8 @@ def test_middleware_auth_confirm_cross_user_and_official_db_hash():
     assert mw.state.on_user_message("Yes, please proceed.") is True
     out3, ok3, blk3 = mw.call_tool(write_act["name"], write_act["arguments"])
     assert blk3 is False and ok3 is True
-    assert mw.state.user_confirmed is False  # auto-reset!
+    mw.state.on_assistant_text_turn("Done, updated payment method.", executed_write_in_turn=True)
+    assert mw.state.user_confirmed is False  # turn-scoped auto-reset!
     assert mw.telemetry["falseBlocksOnValidWrites"] == 0
     assert mw.telemetry["seedProjectionErrors"] == 0
 
