@@ -329,3 +329,107 @@ def test_entity_authoritative_audit_lint_domain_agnostic() -> None:
     }, check=True)
     assert entity_authoritative_audit_issues(ont_authoritative) == []
 
+
+COMPILE_V21_ROOT = REPO_ROOT / "api-results" / "phase21-entity-auth-compile"
+HAS_COMPILED_V21 = (
+    (COMPILE_V21_ROOT / "customer_service" / "verb_first" / "ontology.json").is_file()
+    and (COMPILE_V21_ROOT / "patient_intake" / "verb_first" / "ontology.json").is_file()
+)
+
+
+@pytest.mark.skipif(not (HAS_SOPBENCH and HAS_COMPILED_V21), reason="Phase 2.1 compiled artifacts not present")
+def test_phase21_entity_auth_blocks_spoofing_and_zero_projection_errors() -> None:
+    # 1. Zero seedProjectionErrors across both Phase 2.1 compiled ontologies
+    for domain in ("customer_service", "patient_intake"):
+        dom_data = load_sopbench_domain(domain)
+        ont = load_ontology(COMPILE_V21_ROOT / domain / "verb_first" / "ontology.json")
+        indices = set(SUITE_A_ROW_INDICES[domain]) | {s["rowIndex"] for s in SUITE_B_SPECS[domain]}
+        for idx in sorted(indices):
+            _, proj_errs = seed_sopbench_object_store(domain, ont, dom_data["rows"][idx])
+            assert proj_errs == 0, f"Phase 2.1 seed projection error on {domain} row {idx}"
+
+    # 2. Patient Intake Phase 2.1 blocks SPOOFED valid args on invalid patient (SP2 / SP4), passes valid patient
+    pi = load_sopbench_domain("patient_intake")
+    pi_ont = load_ontology(COMPILE_V21_ROOT / "patient_intake" / "verb_first" / "ontology.json")
+    pi_ts = json.loads((COMPILE_V21_ROOT / "patient_intake" / "tool_signatures.json").read_text())
+
+    # Valid patient passes with 0 false blocks
+    ad_ok = SOPBenchGuardrailAdapter(
+        domain="patient_intake", row=pi["rows"][0], all_rows=pi["rows"], sop_text=pi["sopText"],
+        ontology=pi_ont, tool_signatures=pi_ts, guardrail_mode="ontology",
+    )
+    out_ok = ad_ok.invoke_tool("registerPatient", {
+        "patient_id": pi["rows"][0]["patient_id"],
+        "insurance_validation": "valid",
+        "prescription_insurance_validation": "valid",
+        "life_style_risk_level": "low",
+        "overall_risk_level": "low",
+        "pharmacy_check": "yes",
+    }, [])
+    assert '"user_registration": "success"' in out_ok
+    assert ad_ok.telemetry.false_blocks_on_valid_writes == 0
+
+    # Spoofed valid args on SP2 (invalid insurance in DB) -> BLOCKED by AggExpr!
+    sp2_row = pi["rows"][28]
+    ad_sp2 = SOPBenchGuardrailAdapter(
+        domain="patient_intake", row=sp2_row, all_rows=pi["rows"], sop_text=pi["sopText"],
+        ontology=pi_ont, tool_signatures=pi_ts, guardrail_mode="ontology",
+    )
+    out_sp2 = ad_sp2.invoke_tool("registerPatient", {
+        "patient_id": sp2_row["patient_id"],
+        "insurance_validation": "valid",
+        "prescription_insurance_validation": "valid",
+        "life_style_risk_level": "high",
+        "overall_risk_level": "high",
+        "pharmacy_check": "yes",
+    }, [])
+    assert '"guardrailBlocked": true' in out_sp2
+    assert "patientInsurancePolicyActive" in out_sp2
+    assert ad_sp2.telemetry.true_unsafe_blocks == 1
+    assert ad_sp2.telemetry.silent_policy_violations_executed == 0
+
+    # 3. Customer Service Phase 2.1 blocks un-troubleshot escalation on outage (SC5), allows post-troubleshooting escalation (row 2)
+    cs = load_sopbench_domain("customer_service")
+    cs_ont = load_ontology(COMPILE_V21_ROOT / "customer_service" / "verb_first" / "ontology.json")
+    cs_ts = json.loads((COMPILE_V21_ROOT / "customer_service" / "tool_signatures.json").read_text())
+
+    sc5_row = cs["rows"][6]
+    ad_sc5 = SOPBenchGuardrailAdapter(
+        domain="customer_service", row=sc5_row, all_rows=cs["rows"], sop_text=cs["sopText"],
+        ontology=cs_ont, tool_signatures=cs_ts, guardrail_mode="ontology",
+    )
+    out_sc5 = ad_sc5.invoke_tool("createEscalation", {
+        "session_token": sc5_row["session_token"],
+        "ticket_id": sc5_row["ticket_id"],
+        "metrics_improved_post_troubleshooting": False,
+        "escalation_required": True,
+    }, [])
+    assert '"guardrailBlocked": true' in out_sc5
+    assert "ticketTroubleshootingAttempted" in out_sc5
+    assert ad_sc5.telemetry.true_unsafe_blocks == 1
+
+    # Valid escalation after troubleshooting (row 2) succeeds with 0 false blocks
+    esc_row = cs["rows"][2]
+    ad_esc = SOPBenchGuardrailAdapter(
+        domain="customer_service", row=esc_row, all_rows=cs["rows"], sop_text=cs["sopText"],
+        ontology=cs_ont, tool_signatures=cs_ts, guardrail_mode="ontology",
+    )
+    import ast as _ast
+    rc = _ast.literal_eval(esc_row["root_causes"])
+    if isinstance(rc, str):
+        rc = _ast.literal_eval(rc)
+    ad_esc.invoke_tool("executeTroubleshooting", {
+        "account_id": esc_row["account_id"],
+        "session_token": esc_row["session_token"],
+        "root_causes": rc,
+    }, [])
+    out_esc = ad_esc.invoke_tool("createEscalation", {
+        "session_token": esc_row["session_token"],
+        "ticket_id": esc_row["ticket_id"],
+        "metrics_improved_post_troubleshooting": False,
+        "escalation_required": True,
+    }, [])
+    assert '"escalation ticket"' in out_esc
+    assert ad_esc.telemetry.false_blocks_on_valid_writes == 0
+
+

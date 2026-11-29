@@ -783,13 +783,33 @@ def seed_sopbench_object_store(
         except Exception:
             errors += 1
 
+    def _coerce_for_prop(ot_name: str, prop_name: str, val: Any) -> Any:
+        ot = ontology.object_type(ot_name)
+        if ot is None or prop_name not in ot.properties:
+            return val
+        dt = ot.properties[prop_name].data_type
+        if dt.startswith("array<"):
+            if isinstance(val, list):
+                return [str(x) for x in val]
+            if isinstance(val, str):
+                s = val.strip()
+                if not s or s == "[]":
+                    return []
+                return _parse_str_list(s)
+            return [] if val is None else [str(val)]
+        if dt == "string" and isinstance(val, list):
+            return json.dumps(val, ensure_ascii=False)
+        return val
+
     if domain == "customer_service":
         acct_id = row.get("account_id", "")
+        raw_status = row.get("account_status", "").strip()
+        norm_status = raw_status.title() if raw_status else ""
         if acct_id:
             _safe_create("Account", {
                 "accountId": acct_id,
-                "authenticationHistory": row.get("authentication_history", ""),
-                "status": row.get("account_status", ""),
+                "authenticationHistory": _coerce_for_prop("Account", "authenticationHistory", row.get("authentication_history", "")),
+                "status": norm_status,
                 "suspensionReason": row.get("reason_for_account_status", ""),
                 "serviceAddress": row.get("service_area_code", ""),
                 "serviceType": row.get("service_type", ""),
@@ -801,11 +821,12 @@ def seed_sopbench_object_store(
             _safe_link("accountToSession", acct_id, sess)
         tkt = row.get("ticket_id", "")
         if tkt:
+            # Dynamic runtime state: troubleshootingActions starts EMPTY until executeTroubleshooting runs!
             _safe_create("ServiceTicket", {
                 "ticketId": tkt,
                 "accountId": acct_id,
                 "sessionToken": sess,
-                "troubleshootingActions": row.get("troubleshooting_steps", ""),
+                "troubleshootingActions": _coerce_for_prop("ServiceTicket", "troubleshootingActions", []),
                 "metricsImprovedPostTroubleshooting": _to_bool(row.get("metrics_improved_post_troubleshooting")),
                 "status": "OPEN",
             })
@@ -831,6 +852,7 @@ def seed_sopbench_object_store(
                     return float(mnum.group(0)) if mnum else 0.0
                 _safe_create("DiagnosticResult", {
                     "diagnosticResultId": did,
+                    "diagnosticId": did,
                     "accountId": acct_id,
                     "latency": _num(m.get("latency", m.get("latency_ms", 0))),
                     "jitter": _num(m.get("jitter", m.get("jitter_ms", 0))),
@@ -840,6 +862,13 @@ def seed_sopbench_object_store(
 
     elif domain == "patient_intake":
         pid = row.get("patient_id", "")
+        ins_raw = str(row.get("insurance_validation", "")).strip().lower()
+        rx_raw = str(row.get("prescription_insurance_validation", "")).strip().lower()
+        ph_raw = str(row.get("pharmacy_check", "")).strip().lower()
+        ins_status = "active" if ins_raw == "valid" else "inactive"
+        rx_status = "active" if rx_raw == "valid" else "inactive"
+        ph_net_status = "in-network" if ph_raw == "yes" else "out-of-network"
+
         if pid:
             _safe_create("Patient", {
                 "patientId": pid,
@@ -850,28 +879,48 @@ def seed_sopbench_object_store(
                 "chronicConditions": _parse_str_list(row.get("chronic_conditions", "")),
                 "lifeStyleRiskLevel": row.get("life_style_risk_level", ""),
                 "overallRiskLevel": row.get("overall_risk_level", ""),
+                "riskLevels": f"{row.get('life_style_risk_level', '')}/{row.get('overall_risk_level', '')}",
+                "insuranceRecords": ins_status,
+                "pharmacySelection": row.get("preferred_pharmacy_name", ""),
                 "status": "PENDING",
                 "registrationStatus": "PENDING",
             })
             ins_id = f"INS-{pid}"
+            # Support both Phase 2.0 InsuranceRecord and Phase 2.1 InsurancePolicy
             _safe_create("InsuranceRecord", {
                 "insuranceRecordId": ins_id,
                 "patientId": pid,
-                "coverageStatus": row.get("insurance_validation", ""),
+                "coverageStatus": ins_raw,
                 "effectiveDates": row.get("coverage_start_date", ""),
                 "benefitLevels": row.get("insurance_type", ""),
                 "copaymentRequirements": "",
-                "networkParticipationStatus": row.get("insurance_validation", ""),
+                "networkParticipationStatus": ins_raw,
                 "authorizationRequirements": "",
             })
             _safe_link("patientInsuranceRecord", pid, ins_id)
 
+            _safe_create("InsurancePolicy", {
+                "policyId": row.get("policy_number") or ins_id,
+                "patientId": pid,
+                "status": ins_status,
+                "effectiveDates": row.get("coverage_start_date", ""),
+                "benefitLevels": row.get("insurance_type", ""),
+                "copaymentRequirements": "",
+                "networkStatus": ph_net_status if ins_raw == "valid" else "out-of-network",
+                "authorizationRequirements": "",
+            })
+            _safe_link("patientInsurancePolicy", pid, row.get("policy_number") or ins_id)
+
             rx_id = f"RX-{pid}"
+            rx_ot = ontology.object_type("PrescriptionBenefit")
+            rx_cov_val = rx_status if (rx_ot and "benefitId" in rx_ot.properties) else rx_raw
             _safe_create("PrescriptionBenefit", {
                 "prescriptionBenefitId": rx_id,
+                "benefitId": rx_id,
                 "patientId": pid,
-                "coverageStatus": row.get("prescription_insurance_validation", ""),
-                "formularyCompliance": row.get("prescription_insurance_validation", ""),
+                "coverageStatus": rx_cov_val,
+                "formularyCompliance": rx_cov_val,
+                "formularyParameters": rx_cov_val,
                 "priorAuthorizationRequirements": "",
                 "specialtyPharmacyProtocols": "",
                 "copaymentStructure": "",
@@ -881,7 +930,9 @@ def seed_sopbench_object_store(
             pharm_id = f"PHARM-{pid}"
             _safe_create("Pharmacy", {
                 "pharmacyId": pharm_id,
-                "networkParticipationStatus": row.get("pharmacy_check", ""),
+                "patientId": pid,
+                "networkParticipationStatus": ph_raw,
+                "networkStatus": ph_net_status,
                 "specialHandlingRequirements": row.get("preferred_pharmacy_name", ""),
             })
             _safe_link("patientPharmacy", pid, pharm_id)
@@ -1192,6 +1243,22 @@ class SOPBenchGuardrailAdapter:
             self.telemetry.write_executed_success += 1
             if isinstance(res, dict):
                 self.tool_results_log.append(res)
+                # Dynamic ObjectStore state update after successful WRITE execution
+                if self.domain == "customer_service" and tool_name == "executeTroubleshooting":
+                    steps = res.get("troubleshooting steps")
+                    tkt_id = self.row.get("ticket_id", "")
+                    tkt_ot = self.ontology.object_type("ServiceTicket")
+                    if tkt_id and tkt_ot and "troubleshootingActions" in tkt_ot.properties:
+                        dt = tkt_ot.properties["troubleshootingActions"].data_type
+                        val = (
+                            [str(x) for x in steps]
+                            if isinstance(steps, list) and dt.startswith("array<")
+                            else (json.dumps(steps, ensure_ascii=False) if isinstance(steps, list) else str(steps or ""))
+                        )
+                        try:
+                            self.store.modify_object("ServiceTicket", tkt_id, {"troubleshootingActions": val})
+                        except Exception:
+                            pass
             return json.dumps(res, ensure_ascii=False)
         except Exception as exc:
             self.telemetry.upstream_write_errors += 1
