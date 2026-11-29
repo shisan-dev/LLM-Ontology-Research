@@ -64,7 +64,10 @@ SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化
    - 跨元素的算术/查表乘法/差价计算/对话口头陈述事实（无数据库字段支撑）必须诚实写入 `unformalizedCriteria`，严禁编造假谓词。
 4. `tool_schema` 护栏模式下的 `rules` 与属性类型对齐约定：
    - 当动作已绑定外部写工具（`toolBinding` 非空）时，实际写库由上游外部工具执行，因此 `actionTypes[].rules` 可以写为空列表 `[]`（专注编译前置护栏 `submissionCriteria` 与 `unformalizedCriteria`）；若仍编写 `create_object` / `create_or_modify_object` 规则，对工具入参中不存在的服务端自动生成主键或服务端初始化必填字段请映射为 `"auto()"`。
-   - 对象属性 `dataType` 必须与读写它的工具参数类型保持一致（例如当工具参数为整数计数 `int` 时，对应属性应声明为 `integer`，不要建为 `array<string>`，避免后续比较或修改时出现类型冲突）。"""
+   - 对象属性 `dataType` 必须与读写它的工具参数类型保持一致（例如当工具参数为整数计数 `int` 时，对应属性应声明为 `integer`，不要建为 `array<string>`，避免后续比较或修改时出现类型冲突）。
+5. **实体权威绑定原则（Entity-Authoritative Binding Principle，防参数伪造核心安全规则）**：
+   - **规则 A（实体引用提升）**：凡写操作工具的入参代表已诱导 `ObjectType` 的主键或外键标识（如 `work_order_id`、`device_id`、`record_id` 对应对象 `WorkOrder`、`Device`、`Record`），只要 SOP 对该实体或其关联实体规定了状态、资格、生命周期或关系约束，就**必须**在 `ActionType.parameters` 中声明为 `objectReference<Entity>`（例如 `workOrder: objectReference<WorkOrder>` 并通过 `parameterBindings` 绑定到 `work_order_id`），**严禁**退化为孤立标量 `string`！
+   - **规则 B（权威实体状态优先于调用方透传的表面标志）**：当写操作工具**同时**接收 `objectReference<Entity>` 与调用方传入的标量摘要/校验标志（布尔值或状态枚举，如 `is_verified: bool`、`check_status: Literal[...]`，调用方 LLM 在对抗施压下可能幻觉或伪造这些表面参数）时，`submissionCriteria` **必须**以 `ObjectStore` 中的权威实体/关联路径（`param.<entity>.<prop>` 或沿 `LinkType` 的 `AggExpr` 计数/过滤，如 `{"left": "param.workOrder.verified", "op": "eq", "right": {"const": true}}` 或 `{"left": {"agg": "count", "path": "param.site.activeBlockers"}, "op": "eq", "right": {"const": 0}}`）作为真实性判据（可与表面入参校验并列，**严禁**仅校验可被伪造的 2 段式表面标量 `param.<flag>`）。"""
 
 
 def build_tool_signatures_prompt_payload(

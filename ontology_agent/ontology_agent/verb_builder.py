@@ -143,7 +143,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
   "globalPolicies": []
 }
 规则：
-1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数会在 precondition 或 stateEffects 中读取/修改对象属性（如 param.workOrder.status），参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）。
+1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数代表业务实体的主键/标识且 SOP 对该实体或其关联实体存在状态、资格、前置核验或关系约束，参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）；即使工具入参中同时带有调用方透传的布尔/枚举状态标志，formalPreconditions 的 referencedPaths 也必须锚定在权威对象属性或关联路径（如 param.workOrder.status、param.site.activeBlockers）而非仅依赖表面标量标志。
 2. 所有 evidenceIds 必须引用输入段落中的真实段落 ID。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_GLOBAL_POLICY_GUIDANCE,
@@ -553,6 +553,115 @@ def audit_verb_ontology(
     }
 
 
+def _cond_uses_entity_store(cond: Any) -> bool:
+    """Return True iff condition AST dereferences at least one ObjectStore entity property or AggExpr."""
+    if isinstance(cond, AllCondition):
+        return any(_cond_uses_entity_store(c) for c in cond.all)
+    if isinstance(cond, AnyCondition):
+        return any(_cond_uses_entity_store(c) for c in cond.any)
+    if isinstance(cond, NotCondition):
+        return _cond_uses_entity_store(cond.not_)
+    if isinstance(cond, Comparison):
+        for side in (cond.left, cond.right):
+            if isinstance(side, AggExpr):
+                return True
+            if isinstance(side, str) and side.startswith("param.") and len(side.split(".")) >= 3:
+                return True
+    return False
+
+
+def entity_authoritative_audit_issues(ont: Ontology) -> list[str]:
+    """Generic, domain-agnostic compile-time lint enforcing the Entity-Authoritative Binding Principle.
+
+    Flags WRITE ActionTypes bound to external tools when:
+    (a) a scalar string parameter matches an existing ObjectType primary key / name instead of using
+        ``objectReference<ObjectType>`` (excluding pure create_object targets), or
+    (b) all submissionCriteria check only 2-segment surface flags (``param.<flag>``) despite holding
+        an ``objectReference<T>`` whose ObjectType (or 1-hop LinkType target) owns non-PK state properties.
+    """
+    issues: list[str] = []
+    if not ont.object_types:
+        return issues
+
+    def _norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+    ot_by_name = {ot.api_name: ot for ot in ont.object_types}
+    ot_by_pk_norm: dict[str, str] = {}
+    ot_by_stem_norm: dict[str, str] = {}
+    for ot in ont.object_types:
+        ot_by_pk_norm[_norm(ot.primary_key)] = ot.api_name
+        ot_by_stem_norm[_norm(ot.api_name)] = ot.api_name
+
+    # Precompute which ObjectTypes (or their 1-hop LinkType targets) have non-PK state properties
+    links_by_src: dict[str, list[str]] = {}
+    for lt in ont.link_types:
+        links_by_src.setdefault(lt.source_object_type, []).append(lt.target_object_type)
+
+    def _has_state_props(ot_name: str) -> bool:
+        ot = ot_by_name.get(ot_name)
+        if ot and any(k != ot.primary_key for k in ot.properties):
+            return True
+        for tgt_name in links_by_src.get(ot_name, []):
+            tgt = ot_by_name.get(tgt_name)
+            if tgt and any(k != tgt.primary_key for k in tgt.properties):
+                return True
+        return False
+
+    for at in ont.action_types:
+        if at.tool_binding is None:
+            continue
+        created_ots = {
+            r.object_type for r in at.rules if isinstance(r, CreateObjectRule)
+        }
+        ref_ots: list[str] = []
+        pbindings = at.tool_binding.parameter_bindings or {}
+
+        for pname, pdef in at.parameters.items():
+            dtype = (pdef.data_type or "").strip()
+            m_ref = re.fullmatch(r"objectReference<([A-Za-z0-9_]+)>", dtype)
+            if m_ref:
+                ref_ots.append(m_ref.group(1))
+                continue
+            if dtype != "string":
+                continue
+            tb_spec = pbindings.get(pname)
+            tparam = tb_spec if isinstance(tb_spec, str) else (tb_spec.tool_param if tb_spec else "")
+            looks_like_id = (
+                pname.endswith("Id")
+                or pname.endswith("Token")
+                or tparam.endswith("_id")
+                or tparam.endswith("Id")
+                or tparam.endswith("_token")
+            )
+            if not looks_like_id:
+                continue
+            pn = _norm(pname)
+            tn = _norm(tparam)
+            matched_ot = ot_by_pk_norm.get(pn) or ot_by_pk_norm.get(tn)
+            if not matched_ot:
+                stem_p = re.sub(r"(id|token)$", "", pn)
+                stem_t = re.sub(r"(id|token)$", "", tn)
+                matched_ot = ot_by_stem_norm.get(stem_p) or ot_by_stem_norm.get(stem_t)
+            if matched_ot and matched_ot not in created_ots and _has_state_props(matched_ot):
+                issues.append(
+                    f"entity_ref_not_promoted:{at.api_name}:{pname}->{matched_ot} "
+                    f"(动作 {at.api_name} 的主键参数 {pname} 应声明为 objectReference<{matched_ot}> "
+                    f"以便在 submissionCriteria 中校验权威对象属性)"
+                )
+
+        # Lint B: holds an objectReference<T> with stateful properties, yet ALL criteria only check 2-segment surface flags
+        if ref_ots and any(_has_state_props(t) for t in ref_ots) and at.submission_criteria:
+            if not any(_cond_uses_entity_store(sc.condition) for sc in at.submission_criteria):
+                issues.append(
+                    f"surface_flag_only_criteria:{at.api_name} "
+                    f"(动作 {at.api_name} 已持有实体引用 {ref_ots}，但全部 submissionCriteria 仅校验"
+                    f"可被调用方伪造的表面标量 param.<flag>；必须将资格/状态前置条件绑定到权威实体路径 "
+                    f"param.<entity>.<prop> 或 AggExpr)"
+                )
+    return issues
+
+
 def compile_and_validate_verb_ontology(
     raw_ont: Any,
     verb_frames_data: dict[str, Any],
@@ -584,6 +693,10 @@ def compile_and_validate_verb_ontology(
         if tb_errs:
             raise ValueError("toolBinding 校验失败：" + "; ".join(tb_errs))
     report = audit_verb_ontology(ont, verb_frames_data, induced_schema)
+    if tool_signatures is not None:
+        for iss in entity_authoritative_audit_issues(ont):
+            if iss not in report["issues"]:
+                report["issues"].append(iss)
     if global_policies:
         _, cal_probe = calibrate_action_guardrails(ont, global_policies, doc)
         for iss in cal_probe["missingOwnershipPathIssues"]:

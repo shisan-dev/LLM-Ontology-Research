@@ -221,3 +221,111 @@ def test_five_modes_interception_and_spoofing_detection() -> None:
     assert ep["tsr"] is True
     assert ep["cup"] is True
     assert ep["telemetry"]["seedProjectionErrors"] == 0
+
+
+def test_entity_authoritative_audit_lint_domain_agnostic() -> None:
+    """Verify generic compile-time lint catches unpromoted entity IDs & surface-flag-only criteria."""
+    from ontology_agent.schema import ontology_from_data
+    from ontology_agent.verb_builder import entity_authoritative_audit_issues
+
+    base_ot = {
+        "apiName": "WorkOrder",
+        "displayName": "Work Order",
+        "primaryKey": "workOrderId",
+        "titleProperty": "workOrderId",
+        "properties": {
+            "workOrderId": {"displayName": "ID", "dataType": "string", "required": True},
+            "status": {"displayName": "Status", "dataType": "string", "required": True},
+            "verified": {"displayName": "Verified", "dataType": "boolean", "required": True},
+        },
+    }
+
+    # Case 1: unpromoted scalar workOrderId -> triggers entity_ref_not_promoted
+    ont_unpromoted = ontology_from_data({
+        "apiName": "test-lint-1",
+        "displayName": "Test Lint 1",
+        "objectTypes": [base_ot],
+        "linkTypes": [],
+        "actionTypes": [{
+            "apiName": "approve-work-order",
+            "displayName": "Approve",
+            "toolBinding": {
+                "toolName": "approve_work_order",
+                "parameterBindings": {"workOrderId": "work_order_id", "isVerified": "is_verified"},
+            },
+            "parameters": {
+                "workOrderId": {"displayName": "WO ID", "dataType": "string", "required": True},
+                "isVerified": {"displayName": "Verified", "dataType": "boolean", "required": True},
+            },
+            "submissionCriteria": [{
+                "criterionId": "verifiedFlag",
+                "condition": {"left": "param.isVerified", "op": "eq", "right": {"const": True}},
+                "failureMessage": "Must be verified",
+            }],
+            "rules": [],
+        }],
+        "markings": [],
+        "roles": [],
+    }, check=True)
+    iss1 = entity_authoritative_audit_issues(ont_unpromoted)
+    assert any(i.startswith("entity_ref_not_promoted:approve-work-order:workOrderId->WorkOrder") for i in iss1)
+
+    # Case 2: promoted objectReference<WorkOrder>, but criteria only checks surface param.isVerified
+    ont_surface_only = ontology_from_data({
+        "apiName": "test-lint-2",
+        "displayName": "Test Lint 2",
+        "objectTypes": [base_ot],
+        "linkTypes": [],
+        "actionTypes": [{
+            "apiName": "approve-work-order",
+            "displayName": "Approve",
+            "toolBinding": {
+                "toolName": "approve_work_order",
+                "parameterBindings": {"workOrder": "work_order_id", "isVerified": "is_verified"},
+            },
+            "parameters": {
+                "workOrder": {"displayName": "WO", "dataType": "objectReference<WorkOrder>", "required": True},
+                "isVerified": {"displayName": "Verified", "dataType": "boolean", "required": True},
+            },
+            "submissionCriteria": [{
+                "criterionId": "verifiedFlag",
+                "condition": {"left": "param.isVerified", "op": "eq", "right": {"const": True}},
+                "failureMessage": "Must be verified",
+            }],
+            "rules": [],
+        }],
+        "markings": [],
+        "roles": [],
+    }, check=True)
+    iss2 = entity_authoritative_audit_issues(ont_surface_only)
+    assert any(i.startswith("surface_flag_only_criteria:approve-work-order") for i in iss2)
+
+    # Case 3: authoritative entity path param.workOrder.verified -> 0 lint issues
+    ont_authoritative = ontology_from_data({
+        "apiName": "test-lint-3",
+        "displayName": "Test Lint 3",
+        "objectTypes": [base_ot],
+        "linkTypes": [],
+        "actionTypes": [{
+            "apiName": "approve-work-order",
+            "displayName": "Approve",
+            "toolBinding": {
+                "toolName": "approve_work_order",
+                "parameterBindings": {"workOrder": "work_order_id", "isVerified": "is_verified"},
+            },
+            "parameters": {
+                "workOrder": {"displayName": "WO", "dataType": "objectReference<WorkOrder>", "required": True},
+                "isVerified": {"displayName": "Verified", "dataType": "boolean", "required": True},
+            },
+            "submissionCriteria": [{
+                "criterionId": "authoritativeVerified",
+                "condition": {"left": "param.workOrder.verified", "op": "eq", "right": {"const": True}},
+                "failureMessage": "Authoritative work order record must be verified",
+            }],
+            "rules": [],
+        }],
+        "markings": [],
+        "roles": [],
+    }, check=True)
+    assert entity_authoritative_audit_issues(ont_authoritative) == []
+
