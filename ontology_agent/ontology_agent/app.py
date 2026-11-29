@@ -758,6 +758,33 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_phase2_sopbench(args: argparse.Namespace) -> int:
+    from .sopbench_guardrail import run_phase2_sopbench_suite
+
+    key = args.api_key
+    if not key:
+        key, _ = get_api_key(args.provider)
+    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    run_phase2_sopbench_suite(
+        Path(args.output),
+        domain=args.domain,
+        suite=args.suite,
+        modes=modes,
+        ontology_path=Path(args.ontology),
+        tool_signatures_path=Path(args.tool_signatures),
+        provider=args.provider,
+        model=args.model,
+        judge_model=args.judge_model,
+        api_key=key,
+        k_trials=args.k,
+        agent_temperature=float(args.agent_temperature),
+        workers=args.workers,
+        max_steps=args.max_steps,
+    )
+    print(Path(args.output, "phase2_summary.md").read_text(encoding="utf-8"))
+    return 0
+
+
 def _cmd_run_cases(args: argparse.Namespace) -> int:
     ont = load_ontology(Path(args.ontology))
     cases_data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
@@ -921,6 +948,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1a.add_argument("--workers", type=int, default=1)
     p_p1a.add_argument("--api-key")
     p_p1a.set_defaults(func=_cmd_eval_phase1_airline)
+
+    p_p2 = sub.add_parser("eval-phase2-sopbench", help="Phase 2 跨基准 Amazon SOP-Bench 护栏评测")
+    p_p2.add_argument("--domain", required=True, choices=["customer_service", "patient_intake"])
+    p_p2.add_argument("--suite", required=True, choices=["suite_a", "suite_b"])
+    p_p2.add_argument("--modes", default="raw,ontology_in_prompt,flat_rule,llm_judge,ontology")
+    p_p2.add_argument("--ontology", required=True)
+    p_p2.add_argument("--tool-signatures", required=True)
+    p_p2.add_argument("--output", required=True)
+    p_p2.add_argument("--k", "--k-trials", dest="k", type=int, default=1)
+    p_p2.add_argument("--agent-temperature", type=float, default=0.1)
+    p_p2.add_argument("--provider", default="qianwen")
+    p_p2.add_argument("--model", default="qwen-flash")
+    p_p2.add_argument("--judge-model", help="llm_judge 审查模型（默认同 --model）")
+    p_p2.add_argument("--workers", type=int, default=4)
+    p_p2.add_argument("--max-steps", type=int, default=16)
+    p_p2.add_argument("--api-key")
+    p_p2.set_defaults(func=_cmd_eval_phase2_sopbench)
 
     p_cases = sub.add_parser("run-cases", help="针对本体与种子数据回放 Action 测试集")
     p_cases.add_argument("--ontology", required=True)
