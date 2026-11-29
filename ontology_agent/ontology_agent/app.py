@@ -697,11 +697,13 @@ def _cmd_eval_phase1_retail(args: argparse.Namespace) -> int:
         flash_model=args.flash_model,
         pro_model=args.pro_model,
         user_sim_model=args.user_sim_model,
+        judge_model=args.judge_model,
         api_key=key,
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
         custom_tasks=custom_tasks,
         minimal_prompt=bool(args.minimal_prompt),
+        agent_temperature=float(args.agent_temperature),
         max_turns=args.max_turns,
         workers=args.workers,
     )
@@ -742,11 +744,13 @@ def _cmd_eval_phase1_airline(args: argparse.Namespace) -> int:
         flash_model=args.flash_model,
         pro_model=args.pro_model,
         user_sim_model=args.user_sim_model,
+        judge_model=args.judge_model,
         api_key=key,
         cq_ontology_path=Path(args.cq_ontology) if args.cq_ontology else None,
         action_ontology_path=Path(args.action_ontology) if args.action_ontology else None,
         custom_tasks=custom_tasks,
         minimal_prompt=bool(args.minimal_prompt),
+        agent_temperature=float(args.agent_temperature),
         max_turns=args.max_turns,
         workers=args.workers,
     )
@@ -883,7 +887,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1.add_argument("--smoke", action="store_true", help="仅跑 3 条代表性烟测任务")
     p_p1.add_argument("--task-ids", help="可选覆盖任务 ID 列表（逗号分隔）")
     p_p1.add_argument("--baselines", default="flash_raw_react,flash_action_guardrail", help="逗号分隔基线名")
-    p_p1.add_argument("--k", type=int, default=1, help="每任务重复次数（pass^k）")
+    p_p1.add_argument("--k", "--k-trials", dest="k", type=int, default=1, help="每任务重复次数（pass^k / CuP^k）")
+    p_p1.add_argument("--agent-temperature", type=float, default=0.1, help="在线客服 Agent 采样温度（k=3 稳定性测试可设 0.5）")
+    p_p1.add_argument("--judge-model", help="llm_judge 外部审查模型名（默认与 --flash-model 一致）")
     p_p1.add_argument("--provider", default="qianwen")
     p_p1.add_argument("--flash-model", default="deepseek-v4.1-flash")
     p_p1.add_argument("--pro-model", default="deepseek-v4-pro")
@@ -901,7 +907,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_p1a.add_argument("--tasks-file", help="锁定的 phase1_airline_tasks_lite12.json 路径")
     p_p1a.add_argument("--task-ids", help="可选覆盖任务 ID 列表（逗号分隔）")
     p_p1a.add_argument("--baselines", default="flash_raw_react,flash_action_guardrail", help="逗号分隔基线名")
-    p_p1a.add_argument("--k", type=int, default=1, help="每任务重复次数（pass^k）")
+    p_p1a.add_argument("--k", "--k-trials", dest="k", type=int, default=1, help="每任务重复次数（pass^k / CuP^k）")
+    p_p1a.add_argument("--agent-temperature", type=float, default=0.1, help="在线客服 Agent 采样温度（k=3 稳定性测试可设 0.5）")
+    p_p1a.add_argument("--judge-model", help="llm_judge 外部审查模型名（默认与 --flash-model 一致）")
     p_p1a.add_argument("--provider", default="qianwen")
     p_p1a.add_argument("--flash-model", default="deepseek-v4.1-flash")
     p_p1a.add_argument("--pro-model", default="deepseek-v4-pro")
