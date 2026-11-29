@@ -290,11 +290,39 @@ def _macos_keychain_read(service: str, account: str = "default") -> str:
     if sys.platform != "darwin":
         return ""
     try:
+        import ctypes as C
+
+        s = C.CDLL("/System/Library/Frameworks/Security.framework/Security")
+        s.SecKeychainFindGenericPassword.argtypes = [
+            C.c_void_p, C.c_uint32, C.c_char_p, C.c_uint32, C.c_char_p,
+            C.POINTER(C.c_uint32), C.POINTER(C.c_void_p), C.POINTER(C.c_void_p),
+        ]
+        s.SecKeychainFindGenericPassword.restype = C.c_int32
+        s.SecKeychainItemFreeContent.argtypes = [C.c_void_p, C.c_void_p]
+        s.SecKeychainItemFreeContent.restype = C.c_int32
+
+        svc = service.encode("utf-8")
+        acct = account.encode("utf-8")
+        pw_len = C.c_uint32()
+        pw_data = C.c_void_p()
+        status = s.SecKeychainFindGenericPassword(
+            None, len(svc), svc, len(acct), acct, C.byref(pw_len), C.byref(pw_data), None
+        )
+        if status == 0 and pw_data.value:
+            try:
+                val = C.string_at(pw_data.value, pw_len.value).decode("utf-8", errors="ignore").strip()
+                if val:
+                    return val
+            finally:
+                s.SecKeychainItemFreeContent(None, pw_data)
+    except Exception:
+        pass
+    try:
         result = subprocess.run(
             ["security", "find-generic-password", "-s", service, "-a", account, "-w"],
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=5,
         )
         if result.returncode == 0 and result.stdout.strip():
             return result.stdout.strip()
