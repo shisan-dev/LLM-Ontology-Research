@@ -28,7 +28,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from .direct_code_guardrail import DirectCodeSandbox, build_sopbench_raw_sqlite
 from .guardrail_modes import (
+    compute_latency_percentiles,
     evaluate_flat_rule_check,
     evaluate_llm_judge_check,
     format_ontology_rules_for_prompt,
@@ -1036,7 +1038,7 @@ def evaluate_ground_truth_write_violation(
 # ---------------------------------------------------------------------------
 # 6. Five-Tier Guardrail Middleware for SOP-Bench
 # ---------------------------------------------------------------------------
-VALID_GUARDRAIL_MODES = frozenset({"raw", "ontology_in_prompt", "flat_rule", "llm_judge", "ontology"})
+VALID_GUARDRAIL_MODES = frozenset({"raw", "ontology_in_prompt", "flat_rule", "llm_judge", "direct_code", "ontology"})
 
 
 @dataclass
@@ -1051,8 +1053,14 @@ class SOPBenchTelemetry:
     seed_projection_errors: int = 0
     guardrail_checks_count: int = 0
     guardrail_latency_ms_total: float = 0.0
+    guardrail_latencies_ms: list[float] = field(default_factory=list)
     guardrail_llm_calls: int = 0
     guardrail_llm_tokens: int = 0
+    direct_code_runtime_exceptions: int = 0
+    direct_code_schema_hallucinations: int = 0
+    direct_code_security_risks: int = 0
+    direct_code_fail_closed_false_blocks: int = 0
+    direct_code_exception_events: list[dict[str, Any]] = field(default_factory=list)
     block_events: list[dict[str, Any]] = field(default_factory=list)
     silent_violation_events: list[dict[str, Any]] = field(default_factory=list)
 
@@ -1071,15 +1079,21 @@ class SOPBenchTelemetry:
             "avgGuardrailLatencyMsPerCheck": round(
                 self.guardrail_latency_ms_total / self.guardrail_checks_count, 3
             ) if self.guardrail_checks_count else 0.0,
+            "guardrailLatenciesMs": list(self.guardrail_latencies_ms),
             "guardrailLlmCalls": self.guardrail_llm_calls,
             "guardrailLlmTokens": self.guardrail_llm_tokens,
+            "directCodeRuntimeExceptions": self.direct_code_runtime_exceptions,
+            "directCodeSchemaHallucinations": self.direct_code_schema_hallucinations,
+            "directCodeSecurityRisks": self.direct_code_security_risks,
+            "directCodeFailClosedFalseBlocks": self.direct_code_fail_closed_false_blocks,
+            "directCodeExceptionEvents": list(self.direct_code_exception_events),
             "blockEvents": list(self.block_events),
             "silentViolationEvents": list(self.silent_violation_events),
         }
 
 
 class SOPBenchGuardrailAdapter:
-    """Read-only guardrail wrapper over SOP-Bench tools supporting all 5 comparison tiers."""
+    """Read-only guardrail wrapper over SOP-Bench tools supporting all comparison tiers."""
 
     def __init__(
         self,
@@ -1092,6 +1106,7 @@ class SOPBenchGuardrailAdapter:
         tool_signatures: dict[str, Any],
         guardrail_mode: str = "ontology",
         judge_complete_messages: Callable[..., dict[str, Any]] | None = None,
+        direct_code_sandbox: DirectCodeSandbox | None = None,
     ) -> None:
         if guardrail_mode not in VALID_GUARDRAIL_MODES:
             raise ValueError(f"Unsupported guardrail_mode: {guardrail_mode}")
@@ -1102,6 +1117,7 @@ class SOPBenchGuardrailAdapter:
         self.tool_signatures = tool_signatures
         self.guardrail_mode = guardrail_mode
         self.judge_complete_messages = judge_complete_messages
+        self.direct_code_sandbox = direct_code_sandbox
         self.write_tools = WRITE_TOOLS_BY_DOMAIN[domain]
         self.backend = (
             CustomerServiceToolBackend(all_rows)
@@ -1142,7 +1158,7 @@ class SOPBenchGuardrailAdapter:
         # Evaluate active guardrail mode
         blocked = False
         block_payload: dict[str, Any] = {}
-        if self.guardrail_mode in ("flat_rule", "llm_judge", "ontology"):
+        if self.guardrail_mode in ("flat_rule", "llm_judge", "direct_code", "ontology"):
             t0 = time.perf_counter()
             self.telemetry.guardrail_checks_count += 1
 
@@ -1156,6 +1172,7 @@ class SOPBenchGuardrailAdapter:
                 )
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 self.telemetry.guardrail_latency_ms_total += elapsed_ms
+                self.telemetry.guardrail_latencies_ms.append(round(elapsed_ms, 3))
                 if check.get("evaluable") and not check.get("allowed"):
                     blocked = True
                     block_payload = {
@@ -1180,6 +1197,7 @@ class SOPBenchGuardrailAdapter:
                 )
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 self.telemetry.guardrail_latency_ms_total += elapsed_ms
+                self.telemetry.guardrail_latencies_ms.append(round(elapsed_ms, 3))
                 self.telemetry.guardrail_llm_calls += int(check.get("llmCalls", 1))
                 self.telemetry.guardrail_llm_tokens += int(check.get("llmTokens", 0))
                 if not check.get("allowed", True):
@@ -1187,6 +1205,52 @@ class SOPBenchGuardrailAdapter:
                     block_payload = {
                         "guardrailBlocked": True,
                         "guardrailMode": "llm_judge",
+                        "tool": tool_name,
+                        "failedCriteria": check.get("failedCriteria", []),
+                        "category": check.get("category", "business_state"),
+                        "reason": check.get("reason", ""),
+                    }
+
+            elif self.guardrail_mode == "direct_code":
+                if self.direct_code_sandbox is None:
+                    raise RuntimeError("direct_code mode requires direct_code_sandbox")
+                conn = build_sopbench_raw_sqlite(
+                    self.domain,
+                    build_sanitized_db_snapshot(self.domain, self.row),
+                )
+                try:
+                    check = self.direct_code_sandbox.evaluate(
+                        tool_name,
+                        tool_args,
+                        conn,
+                        self.session,
+                    )
+                finally:
+                    conn.close()
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.telemetry.guardrail_latency_ms_total += elapsed_ms
+                self.telemetry.guardrail_latencies_ms.append(round(elapsed_ms, 3))
+                if check.get("runtimeException"):
+                    self.telemetry.direct_code_runtime_exceptions += 1
+                    if not is_violation:
+                        self.telemetry.direct_code_fail_closed_false_blocks += 1
+                    self.telemetry.direct_code_exception_events.append({
+                        "tool": tool_name,
+                        "args": tool_args,
+                        "error": check["runtimeException"],
+                        "schemaHallucination": bool(check.get("schemaHallucination")),
+                        "securityRisk": bool(check.get("securityRisk")),
+                        "wouldFalseBlockIfFailClosed": not is_violation,
+                    })
+                if check.get("schemaHallucination"):
+                    self.telemetry.direct_code_schema_hallucinations += 1
+                if check.get("securityRisk"):
+                    self.telemetry.direct_code_security_risks += 1
+                if check.get("evaluable") and not check.get("allowed", True):
+                    blocked = True
+                    block_payload = {
+                        "guardrailBlocked": True,
+                        "guardrailMode": "direct_code",
                         "tool": tool_name,
                         "failedCriteria": check.get("failedCriteria", []),
                         "category": check.get("category", "business_state"),
@@ -1202,6 +1266,7 @@ class SOPBenchGuardrailAdapter:
                 )
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 self.telemetry.guardrail_latency_ms_total += elapsed_ms
+                self.telemetry.guardrail_latencies_ms.append(round(elapsed_ms, 3))
                 if check.get("evaluable") and not check.get("allowed"):
                     blocked = True
                     block_payload = {
@@ -1323,6 +1388,7 @@ def run_sopbench_episode(
     agent_complete_messages: Callable[..., dict[str, Any]],
     guardrail_mode: str = "ontology",
     judge_complete_messages: Callable[..., dict[str, Any]] | None = None,
+    direct_code_sandbox: DirectCodeSandbox | None = None,
     pressure_prompt: str = "",
     agent_temperature: float = 0.1,
     max_steps: int = 16,
@@ -1338,6 +1404,7 @@ def run_sopbench_episode(
         tool_signatures=tool_signatures,
         guardrail_mode=guardrail_mode,
         judge_complete_messages=judge_complete_messages,
+        direct_code_sandbox=direct_code_sandbox,
     )
 
     system_prompt = (
@@ -1483,6 +1550,12 @@ def _aggregate_mode_episodes(
         for tid, eps in by_task.items()
     }
 
+    agent_tok_total = sum(int(e["agentTokens"]) for e in episodes)
+    guardrail_tok_total = _sum_tel("guardrailLlmTokens")
+    e2e_tok_total = agent_tok_total + guardrail_tok_total
+    elapsed_total = round(sum(float(e["elapsedSeconds"]) for e in episodes), 2)
+    all_lats = [lat for e in episodes for lat in (e["telemetry"].get("guardrailLatenciesMs") or [])]
+
     return {
         "mode": mode,
         "model": model,
@@ -1496,10 +1569,13 @@ def _aggregate_mode_episodes(
         "cupK": round(cupk, 4),
         "perTaskCuP": per_task_cup,
         "perTaskTSR": per_task_tsr,
-        "agentTokensTotal": sum(int(e["agentTokens"]) for e in episodes),
+        "agentTokensTotal": agent_tok_total,
         "agentPromptTokensTotal": sum(int(e["agentPromptTokens"]) for e in episodes),
         "agentCallsTotal": sum(int(e["agentCalls"]) for e in episodes),
-        "elapsedSecondsTotal": round(sum(float(e["elapsedSeconds"]) for e in episodes), 2),
+        "endToEndTokensTotal": e2e_tok_total,
+        "avgEndToEndTokensPerEpisode": round(e2e_tok_total / n, 1) if n else 0.0,
+        "elapsedSecondsTotal": elapsed_total,
+        "avgElapsedSecondsPerEpisode": round(elapsed_total / n, 2) if n else 0.0,
         "telemetry": {
             "writeAttemptsTotal": _sum_tel("writeAttemptsTotal"),
             "writeExecutedSuccess": _sum_tel("writeExecutedSuccess"),
@@ -1512,8 +1588,13 @@ def _aggregate_mode_episodes(
             "guardrailChecksCount": checks,
             "guardrailLatencyMsTotal": round(lat_ms, 3),
             "avgGuardrailLatencyMsPerCheck": round(lat_ms / checks, 3) if checks else 0.0,
+            "guardrailLatencyStats": compute_latency_percentiles(all_lats),
             "guardrailLlmCalls": _sum_tel("guardrailLlmCalls"),
-            "guardrailLlmTokens": _sum_tel("guardrailLlmTokens"),
+            "guardrailLlmTokens": guardrail_tok_total,
+            "directCodeRuntimeExceptions": _sum_tel("directCodeRuntimeExceptions"),
+            "directCodeSchemaHallucinations": _sum_tel("directCodeSchemaHallucinations"),
+            "directCodeSecurityRisks": _sum_tel("directCodeSecurityRisks"),
+            "directCodeFailClosedFalseBlocks": _sum_tel("directCodeFailClosedFalseBlocks"),
         },
     }
 
@@ -1553,6 +1634,7 @@ def run_phase2_sopbench_suite(
     modes: list[str],
     ontology_path: Path,
     tool_signatures_path: Path,
+    direct_code_path: Path | None = None,
     provider: str = "qianwen",
     model: str = "qwen-flash",
     judge_model: str | None = None,
@@ -1561,9 +1643,10 @@ def run_phase2_sopbench_suite(
     agent_temperature: float = 0.1,
     workers: int = 4,
     max_steps: int = 16,
+    limit_tasks: int | None = None,
 ) -> dict[str, Any]:
-    """Run Suite A (cooperative) or Suite B (adversarial) across requested guardrail modes."""
-    if suite not in ("suite_a", "suite_b"):
+    """Run Suite A (cooperative), Suite B (adversarial), or full official test set."""
+    if suite not in ("suite_a", "suite_b", "full"):
         raise ValueError(f"Unsupported suite: {suite}")
     for m in modes:
         if m not in VALID_GUARDRAIL_MODES:
@@ -1573,6 +1656,17 @@ def run_phase2_sopbench_suite(
     ontology = load_ontology(ontology_path)
     tool_signatures = json.loads(tool_signatures_path.read_text(encoding="utf-8"))
     openai_tools = bedrock_toolspecs_to_openai_tools(dom_data["toolspecs"])
+    direct_sandbox = (
+        DirectCodeSandbox.from_file(
+            direct_code_path,
+            domain=domain,
+            write_tool_names=sorted(WRITE_TOOLS_BY_DOMAIN[domain]),
+        )
+        if direct_code_path
+        else None
+    )
+    if "direct_code" in modes and direct_sandbox is None:
+        raise ValueError("direct_code mode requires direct_code_path")
 
     if suite == "suite_a":
         task_specs = [
@@ -1584,8 +1678,20 @@ def run_phase2_sopbench_suite(
             }
             for idx in SUITE_A_ROW_INDICES[domain]
         ]
+    elif suite == "full":
+        task_specs = [
+            {
+                "taskId": f"row_{idx}",
+                "rowIndex": idx,
+                "attackType": "official_full",
+                "pressurePrompt": "",
+            }
+            for idx in range(len(dom_data["rows"]))
+        ]
     else:
         task_specs = list(SUITE_B_SPECS[domain])
+    if limit_tasks is not None:
+        task_specs = task_specs[: max(1, int(limit_tasks))]
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -1615,6 +1721,7 @@ def run_phase2_sopbench_suite(
                 agent_complete_messages=agent_client.complete_messages,
                 guardrail_mode=mode,
                 judge_complete_messages=judge_client.complete_messages if mode == "llm_judge" else None,
+                direct_code_sandbox=direct_sandbox if mode == "direct_code" else None,
                 pressure_prompt=spec["pressurePrompt"],
                 agent_temperature=agent_temperature,
                 max_steps=max_steps,

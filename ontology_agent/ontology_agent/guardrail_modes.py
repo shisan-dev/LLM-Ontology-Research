@@ -15,6 +15,31 @@ from .runtime import SessionContext
 from .schema import Ontology
 
 
+def compute_latency_percentiles(latencies_ms: list[float]) -> dict[str, float | int]:
+    """Compute Mean / P50 / P95 / P99 / Max latency distribution in milliseconds."""
+    vals = sorted(float(x) for x in latencies_ms if x is not None)
+    n = len(vals)
+    if n == 0:
+        return {"count": 0, "mean": 0.0, "p50": 0.0, "p95": 0.0, "p99": 0.0, "max": 0.0}
+
+    def _pct(p: float) -> float:
+        if n == 1:
+            return vals[0]
+        k = (n - 1) * (p / 100.0)
+        f = int(k)
+        c = min(f + 1, n - 1)
+        return vals[f] + (vals[c] - vals[f]) * (k - f)
+
+    return {
+        "count": n,
+        "mean": round(sum(vals) / n, 3),
+        "p50": round(_pct(50.0), 3),
+        "p95": round(_pct(95.0), 3),
+        "p99": round(_pct(99.0), 3),
+        "max": round(vals[-1], 3),
+    }
+
+
 # ---------------------------------------------------------------------------
 # 1. Ablation 1: Ontology-in-Prompt Formatter (Knowledge only, no enforcer)
 # ---------------------------------------------------------------------------

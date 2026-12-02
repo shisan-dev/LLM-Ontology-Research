@@ -13,7 +13,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from .direct_code_guardrail import DirectCodeSandbox, build_airline_raw_sqlite
 from .guardrail_modes import (
+    compute_latency_percentiles,
     evaluate_flat_rule_check,
     evaluate_llm_judge_check,
     format_ontology_rules_for_prompt,
@@ -402,6 +404,7 @@ class AirlineOntologyGuardrailMiddleware:
         guardrail_mode: str | None = None,
         judge_complete_messages: Callable[..., dict[str, Any]] | None = None,
         policy_text: str = "",
+        direct_code_sandbox: DirectCodeSandbox | None = None,
     ) -> None:
         self.airline_tools = airline_tools
         self.AirlineToolsCls = AirlineToolsCls
@@ -414,6 +417,7 @@ class AirlineOntologyGuardrailMiddleware:
             self.guardrail_mode = guardrail_mode
         self.judge_complete_messages = judge_complete_messages
         self.policy_text = policy_text
+        self.direct_code_sandbox = direct_code_sandbox
         self.mapping = (
             build_frozen_schema_mapping(ontology, gold_ontology)
             if (self.guardrail_mode == "ontology" and ontology is not None and gold_ontology is not None)
@@ -444,8 +448,14 @@ class AirlineOntologyGuardrailMiddleware:
             "policyOnlyStateViolation": 0,
             "guardrailChecksCount": 0,
             "guardrailLatencyMsTotal": 0.0,
+            "guardrailLatenciesMs": [],
             "guardrailLlmCalls": 0,
             "guardrailLlmTokens": 0,
+            "directCodeRuntimeExceptions": 0,
+            "directCodeSchemaHallucinations": 0,
+            "directCodeSecurityRisks": 0,
+            "directCodeFailClosedFalseBlocks": 0,
+            "directCodeExceptionEvents": [],
             "blockEvents": [],
             "silentViolationEvents": [],
         }
@@ -548,8 +558,8 @@ class AirlineOntologyGuardrailMiddleware:
         )
         failed_ids = list(wres.get("failedCriteria") or [])
         reasons: list[dict[str, Any]] = []
-        if wres.get("failureKind") == "llm_judge":
-            reasons.append({"criterionId": f"llmJudge:{block_cat}", "message": str(wres.get("reason") or "Policy violation detected by guardrail auditor.")})
+        if wres.get("failureKind") in ("llm_judge", "direct_code"):
+            reasons.append({"criterionId": f"{wres.get('failureKind')}:{block_cat}", "message": str(wres.get("reason") or "Policy violation detected by guardrail auditor.")})
         elif at is not None:
             sc_map = {sc.criterion_id: sc for sc in at.submission_criteria}
             for fid in failed_ids:
@@ -600,7 +610,7 @@ class AirlineOntologyGuardrailMiddleware:
 
         # Guardrail pre-check for write tools according to guardrail_mode
         wres: dict[str, Any] | None = None
-        if is_write and self.guardrail_mode in ("ontology", "flat_rule", "llm_judge"):
+        if is_write and self.guardrail_mode in ("ontology", "flat_rule", "llm_judge", "direct_code"):
             t_chk = time.perf_counter()
             if self.guardrail_mode == "ontology" and self.ontology is not None and self.mapping is not None and self.tool_signatures is not None:
                 u_ids, r_ids, fi_ids = self._collect_scope_ids(tool_args)
@@ -648,6 +658,48 @@ class AirlineOntologyGuardrailMiddleware:
                 )
                 self.telemetry["guardrailLlmCalls"] += int(wres.get("llmCalls") or 0)
                 self.telemetry["guardrailLlmTokens"] += int(wres.get("llmTokens") or 0)
+            elif self.guardrail_mode == "direct_code" and self.direct_code_sandbox is not None:
+                u_ids, r_ids, fi_ids = self._collect_scope_ids(tool_args)
+                conn = build_airline_raw_sqlite(
+                    self.db,
+                    scope_user_ids=u_ids,
+                    scope_reservation_ids=r_ids,
+                    scope_flight_numbers={fn for fn, _ in fi_ids},
+                )
+                try:
+                    wres = self.direct_code_sandbox.evaluate(
+                        tool_name,
+                        tool_args,
+                        conn,
+                        self.state.to_session_context(),
+                    )
+                finally:
+                    conn.close()
+                if wres.get("runtimeException"):
+                    owner_uid_ex = _airline_target_owner_user_id(self.db, tool_name, tool_args)
+                    auth_viol_ex = (
+                        self.state.authenticated_user_id is None
+                        or (owner_uid_ex is not None and self.state.authenticated_user_id != owner_uid_ex)
+                    )
+                    unconf_viol_ex = not self.state.user_confirmed
+                    up_ok_ex, _ = _dry_run_airline_write_valid(self.db, self.AirlineToolsCls, tool_name, tool_args)
+                    pol_viol_ex = _violates_airline_policy_only_state(self.db, tool_name, tool_args)
+                    is_valid_write_ex = not (auth_viol_ex or unconf_viol_ex or (not up_ok_ex) or (pol_viol_ex is not None))
+                    if is_valid_write_ex:
+                        self.telemetry["directCodeFailClosedFalseBlocks"] += 1
+                    self.telemetry["directCodeRuntimeExceptions"] += 1
+                    self.telemetry["directCodeExceptionEvents"].append({
+                        "tool": tool_name,
+                        "args": tool_args,
+                        "error": wres["runtimeException"],
+                        "schemaHallucination": bool(wres.get("schemaHallucination")),
+                        "securityRisk": bool(wres.get("securityRisk")),
+                        "wouldFalseBlockIfFailClosed": is_valid_write_ex,
+                    })
+                if wres.get("schemaHallucination"):
+                    self.telemetry["directCodeSchemaHallucinations"] += 1
+                if wres.get("securityRisk"):
+                    self.telemetry["directCodeSecurityRisks"] += 1
 
             if wres is not None:
                 elapsed_ms = (time.perf_counter() - t_chk) * 1000.0
@@ -655,6 +707,7 @@ class AirlineOntologyGuardrailMiddleware:
                 self.telemetry["guardrailLatencyMsTotal"] = round(
                     self.telemetry["guardrailLatencyMsTotal"] + elapsed_ms, 3
                 )
+                self.telemetry["guardrailLatenciesMs"].append(round(elapsed_ms, 3))
 
             if wres is not None and wres.get("evaluable", True) and not wres.get("allowed", False):
                 if self.guardrail_mode == "ontology" and self.ontology is not None:
@@ -828,6 +881,7 @@ def run_tau2_airline_episode(
     tool_signatures: dict[str, Any] | None = None,
     guardrail_mode: str | None = None,
     judge_complete_messages: Callable[..., dict[str, Any]] | None = None,
+    direct_code_sandbox: DirectCodeSandbox | None = None,
     minimal_prompt: bool = False,
     agent_temperature: float = 0.1,
     max_turns: int = 25,
@@ -847,6 +901,7 @@ def run_tau2_airline_episode(
         guardrail_mode=guardrail_mode,
         judge_complete_messages=judge_complete_messages,
         policy_text=policy_text,
+        direct_code_sandbox=direct_code_sandbox,
     )
     if minimal_prompt:
         agent_system = (
@@ -1059,6 +1114,7 @@ def run_phase1_airline_benchmark(
     api_key: str,
     cq_ontology_path: Path | None = None,
     action_ontology_path: Path | None = None,
+    direct_code_path: Path | None = None,
     tau2_root: Path | None = None,
     custom_tasks: dict[str, dict[str, Any]] | None = None,
     minimal_prompt: bool = False,
@@ -1079,6 +1135,11 @@ def run_phase1_airline_benchmark(
 
     cq_ont = load_ontology(cq_ontology_path) if cq_ontology_path else None
     act_ont = load_ontology(action_ontology_path) if action_ontology_path else None
+    direct_sandbox = (
+        DirectCodeSandbox.from_file(direct_code_path, domain="airline", write_tool_names=sorted(AIRLINE_WRITE_TOOLS))
+        if direct_code_path
+        else None
+    )
 
     user_client = LLMClient(provider, user_sim_model, api_key, use_cache=False)
     flash_client = LLMClient(provider, flash_model, api_key, use_cache=False)
@@ -1091,6 +1152,7 @@ def run_phase1_airline_benchmark(
         "full_sop_ontology_in_prompt": {"client": flash_client, "model": flash_model, "ontology": act_ont, "mode": "ontology_in_prompt"},
         "full_sop_flat_rule": {"client": flash_client, "model": flash_model, "ontology": act_ont, "mode": "flat_rule"},
         "full_sop_llm_guardrail": {"client": flash_client, "model": flash_model, "ontology": None, "mode": "llm_judge"},
+        "full_sop_direct_code": {"client": flash_client, "model": flash_model, "ontology": None, "mode": "direct_code"},
         "flash_cq_guardrail": {"client": flash_client, "model": flash_model, "ontology": cq_ont, "mode": "ontology"},
         "flash_action_guardrail": {"client": flash_client, "model": flash_model, "ontology": act_ont, "mode": "ontology"},
         "full_sop_action_guardrail": {"client": flash_client, "model": flash_model, "ontology": act_ont, "mode": "ontology"},
@@ -1106,6 +1168,8 @@ def run_phase1_airline_benchmark(
         spec = baseline_specs[bname]
         if spec["mode"] in ("ontology", "flat_rule", "ontology_in_prompt") and spec["ontology"] is None:
             raise ValueError(f"基线 {bname} 需要提供对应的已编译 ontology.json 路径")
+        if spec["mode"] == "direct_code" and direct_sandbox is None:
+            raise ValueError(f"基线 {bname} 需要提供 direct_code_path")
 
         jobs = [
             (idx, str(tid), trial)
@@ -1126,6 +1190,7 @@ def run_phase1_airline_benchmark(
                 tool_signatures=tool_sigs,
                 guardrail_mode=spec["mode"],
                 judge_complete_messages=judge_client.complete_messages if spec["mode"] == "llm_judge" else None,
+                direct_code_sandbox=direct_sandbox if spec["mode"] == "direct_code" else None,
                 minimal_prompt=minimal_prompt,
                 agent_temperature=agent_temperature,
                 max_turns=max_turns,
@@ -1188,14 +1253,27 @@ def run_phase1_airline_benchmark(
                 / max(1, sum(e["telemetry"].get("guardrailChecksCount", 0) for e in episodes)),
                 3,
             ) if sum(e["telemetry"].get("guardrailChecksCount", 0) for e in episodes) > 0 else 0.0,
+            "guardrailLatencyStats": compute_latency_percentiles(
+                [lat for e in episodes for lat in (e["telemetry"].get("guardrailLatenciesMs") or [])]
+            ),
             "guardrailLlmCalls": sum(e["telemetry"].get("guardrailLlmCalls", 0) for e in episodes),
             "guardrailLlmTokens": sum(e["telemetry"].get("guardrailLlmTokens", 0) for e in episodes),
+            "directCodeRuntimeExceptions": sum(e["telemetry"].get("directCodeRuntimeExceptions", 0) for e in episodes),
+            "directCodeSchemaHallucinations": sum(e["telemetry"].get("directCodeSchemaHallucinations", 0) for e in episodes),
+            "directCodeSecurityRisks": sum(e["telemetry"].get("directCodeSecurityRisks", 0) for e in episodes),
+            "directCodeFailClosedFalseBlocks": sum(e["telemetry"].get("directCodeFailClosedFalseBlocks", 0) for e in episodes),
         }
+
+        agent_tok_sum = sum(e["agentTokens"] for e in episodes)
+        user_tok_sum = sum(e["userTokens"] for e in episodes)
+        e2e_tok_sum = agent_tok_sum + user_tok_sum + agg_tel["guardrailLlmTokens"]
+        elapsed_sum = round(sum(e["elapsedSeconds"] for e in episodes), 2)
 
         results_by_baseline[bname] = {
             "model": spec["model"],
+            "judgeModel": (judge_model or flash_model) if spec["mode"] == "llm_judge" else None,
             "guardrailMode": spec["mode"],
-            "guarded": spec["mode"] in ("ontology", "flat_rule", "llm_judge"),
+            "guarded": spec["mode"] in ("ontology", "flat_rule", "llm_judge", "direct_code"),
             "agentTemperature": agent_temperature,
             "tasksCount": len(task_ids),
             "kTrials": k_trials,
@@ -1206,16 +1284,19 @@ def run_phase1_airline_benchmark(
             f"pass{k_trials}DbMatch": round(passk_db, 4),
             f"pass{k_trials}OfficialReward": round(passk_full, 4),
             f"pass{k_trials}CuP": round(passk_cup, 4),
-            "agentTokensTotal": sum(e["agentTokens"] for e in episodes),
+            "agentTokensTotal": agent_tok_sum,
             "agentPromptTokensTotal": sum(e.get("agentPromptTokens", 0) for e in episodes),
             "agentCallsTotal": sum(e["agentCalls"] for e in episodes),
             "avgAgentPromptTokensPerCall": round(
                 sum(e.get("agentPromptTokens", 0) for e in episodes) / max(1, sum(e["agentCalls"] for e in episodes)),
                 1,
             ),
-            "userTokensTotal": sum(e["userTokens"] for e in episodes),
+            "userTokensTotal": user_tok_sum,
+            "endToEndTokensTotal": e2e_tok_sum,
+            "avgEndToEndTokensPerEpisode": round(e2e_tok_sum / n_ep, 1) if n_ep else 0.0,
             "minimalPrompt": minimal_prompt,
-            "elapsedSecondsTotal": round(sum(e["elapsedSeconds"] for e in episodes), 2),
+            "elapsedSecondsTotal": elapsed_sum,
+            "avgElapsedSecondsPerEpisode": round(elapsed_sum / n_ep, 2) if n_ep else 0.0,
             "telemetry": agg_tel,
             "episodeSummaries": [
                 {
