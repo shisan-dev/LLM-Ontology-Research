@@ -274,7 +274,11 @@ def project_retail_db_to_seed(
 
     user_rows: list[dict[str, Any]] = []
     pm_rows: list[dict[str, Any]] = []
+    links_out: list[dict[str, Any]] = []
+    projected_user_ids: set[str] = set()
+    projected_pm_ids: set[str] = set()
     for uid, u in users_iter:
+        projected_user_ids.add(u.user_id)
         user_rows.append({
             "userId": u.user_id,
             "name": f"{u.name.first_name} {u.name.last_name}".strip(),
@@ -284,27 +288,44 @@ def project_retail_db_to_seed(
         })
         for pm_id, pm in u.payment_methods.items():
             bal = getattr(pm, "balance", None)
+            resolved_pm_id = pm.id or pm_id
+            projected_pm_ids.add(resolved_pm_id)
             pm_rows.append({
-                "paymentMethodId": pm.id or pm_id,
+                "paymentMethodId": resolved_pm_id,
                 "userId": u.user_id,
                 "source": pm.source,
                 "balance": f"{float(bal):.2f}" if bal is not None else "0.00",
             })
+            links_out.append({
+                "sourceObjectType": "User",
+                "targetObjectType": "PaymentMethod",
+                "sourcePk": u.user_id,
+                "targetPk": resolved_pm_id,
+            })
 
     product_rows: list[dict[str, Any]] = []
     item_rows: list[dict[str, Any]] = []
+    projected_item_ids: set[str] = set()
     for pid, p in products_iter:
         product_rows.append({
             "productId": p.product_id,
             "name": p.name,
         })
         for iid, v in p.variants.items():
+            resolved_iid = v.item_id or iid
+            projected_item_ids.add(resolved_iid)
             item_rows.append({
-                "itemId": v.item_id or iid,
+                "itemId": resolved_iid,
                 "productId": p.product_id,
                 "option": json.dumps(v.options, sort_keys=True, ensure_ascii=False),
                 "available": bool(v.available),
                 "price": f"{float(v.price):.2f}",
+            })
+            links_out.append({
+                "sourceObjectType": "Product",
+                "targetObjectType": "Item",
+                "sourcePk": p.product_id,
+                "targetPk": resolved_iid,
             })
 
     order_rows: list[dict[str, Any]] = []
@@ -330,6 +351,30 @@ def project_retail_db_to_seed(
         if o.return_payment_method_id:
             order_row["refundPaymentMethodId"] = o.return_payment_method_id
         order_rows.append(order_row)
+        if o.user_id in projected_user_ids:
+            links_out.append({
+                "sourceObjectType": "User",
+                "targetObjectType": "Order",
+                "sourcePk": o.user_id,
+                "targetPk": o.order_id,
+            })
+        if orig_pm and orig_pm in projected_pm_ids:
+            links_out.append({
+                "sourceObjectType": "PaymentMethod",
+                "targetObjectType": "Order",
+                "sourcePk": orig_pm,
+                "targetPk": o.order_id,
+            })
+        seen_order_items: set[str] = set()
+        for it in o.items:
+            if it.item_id in projected_item_ids and it.item_id not in seen_order_items:
+                seen_order_items.add(it.item_id)
+                links_out.append({
+                    "sourceObjectType": "Order",
+                    "targetObjectType": "Item",
+                    "sourcePk": o.order_id,
+                    "targetPk": it.item_id,
+                })
 
     return {
         "seed": {
@@ -340,7 +385,7 @@ def project_retail_db_to_seed(
                 "Item": item_rows,
                 "Order": order_rows,
             },
-            "links": [],
+            "links": links_out,
         }
     }
 
