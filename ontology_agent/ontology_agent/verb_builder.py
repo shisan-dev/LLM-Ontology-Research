@@ -154,7 +154,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 规则：
 1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数代表业务实体的主键/标识且 SOP 对该实体或其关联实体存在状态、资格、前置核验或关系约束，参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）；即使工具入参中同时带有调用方透传的布尔/枚举状态标志，formalPreconditions 的 referencedPaths 也必须锚定在权威对象属性或关联路径（如 param.workOrder.status、param.site.activeBlockers）而非仅依赖表面标量标志。
 2. 所有 evidenceIds 必须引用输入段落中的真实段落 ID。
-3. 按步骤局部性提取前置条件，禁止把下游分流挂到上游登记动作。多用途动作须标出禁令的分支作用域；跨前后状态对比无法单步表达时归入 unformalizedPreconditions。
+3. 按步骤局部性提取前置条件，禁止把下游分流挂到上游登记动作。多用途动作须标出禁令的分支作用域；跨前后状态对比无法单步表达，或多分支析取（OR）中任一分支超出单步无算术 AST 表达力时，必须整条归入 unformalizedPreconditions（勿拆半放入 formalPreconditions）。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_GLOBAL_POLICY_GUIDANCE,
 
@@ -235,7 +235,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
 5. 独立模式下每个 actionType 必须至少包含 1 条非空 rules（`tool_schema` 绑定外部工具的护栏模式下 `rules` 可写 `[]`，或对 `create_object` 的服务端生成主键映射 `"auto()"`）；只读查询或无对象修改的动作不要建为 actionType；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
 6. 在步骤局部性与分支作用域内编译每个 verbFrame 及其 formalPreconditions，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
-7. 只编译调用当下的准入条件，禁止将下游核查前移。多用途动作以 any 表达“未触发该分支或满足分支条件”；跨前后状态对比无法单步表达时写入 unformalizedCriteria。
+7. 只编译调用当下的准入条件，禁止将下游核查前移。多用途动作以 any 表达“未触发该分支或满足分支条件”；跨前后状态对比无法单步表达时写入 unformalizedCriteria。严禁对多端集合导航直接继续点取属性（如 `param.workOrder.tasks.status` 非法，集合存在/过滤检查必须用 `{"agg": "count", "path": "param.workOrder.tasks", "where": {"status": ...}}`）；若某条 V1 formalPrecondition 依赖的对象属性未在 inducedSchema 中声明且无法用 AggExpr 等价表达，先将其暂放入 unformalizedCriteria 确保 IR 合法通过校验（交由后续 04-repair 按需单调补齐属性），严禁硬写未声明属性或非法集合点号路径。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
@@ -589,6 +589,7 @@ def validate_induced_schema(
     }
 
     seen_ots: set[str] = set()
+    ot_prop_map: dict[str, set[str]] = {}
     for ot in value["objectTypes"]:
         _req(isinstance(ot, dict), "objectType 必须是对象")
         name = str(ot.get("apiName", ""))
@@ -618,6 +619,7 @@ def validate_induced_schema(
             _req(not unknown, f"{name}.{pname} 的 inducedBy 引用未知动词/锚点：{unknown}")
             check_evidence_ids(prop.get("evidenceIds"), doc, f"induced.{name}.{pname}")
         _req(ot["primaryKey"] in prop_names, f"{name}.primaryKey {ot['primaryKey']} 不在 properties 中")
+        ot_prop_map[name] = prop_names
 
     for lt in value.get("linkTypes", []):
         _req(isinstance(lt, dict), "linkType 必须是对象")
@@ -630,6 +632,12 @@ def validate_induced_schema(
             f"linkType {lname} 的 cardinality 无效：{lt.get('cardinality')!r}（合法取值仅限：{', '.join(LEGAL_CARDINALITIES)}；"
             "多对一请改用 ONE_TO_MANY 并将一端放 sourceObjectType、多端放 targetObjectType）",
         )
+        fk = lt.get("foreignKeyProperty")
+        if fk is not None:
+            _req(lt.get("cardinality") != "MANY_TO_MANY", f"linkType {lname} 为 MANY_TO_MANY 时禁止设置 foreignKeyProperty")
+            tgt_ot = str(lt.get("targetObjectType"))
+            _req(isinstance(fk, str) and fk in ot_prop_map.get(tgt_ot, set()),
+                 f"linkType {lname} 的 foreignKeyProperty {fk!r} 不在目标对象 {tgt_ot}.properties 中")
         induced_by = lt.get("inducedBy")
         _req(isinstance(induced_by, list) and bool(induced_by), f"linkType {lname} 缺少 inducedBy")
         unknown = [x for x in induced_by if x not in valid_sources]
@@ -675,6 +683,32 @@ def _backfill_evidence(node: dict[str, Any], doc: SourceDocument, fallback_ids: 
         node["evidenceItems"] = [ei.model_dump(mode="json", by_alias=True) for ei in items]
 
 
+def _backfill_label(node: dict[str, Any], identifier: str | None, source: dict[str, Any], *, parameter: bool = False) -> None:
+    key = "display_name" if "display_name" in node and "displayName" not in node else "displayName"
+    val = node.get(key)
+    if val is None or (isinstance(val, str) and not val.strip()):
+        for cand in (source.get("displayName"), source.get("description") if parameter else None, identifier):
+            if _nonempty_str(cand):
+                node[key] = cand
+                break
+
+
+def _normalize_verb_condition(node: Any) -> Any:
+    """Strip redundant ``{"cmp": ...}`` wrappers and null right-operands on unary operators."""
+    if not isinstance(node, dict):
+        return node
+    if node.keys() == {"cmp"} and isinstance(node["cmp"], dict):
+        return _normalize_verb_condition(node["cmp"])
+    for key in ("all", "any"):
+        if isinstance(node.get(key), list):
+            node[key] = [_normalize_verb_condition(child) for child in node[key]]
+    if "not" in node:
+        node["not"] = _normalize_verb_condition(node["not"])
+    if node.get("op") in ("is_null", "non_empty") and node.get("right") is None:
+        node.pop("right", None)
+    return node
+
+
 def assemble_verb_ontology_data(
     raw_ont: Any,
     verb_frames_data: dict[str, Any],
@@ -693,43 +727,63 @@ def assemble_verb_ontology_data(
     data.setdefault("markings", [])
     data.setdefault("roles", [])
 
-    # Build lookup tables for evidence fallback from V1/V2
+    # Build lookup tables for evidence & label fallback from V1/V2
     ind_ot = {ot["apiName"]: ot for ot in induced_schema.get("objectTypes", [])}
     ind_lt = {lt["apiName"]: lt for lt in induced_schema.get("linkTypes", [])}
     ind_role = {r["roleId"]: r for r in induced_schema.get("roles", [])}
+    ind_marking = {m["markingId"]: m for m in induced_schema.get("markings", [])}
     vf_map = {vf["actionApiName"]: vf for vf in verb_frames_data.get("verbFrames", [])}
 
     for ot in data.get("objectTypes", []):
         _req(isinstance(ot, dict), "objectTypes 元素必须是 JSON 对象")
-        fallback = ind_ot.get(ot.get("apiName", ""), {}).get("evidenceIds")
-        _backfill_evidence(ot, doc, fallback)
-        ind_props = {p["apiName"]: p for p in ind_ot.get(ot.get("apiName", ""), {}).get("properties", [])}
+        src_ot = ind_ot.get(ot.get("apiName", ""), {})
+        _backfill_label(ot, ot.get("apiName"), src_ot)
+        _backfill_evidence(ot, doc, src_ot.get("evidenceIds"))
+        ind_props = {p["apiName"]: p for p in src_ot.get("properties", [])}
         props_raw = ot.get("properties") or {}
         _req(isinstance(props_raw, dict), f"objectTypes.{ot.get('apiName')}.properties 必须是 JSON 对象字典，而非列表")
         for pname, pdef in props_raw.items():
             if isinstance(pdef, dict):
-                _backfill_evidence(pdef, doc, ind_props.get(pname, {}).get("evidenceIds"))
+                src_prop = ind_props.get(pname, {})
+                _backfill_label(pdef, pname, src_prop)
+                _backfill_evidence(pdef, doc, src_prop.get("evidenceIds"))
 
     for lt in data.get("linkTypes", []):
         _req(isinstance(lt, dict), "linkTypes 元素必须是 JSON 对象")
-        _backfill_evidence(lt, doc, ind_lt.get(lt.get("apiName", ""), {}).get("evidenceIds"))
+        src_lt = ind_lt.get(lt.get("apiName", ""), {})
+        _backfill_label(lt, lt.get("apiName"), src_lt)
+        _backfill_evidence(lt, doc, src_lt.get("evidenceIds"))
 
     for at in data.get("actionTypes", []):
         _req(isinstance(at, dict), "actionTypes 元素必须是 JSON 对象")
         vf = vf_map.get(at.get("apiName", ""), {})
+        _backfill_label(at, at.get("apiName"), vf)
         _backfill_evidence(at, doc, vf.get("evidenceIds"))
         params_raw = at.get("parameters") or {}
         _req(isinstance(params_raw, dict), f"actionTypes.{at.get('apiName')}.parameters 必须是 JSON 对象字典，而非列表")
+        vf_params = {p["name"]: p for p in vf.get("parameters", [])}
+        for pname, pdef in params_raw.items():
+            if isinstance(pdef, dict):
+                _backfill_label(pdef, pname, vf_params.get(pname, {}), parameter=True)
         fp_map = {fp["criterionId"]: fp for fp in vf.get("formalPreconditions", [])}
         for sc in at.get("submissionCriteria", []):
             if isinstance(sc, dict):
+                if "condition" in sc:
+                    sc["condition"] = _normalize_verb_condition(sc["condition"])
                 _backfill_evidence(sc, doc, fp_map.get(sc.get("criterionId", ""), {}).get("evidenceIds") or vf.get("evidenceIds"))
         for uc in at.get("unformalizedCriteria", []):
             if isinstance(uc, dict):
                 _backfill_evidence(uc, doc, vf.get("evidenceIds"))
 
     for r in data.get("roles", []):
-        _backfill_evidence(r, doc, ind_role.get(r.get("roleId", ""), {}).get("evidenceIds"))
+        if isinstance(r, dict):
+            src_role = ind_role.get(r.get("roleId", ""), {})
+            _backfill_label(r, r.get("roleId"), src_role)
+            _backfill_evidence(r, doc, src_role.get("evidenceIds"))
+
+    for m in data.get("markings", []):
+        if isinstance(m, dict):
+            _backfill_label(m, m.get("markingId"), ind_marking.get(m.get("markingId", ""), {}))
 
     # Synthesize operational/semantic CQs from verbFrames & readOnlyAnchors for traceability
     if not data.get("competencyQuestions"):

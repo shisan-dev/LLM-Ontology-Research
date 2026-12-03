@@ -67,6 +67,7 @@ SHARED_DSL_GUIDANCE = """【形式化边界、实体一致性与非写操作规�
    - 跨属性算术运算后再比较（例如新旧成本差额 `newPart.cost - oldPart.cost <= voucher.balance`）；
    - 对话意图完备性检查（例如“确认请求人已一次性列全所有待变更条目”，无法从系统状态确定性计算）；
    - 线下人工/外部系统核验。
+   - 析取完整性（Disjunction Integrity）：若准入规则为多分支析取（A OR B OR C，满足任一条件即可放行），只要其中任一分支超出单步无算术 AST 表达力（如时间窗差值计算），必须将整条析取规则完整放入 unformalizedPreconditions / unformalizedCriteria，严禁仅截取可表达的单一分支作为硬性 submissionCriteria！
    - 严禁对 objectReference 参数写 `non_empty` 来假装校验复杂业务规则！
 4. 实体同一性与非写操作出口：
    - 禁止同义实体分裂：若原文用不同措辞指代同一领域实体（如“配件”与“规格配件”），必须合并为单一 ObjectType，禁止造出只有主键的空壳重复实体。
