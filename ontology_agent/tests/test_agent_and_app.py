@@ -203,7 +203,7 @@ def test_ontology_agent_closed_loop_and_workbench_endpoint(tmp_path: Path, monke
     with TestClient(workbench.app) as client:
         r = client.post(
             "/api/workspaces/trade-orders/agent",
-            json={"goal": "查看当前状态", "actorId": "E-SR1", "roles": ["sales-rep"]},
+            json={"goal": "查看当前状态", "actorId": "E-SR1", "roles": ["sales-rep"], "provider": "aliyun"},
         )
         assert r.status_code == 200
         assert r.json()["answer"] == "已核查完毕。"

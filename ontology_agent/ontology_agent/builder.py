@@ -64,44 +64,40 @@ class SourceDocument:
 
 
 def split_segments(text: str, min_chars: int = 10) -> SourceDocument:
-    """Split text on blank lines into numbered segments S1, S2, ..."""
-    lines = text.split("\n")
-    segments: list[SourceSegment] = []
-    current_lines: list[str] = []
-    current_start = 0
-    current_end = 0
+    """Group short paragraphs with their neighbours, keeping original offsets and evidence IDs."""
+    spans: list[tuple[int, int]] = []
+    start = None
     pos = 0
-
-    for line in lines:
-        line_start = pos
-        line_end = pos + len(line)
-        pos = line_end + 1
-
+    end = 0
+    for line in text.split("\n"):
         if line.strip():
-            if not current_lines:
-                current_start = line_start
-            current_lines.append(line)
-            current_end = line_end
-        elif current_lines:
-            content = "\n".join(current_lines)
-            if len(content) >= min_chars:
-                segments.append(SourceSegment(
-                    segment_id=f"S{len(segments) + 1}",
-                    content=content,
-                    char_start=current_start,
-                    char_end=current_end,
-                ))
-            current_lines = []
+            if start is None:
+                start = pos
+            end = pos + len(line)
+        elif start is not None:
+            spans.append((start, end))
+            start = None
+        pos += len(line) + 1
+    if start is not None:
+        spans.append((start, end))
 
-    if current_lines:
-        content = "\n".join(current_lines)
-        if len(content) >= min_chars:
-            segments.append(SourceSegment(
-                segment_id=f"S{len(segments) + 1}",
-                content=content,
-                char_start=current_start,
-                char_end=current_end,
-            ))
+    segments: list[SourceSegment] = []
+    pending_start = None
+    for i, (start, end) in enumerate(spans):
+        if pending_start is None:
+            pending_start = start
+        if end - start < min_chars:
+            if i + 1 < len(spans):
+                continue
+            if segments:
+                pending_start = segments.pop().char_start
+        segments.append(SourceSegment(
+            segment_id=f"S{len(segments) + 1}",
+            content=text[pending_start:end],
+            char_start=pending_start,
+            char_end=end,
+        ))
+        pending_start = None
 
     return SourceDocument(full_text=text, segments=segments)
 
@@ -783,15 +779,15 @@ def ontology_items(ont: Ontology) -> dict[tuple[str, str], dict[str, Any]]:
     return items
 
 
-def _compact_node_for_repair(node: Any) -> Any:
+def _compact_node_for_repair(node: Any, *, definition: bool = True) -> Any:
     """Strip verbatim quotes and auto-generated metadata to keep 04-repair prompts small."""
     if isinstance(node, list):
-        return [_compact_node_for_repair(x) for x in node]
+        return [_compact_node_for_repair(x, definition=definition) for x in node]
     if not isinstance(node, dict):
         return node
     out: dict[str, Any] = {}
     for k, v in node.items():
-        if k in {"rid", "status", "pluralDisplayName", "decisionType"}:
+        if (definition and k == "status") or k in {"rid", "pluralDisplayName", "decisionType"}:
             continue
         if k == "evidenceItems" and isinstance(v, list):
             sids: list[str] = []
@@ -805,7 +801,7 @@ def _compact_node_for_repair(node: Any) -> Any:
             continue
         if k == "description" and v == "":
             continue
-        out[k] = _compact_node_for_repair(v)
+        out[k] = _compact_node_for_repair(v, definition=False)
     return out
 
 
@@ -919,6 +915,12 @@ def build_compact_repair_context(
             ctx["affectedInducedObjects"] = aff_ind_ots
             _collect_sids_recursive(aff_ind_ots, referenced_sids)
 
+        aff_links = [link for link in induced_schema.get("linkTypes", [])
+                     if link["apiName"] in issues_joined]
+        if aff_links:
+            ctx["affectedInducedLinks"] = aff_links
+            _collect_sids_recursive(aff_links, referenced_sids)
+
     # Include ONLY referenced evidence segments (fall back to segments matching issue IDs if none)
     seg_list = [
         {"id": s.segment_id, "text": s.content}
@@ -929,7 +931,12 @@ def build_compact_repair_context(
     return ctx
 
 
-def merge_monotonic_repair_patch(base_ont: Ontology, patch_raw: Any) -> dict[str, Any]:
+_REDUNDANT_OBJECT_PREFIX = "出现未经动词或只读锚点诱导的冗余对象类型 "
+
+
+def merge_monotonic_repair_patch(
+    base_ont: Ontology, patch_raw: Any, old_issues: list[str] | None = None,
+) -> dict[str, Any]:
     """Merge a partial (or full) 04-repair JSON patch monotonically onto ``base_ont``.
 
     Existing unaffected elements are preserved verbatim and never deleted.
@@ -974,6 +981,13 @@ def merge_monotonic_repair_patch(base_ont: Ontology, patch_raw: Any) -> dict[str
                 index_by_key[ek] = len(base_list)
                 base_list.append(entry)
         merged[field] = base_list
+    removals = patch.get("removeObjectTypes", [])
+    _req(isinstance(removals, list), "04-repair.removeObjectTypes 必须是列表")
+    for name in removals:
+        _req(isinstance(name, str) and _REDUNDANT_OBJECT_PREFIX + name in (old_issues or []),
+             f"未获审计授权删除对象类型 {name!r}")
+    if removals:
+        merged["objectTypes"] = [ot for ot in merged["objectTypes"] if ot["apiName"] not in removals]
     return merged
 
 
@@ -1012,26 +1026,41 @@ def accept_monotonic_repair(
     new_set = set(new_issues)
     old_items = ontology_items(old_ont)
     new_items = ontology_items(new_ont)
-    affected = {
-        key_tuple
-        for key_tuple in old_items
-        if any(key_tuple[1] in issue for issue in old_issues)
-    }
 
-    def _item_preserved(k: tuple[str, str], old_val: dict[str, Any]) -> bool:
-        if k not in new_items:
-            return False
-        if new_items[k] == old_val:
+    def mentioned(name: str) -> bool:
+        pattern = rf"(?<![A-Za-z0-9_-]){re.escape(name)}(?![A-Za-z0-9_-])"
+        return any(re.search(pattern, issue) for issue in old_set)
+
+    def preserved_item(key: tuple[str, str], old_val: dict[str, Any]) -> bool:
+        kind, name = key
+        if key not in new_items:
+            return kind == "object_type" and _REDUNDANT_OBJECT_PREFIX + name in old_set
+        if new_items[key] == old_val or mentioned(name):
             return True
-        if k[0] == "object_type":
-            return _is_monotonic_object_type_extension(old_val, new_items[k])
-        return False
+        return kind == "object_type" and _is_monotonic_object_type_extension(old_val, new_items[key])
 
-    preserved = all(
-        _item_preserved(k, v)
-        for k, v in old_items.items()
-        if k not in affected
-    )
+    def authorized_addition(kind: str, name: str) -> bool:
+        if kind == "object_type":
+            return any(prefix + name in old_set for prefix in (
+                "缺少反向诱导的对象类型 ", "缺少计划声明的对象类型 ", "归属策略缺少主体对象类型 ",
+            ))
+        if kind == "action_type":
+            return (f"缺少动词框架声明的动作 {name}" in old_set
+                    or f"缺少计划声明的动作 {name}" in old_set
+                    or any(issue.startswith(f"动作 {name} 不存在，") for issue in old_set))
+        if kind == "link_type":
+            if f"缺少反向诱导的关系 {name}" in old_set or f"缺少计划声明的关系 {name}" in old_set:
+                return True
+            link = new_items[(kind, name)]
+            endpoints = f"{link['sourceObjectType']}->{link['targetObjectType']} ONE_TO_MANY"
+            return link["cardinality"] == "ONE_TO_MANY" and any(
+                issue.startswith("missing_ownership_path:") and f" {endpoints} " in issue
+                for issue in old_set
+            )
+        return mentioned(name)
+
+    preserved = (all(preserved_item(k, v) for k, v in old_items.items())
+                 and all(authorized_addition(*k) for k in new_items.keys() - old_items.keys()))
     return (new_set < old_set and preserved), preserved
 
 

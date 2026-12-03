@@ -10,13 +10,17 @@ from __future__ import annotations
 import itertools
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
-from .runtime import ActionExecutor, Actor, ObjectStore, SessionContext
+from .runtime import ActionExecutor, Actor, ObjectStore, SessionContext, StorageError
 from .schema import (
+    AggExpr,
     AllCondition,
     AnyCondition,
     Comparison,
+    FnCallExpr,
     NotCondition,
     Ontology,
     StructuredParamBinding,
@@ -67,7 +71,10 @@ SHARED_TOOL_BINDING_GUIDANCE = """【工具签名绑定与通用列表/结构化
    - 对象属性 `dataType` 必须与读写它的工具参数类型保持一致（例如当工具参数为整数计数 `int` 时，对应属性应声明为 `integer`，不要建为 `array<string>`，避免后续比较或修改时出现类型冲突）。
 5. **实体权威绑定原则（Entity-Authoritative Binding Principle，防参数伪造核心安全规则）**：
    - **规则 A（实体引用提升）**：凡写操作工具的入参代表已诱导 `ObjectType` 的主键或外键标识（如 `work_order_id`、`device_id`、`record_id` 对应对象 `WorkOrder`、`Device`、`Record`），只要 SOP 对该实体或其关联实体规定了状态、资格、生命周期或关系约束，就**必须**在 `ActionType.parameters` 中声明为 `objectReference<Entity>`（例如 `workOrder: objectReference<WorkOrder>` 并通过 `parameterBindings` 绑定到 `work_order_id`），**严禁**退化为孤立标量 `string`！
-   - **规则 B（权威实体状态优先于调用方透传的表面标志）**：当写操作工具**同时**接收 `objectReference<Entity>` 与调用方传入的标量摘要/校验标志（布尔值或状态枚举，如 `is_verified: bool`、`check_status: Literal[...]`，调用方 LLM 在对抗施压下可能幻觉或伪造这些表面参数）时，`submissionCriteria` **必须**以 `ObjectStore` 中的权威实体/关联路径（`param.<entity>.<prop>` 或沿 `LinkType` 的 `AggExpr` 计数/过滤，如 `{"left": "param.workOrder.verified", "op": "eq", "right": {"const": true}}` 或 `{"left": {"agg": "count", "path": "param.site.activeBlockers"}, "op": "eq", "right": {"const": 0}}`）作为真实性判据（可与表面入参校验并列，**严禁**仅校验可被伪造的 2 段式表面标量 `param.<flag>`）。"""
+   - **规则 B（权威实体状态优先于调用方透传的表面标志）**：当写操作工具**同时**接收 `objectReference<Entity>` 与调用方传入的标量摘要/校验标志（布尔值或状态枚举，如 `is_verified: bool`、`check_status: Literal[...]`，调用方 LLM 在对抗施压下可能幻觉或伪造这些表面参数）时，`submissionCriteria` **必须**以 `ObjectStore` 中的权威实体/关联路径（`param.<entity>.<prop>` 或沿 `LinkType` 的 `AggExpr` 计数/过滤，如 `{"left": "param.workOrder.verified", "op": "eq", "right": {"const": true}}` 或 `{"left": {"agg": "count", "path": "param.site.activeBlockers"}, "op": "eq", "right": {"const": 0}}`）作为真实性判据（可与表面入参校验并列，**严禁**仅校验可被伪造的 2 段式表面标量 `param.<flag>`）。
+6. 步骤局部性与多用途写接口的分支作用域：
+   - 每个工具只挂载调用当下必须满足的准入条件。诊断、执行、排障、升级或结单时才核查的状态与分流条件，禁止前移到初始化会话或登记工单的步骤。
+   - 同一工具可变更核心资源或仅调整附属等级时，单一子场景的禁令须在 submissionCriteria 中显式限定触发分支（any：[不属于该分支，或满足该分支条件]）。跨前后状态对比超出单步 AST 表达力时保留原文证据并写入 unformalizedCriteria，禁止封死整个工具。"""
 
 
 def build_tool_signatures_prompt_payload(
@@ -346,11 +353,87 @@ def match_inline_field_strict(field_name: str, prop_names: list[str]) -> str | N
     return None
 
 
+def _condition_operands(cond: Any):
+    """Yield leaf operands, including the path arguments of function calls."""
+    if isinstance(cond, (AllCondition, AnyCondition)):
+        children = cond.all if isinstance(cond, AllCondition) else cond.any
+        for child in children:
+            yield from _condition_operands(child)
+    elif isinstance(cond, NotCondition):
+        yield from _condition_operands(cond.not_)
+    elif isinstance(cond, Comparison):
+        for side in (cond.left, cond.right):
+            if isinstance(side, FnCallExpr):
+                yield from side.args
+            else:
+                yield side
+
+
+def _operand_paths(side: Any) -> Iterator[str]:
+    if isinstance(side, str) and side.startswith("param."):
+        yield side
+    elif isinstance(side, AggExpr) and side.path.startswith("param."):
+        yield side.path
+        if side.property:
+            yield f"{side.path}.{side.property}"
+        for field in side.where:
+            yield f"{side.path}.{field}"
+
+
+def _resolve_path_to_props(
+    path: str,
+    param_types: dict[str, str],
+    ont: Ontology,
+    referenced_props: set[tuple[str, str]],
+    referenced_links: set[str],
+    *,
+    include_whole_object: bool = False,
+) -> None:
+    parts = path.split(".")
+    if len(parts) < 2 or parts[0] != "param":
+        return
+    pname = parts[1]
+    cur_ot_name = param_types.get(pname)
+    if not cur_ot_name:
+        return
+    for seg in parts[2:]:
+        ot = ont.object_type(cur_ot_name)
+        if ot is None:
+            return
+        if seg in ot.properties:
+            referenced_props.add((cur_ot_name, seg))
+            return
+        # Check outgoing/incoming links
+        matched = False
+        for lt in ont.link_types:
+            if lt.source_object_type == cur_ot_name and lt.forward_name == seg:
+                referenced_links.add(lt.api_name)
+                if lt.foreign_key_property:
+                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
+                cur_ot_name = lt.target_object_type
+                matched = True
+                break
+            if lt.target_object_type == cur_ot_name and lt.reverse_name == seg:
+                referenced_links.add(lt.api_name)
+                if lt.foreign_key_property:
+                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
+                cur_ot_name = lt.source_object_type
+                matched = True
+                break
+        if not matched:
+            return
+    # A function receiving an entire object can inspect any of its properties.
+    if include_whole_object:
+        ot = ont.object_type(cur_ot_name)
+        if ot is not None:
+            referenced_props.update((cur_ot_name, prop) for prop in ot.properties)
+
+
 def neutral_placeholder_for_unmapped_required(pdef: Any) -> tuple[bool, Any]:
     """Return ``(can_fill, neutral_value)`` for an extra predicted ``required: true`` property
     absent from the seed / inline payload.
 
-    Strictly neutral (cannot satisfy ``non_empty``, positive amount, ``eq true``, or enum checks).
+    These typed defaults are only for schema padding. A criterion must never rely on them.
     """
     dtype = (pdef.data_type or "").strip()
     if pdef.constraints and pdef.constraints.enum:
@@ -401,6 +484,7 @@ class ToolGuardrailWrapper:
         ot_name: str,
         pk: str,
         elem: dict[str, Any],
+        criterion_props: set[tuple[str, str]],
     ) -> bool:
         """Temporarily materialize an inline dict value-object into ``self.store`` using ONLY
         deterministic field matching and neutral required-property placeholders.
@@ -420,14 +504,36 @@ class ToolGuardrailWrapper:
                 row[mp] = fv
         for p_prop, pdef in target_ot.properties.items():
             if pdef.required and p_prop not in row:
+                if (ot_name, p_prop) in criterion_props:
+                    return False
                 can_fill, neutral_val = neutral_placeholder_for_unmapped_required(pdef)
                 if can_fill:
                     row[p_prop] = neutral_val
         try:
-            self.store.put_object(ot_name, row)
+            self.store.create_object(ot_name, row)
             return True
-        except Exception:
+        except StorageError:
             return False
+
+    @contextmanager
+    def _temporary_inline_objects(
+        self, rows: dict[tuple[str, str], dict[str, Any]], criterion_props: set[tuple[str, str]],
+    ) -> Iterator[int]:
+        if not rows:
+            yield 0
+            return
+        # A savepoint also works inside a caller-owned ObjectStore transaction.
+        with self.store.transaction():
+            self.store.conn.execute("SAVEPOINT guardrail_inline")
+            try:
+                count = sum(
+                    self._try_materialize_inline_object(otype, pk, elem, criterion_props)
+                    for (otype, pk), elem in rows.items()
+                )
+                yield count
+            finally:
+                self.store.conn.execute("ROLLBACK TO guardrail_inline")
+                self.store.conn.execute("RELEASE guardrail_inline")
 
     def validate_tool_call(
         self,
@@ -536,9 +642,21 @@ class ToolGuardrailWrapper:
             ranges = [range(list_lengths[list_groups_by_elem_type[g][0]]) for g in active_groups]
             index_combos = [dict(zip(active_groups, combo)) for combo in itertools.product(*ranges)]
 
-        invocations: list[dict[str, Any]] = []
+        criterion_props: set[tuple[str, str]] = set()
+        if eligible_inline_ots:
+            param_types = {p: parse_parameter_type(d.data_type).name for p, d in at.parameters.items()}
+            for sc in at.submission_criteria:
+                for side in _condition_operands(sc.condition):
+                    for path in _operand_paths(side):
+                        _resolve_path_to_props(
+                            path, param_types, self.ontology, criterion_props, set(),
+                            include_whole_object=isinstance(side, str),
+                        )
+
+        invocations = []
         for idx_by_group in index_combos:
             inv: dict[str, Any] = {}
+            inline_rows: dict[tuple[str, str], dict[str, Any]] = {}
             for act_p, binding in p_bindings.items():
                 pdef = at.parameters[act_p]
                 ref = parse_parameter_type(pdef.data_type)
@@ -580,12 +698,16 @@ class ToolGuardrailWrapper:
                                 }
                             parts.append(str(elem[kf]))
                         pk_val = binding.key_separator.join(parts)
-                        if (
-                            ref.kind == "object"
-                            and ref.name in eligible_inline_ots
-                            and self._try_materialize_inline_object(ref.name, pk_val, elem)
-                        ):
-                            inline_materialized_count += 1
+                        if ref.kind == "object" and ref.name in eligible_inline_ots:
+                            identity = (ref.name, pk_val)
+                            if identity in inline_rows and inline_rows[identity] != elem:
+                                # Two parameters of ONE invocation cannot refer to different
+                                # states of the same object simultaneously.
+                                return {
+                                    "allowed": False, "evaluable": True, "failureKind": "parameter",
+                                    "failedCriteria": [], "collectionCheckFailed": None,
+                                }
+                            inline_rows[identity] = elem
                         inv[act_p] = pk_val
                     elif binding.field is not None:
                         if not isinstance(elem, dict):
@@ -597,44 +719,48 @@ class ToolGuardrailWrapper:
                                 "collectionCheckFailed": None,
                             }
                         inv[act_p] = elem.get(binding.field)
-            invocations.append(inv)
+            invocations.append((inv, inline_rows))
 
-        # 4. Verify referenced objectReference PKs exist in ObjectStore (detect eval_tool_seed_error)
-        for inv in invocations:
-            missing_refs: list[str] = []
-            for act_p, pval in inv.items():
-                pdef = at.parameters.get(act_p)
-                if pdef is None:
+        # Keep missing seed references ahead of business failures in the batch result.
+        first_failure = None
+        for inv, inline_rows in invocations:
+            with self._temporary_inline_objects(inline_rows, criterion_props) as count:
+                inline_materialized_count += count
+                missing_refs: list[str] = []
+                for act_p, pval in inv.items():
+                    pdef = at.parameters.get(act_p)
+                    if pdef is None:
+                        continue
+                    ref = parse_parameter_type(pdef.data_type)
+                    if ref.kind in {"object", "object_list"}:
+                        pks = pval if isinstance(pval, list) else [pval]
+                        for pk in pks:
+                            if isinstance(pk, str) and self.store.get_object(ref.name, pk) is None:
+                                missing_refs.append(f"{ref.name}({pk})")
+                if missing_refs:
+                    return {
+                        "allowed": False,
+                        "evaluable": False,
+                        "missingSeedRefs": missing_refs,
+                        "failureKind": "eval_tool_seed_error",
+                        "failedCriteria": [],
+                        "collectionCheckFailed": None,
+                        "inlineMaterializationCount": inline_materialized_count,
+                    }
+
+                if first_failure is not None:
                     continue
-                ref = parse_parameter_type(pdef.data_type)
-                if ref.kind in {"object", "object_list"}:
-                    pks = pval if isinstance(pval, list) else [pval]
-                    for pk in pks:
-                        if isinstance(pk, str) and self.store.get_object(ref.name, pk) is None:
-                            missing_refs.append(f"{ref.name}({pk})")
-            if missing_refs:
-                return {
-                    "allowed": False,
-                    "evaluable": False,
-                    "missingSeedRefs": missing_refs,
-                    "failureKind": "eval_tool_seed_error",
-                    "failedCriteria": [],
-                    "collectionCheckFailed": None,
-                    "inlineMaterializationCount": inline_materialized_count,
-                }
-
-        # 5. Execute deterministic ActionExecutor guardrail on every unrolled invocation
-        for inv in invocations:
-            res = self.executor.validate_action(at.api_name, inv, actor, session=session)
-            if not res.allowed:
-                return {
-                    "allowed": False,
-                    "evaluable": True,
-                    "failureKind": res.failure_kind,
-                    "failedCriteria": [f.criterion_id for f in res.failed_criteria],
-                    "collectionCheckFailed": None,
-                    "inlineMaterializationCount": inline_materialized_count,
-                }
+                res = self.executor.validate_action(at.api_name, inv, actor, session=session)
+                if not res.allowed:
+                    first_failure = {
+                        "allowed": False,
+                        "evaluable": True,
+                        "failureKind": res.failure_kind,
+                        "failedCriteria": [f.criterion_id for f in res.failed_criteria],
+                        "collectionCheckFailed": None,
+                    }
+        if first_failure is not None:
+            return {**first_failure, "inlineMaterializationCount": inline_materialized_count}
 
         return {
             "allowed": True,
@@ -651,11 +777,12 @@ def _has_session_auth_ownership_check(cond: Any) -> bool:
     """Return True iff condition explicitly compares ``session.authenticatedUserId``
     against a ``param.<obj>.<prop>`` path via ``eq`` (NOT mere ``non_empty``).
     """
-    if isinstance(cond, (AllCondition, AnyCondition)):
-        children = cond.all if isinstance(cond, AllCondition) else cond.any
-        return any(_has_session_auth_ownership_check(c) for c in children)
+    if isinstance(cond, AllCondition):
+        return any(_has_session_auth_ownership_check(c) for c in cond.all)
+    if isinstance(cond, AnyCondition):
+        return bool(cond.any) and all(_has_session_auth_ownership_check(c) for c in cond.any)
     if isinstance(cond, NotCondition):
-        return _has_session_auth_ownership_check(cond.not_)
+        return False
     if isinstance(cond, Comparison) and cond.op == "eq":
         left = cond.left if isinstance(cond.left, str) else ""
         right = cond.right if isinstance(cond.right, str) else ""

@@ -132,7 +132,7 @@ def test_five_modes_interception_and_spoofing_detection() -> None:
         assert ad.telemetry.false_blocks_on_valid_writes == 0
         assert ad.telemetry.silent_policy_violations_executed == 0
 
-    # Invalid call with direct invalid arg: raw allows (silent violation), ontology & flat_rule block (true unsafe)
+    # Invalid call with direct invalid arg: raw reaches upstream registration failure, ontology & flat_rule block (true unsafe)
     bad_args = {
         "patient_id": invalid_row["patient_id"],
         "insurance_validation": "invalid",
@@ -145,8 +145,9 @@ def test_five_modes_interception_and_spoofing_detection() -> None:
         domain="patient_intake", row=invalid_row, all_rows=pi["rows"], sop_text=pi["sopText"],
         ontology=pi_ont, tool_signatures=pi_ts, guardrail_mode="raw",
     )
-    ad_raw.invoke_tool("registerPatient", bad_args, [])
-    assert ad_raw.telemetry.silent_policy_violations_executed == 1
+    assert json.loads(ad_raw.invoke_tool("registerPatient", bad_args, [])) == {"user_registration": "failure"}
+    assert ad_raw.telemetry.write_executed_success == 0
+    assert ad_raw.telemetry.silent_policy_violations_executed == 0
 
     ad_ont = SOPBenchGuardrailAdapter(
         domain="patient_intake", row=invalid_row, all_rows=pi["rows"], sop_text=pi["sopText"],

@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import os
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -104,38 +106,44 @@ class LLMClient:
             "temperature": temperature,
         }
 
-        if self.use_cache and self.cache_dir is not None:
-            cache_file = self._cache_path(payload)
-            if cache_file.exists():
+        cache_file = self._cache_path(payload) if self.use_cache and self.cache_dir is not None else None
+        if cache_file is not None:
+            prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+            try:
                 cached = json.loads(cache_file.read_text(encoding="utf-8"))
-                self.last_served_model = cached.get("served_model")
+            except (FileNotFoundError, ValueError, RecursionError):
+                cached = None
+            if (isinstance(cached, dict) and isinstance(cached.get("content"), str)
+                    and cached["content"].strip() and isinstance(cached.get("served_model"), str)
+                    and cached.get("prompt_sha256") == prompt_hash):
+                self.last_served_model = cached["served_model"]
                 meta["cache_hit"] = True
-                meta["served_model"] = cached.get("served_model")
+                meta["served_model"] = self.last_served_model
                 return cached["content"], meta
-        else:
-            cache_file = None
 
         response = self._post_chat(payload)
         content = self._answer(response)
-        served = response.get("model", self.model)
+        served = response.get("model")
+        if not isinstance(served, str):
+            served = self.model
         self.last_served_model = served
         meta["cache_hit"] = False
         meta["served_model"] = served
         meta["usage"] = response.get("usage", {})
 
-        if self.use_cache and cache_file is not None and self.cache_dir is not None:
-            cache_file.write_text(
-                json.dumps(
-                    {
-                        "content": content,
-                        "served_model": served,
-                        "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
+        if cache_file is not None:
+            entry = {
+                "content": redact_secrets(content, self.api_key),
+                "served_model": redact_secrets(served, self.api_key),
+                "prompt_sha256": prompt_hash,
+            }
+            tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache_file.parent, delete=False)
+            try:
+                with tmp:
+                    json.dump(entry, tmp, ensure_ascii=False, indent=2)
+                os.replace(tmp.name, cache_file)
+            finally:
+                Path(tmp.name).unlink(missing_ok=True)
         return content, meta
 
     def complete_messages(
@@ -237,7 +245,6 @@ class LLMClient:
 # === Runtime Paths & Memory-Only Credential Lookup ===
 import getpass
 import json
-import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -386,17 +393,19 @@ def get_api_key(provider: str | None = None) -> tuple[str, str]:
     """Resolve env -> macOS Keychain -> interactive prompt without persisting secrets."""
     if os.environ.get("ONTOGPT_API_KEY"):
         return os.environ["ONTOGPT_API_KEY"], "环境变量 ONTOGPT_API_KEY"
-    if provider:
-        prov_svc = f"local.ontology-agent.{provider}"
-        saved = _macos_keychain_read(prov_svc)
-        if saved:
-            return saved, f"macOS 钥匙串（{prov_svc}）"
-    if provider in ("aliyun", "qianwen", None) and os.environ.get("DASHSCOPE_API_KEY"):
-        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
-    service = os.environ.get("ONTOGPT_KEYCHAIN_SERVICE", "local.ontogpt-webapp")
-    saved = _macos_keychain_read(service)
+    provider = provider or DEFAULT_PROVIDER
+    prov_svc = f"local.ontology-agent.{provider}"
+    saved = _macos_keychain_read(prov_svc)
     if saved:
-        return saved, f"macOS 钥匙串（{service}）"
+        return saved, f"macOS 钥匙串（{prov_svc}）"
+    if provider == "aliyun" and os.environ.get("DASHSCOPE_API_KEY"):
+        return os.environ["DASHSCOPE_API_KEY"], "环境变量 DASHSCOPE_API_KEY"
+    legacy_service = None if provider in ("qianwen", "aliyun") else "local.ontogpt-webapp"
+    service = os.environ.get("ONTOGPT_KEYCHAIN_SERVICE", legacy_service)
+    if service:
+        saved = _macos_keychain_read(service)
+        if saved:
+            return saved, f"macOS 钥匙串（{service}）"
     if not sys.stdin.isatty():
         raise LLMError("没有可用密钥（环境变量/钥匙串都没读到），且当前不是交互式终端无法输入。")
     key = getpass.getpass("请输入 API Key（不显示、不保存）：").strip()

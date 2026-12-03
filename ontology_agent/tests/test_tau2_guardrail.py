@@ -53,10 +53,9 @@ def test_confirmation_state_machine_dual_paths_and_reset():
     assert sm.on_user_message("Yes, go ahead and cancel it.") is True
     assert sm.user_confirmed is True
 
-    # Turn-scoped batch confirmation: multiple writes within the SAME confirmed turn are allowed,
-    # and user_confirmed auto-resets to False when the turn completes!
+    # One confirmation authorizes one successful write, even within the same turn.
     sm.on_write_executed_success()
-    assert sm.user_confirmed is True
+    assert sm.user_confirmed is False
     sm.on_assistant_text_turn("Done, both orders cancelled.", executed_write_in_turn=True)
     assert sm.user_confirmed is False
     assert sm.last_assistant_asked_confirmation is False

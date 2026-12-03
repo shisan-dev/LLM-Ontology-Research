@@ -18,12 +18,14 @@ import hashlib
 import json
 import re
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable
 
 from .builder import (
     CARDINALITIES,
     POLICY,
+    _REDUNDANT_OBJECT_PREFIX,
     SourceDocument,
     _build_evidence_report,
     _normalize_case,
@@ -61,6 +63,10 @@ from .phase0_eval import (
 )
 from .tool_guardrail import (
     SHARED_TOOL_BINDING_GUIDANCE,
+    ToolGuardrailWrapper,
+    _operand_paths,
+    _condition_operands,
+    _resolve_path_to_props,
     build_tool_signatures_prompt_payload,
     match_inline_field_strict,
     validate_ontology_tool_bindings,
@@ -71,26 +77,29 @@ from .schema import (
     KEBAB,
     LEGAL_CARDINALITIES,
     PASCAL,
+    SCALARS,
     SHARED_ENUM_SCHEMA_GUIDANCE,
     UPPER,
+    ActionTypeDef,
     AggExpr,
-    AllCondition,
-    AnyCondition,
-    Comparison,
     CreateLinkRule,
     CreateObjectRule,
     CreateOrModifyObjectRule,
     DeleteLinkRule,
     DeleteObjectRule,
-    FnCallExpr,
     StructuredParamBinding,
+    SubmissionCriterion,
+    UnformalizedCriterion,
     TypeSyntaxError,
     parse_property_type,
+    parse_parameter_type,
+    resolve_path,
+    OntologyIndex,
     pseudo_predicate_errors,
     ModifyObjectRule,
-    NotCondition,
     Ontology,
     OntologyValidationError,
+    dump_ontology,
     ontology_from_data,
     ontology_to_data,
 )
@@ -145,6 +154,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 规则：
 1. 必须覆盖文档中每一个会修改系统状态的动作（包括隐式/名词化表达）；纯只读查询放入 readOnlyAnchors，无状态修改的流程放入 excluded，不要放入 verbFrames。若某个参数代表业务实体的主键/标识且 SOP 对该实体或其关联实体存在状态、资格、前置核验或关系约束，参数名应为对象语义名（如 workOrder）且 dataType 声明为 objectReference<WorkOrder>（不要声明为标量 workOrderId: string）；即使工具入参中同时带有调用方透传的布尔/枚举状态标志，formalPreconditions 的 referencedPaths 也必须锚定在权威对象属性或关联路径（如 param.workOrder.status、param.site.activeBlockers）而非仅依赖表面标量标志。
 2. 所有 evidenceIds 必须引用输入段落中的真实段落 ID。
+3. 按步骤局部性提取前置条件，禁止把下游分流挂到上游登记动作。多用途动作须标出禁令的分支作用域；跨前后状态对比无法单步表达时归入 unformalizedPreconditions。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_GLOBAL_POLICY_GUIDANCE,
 
@@ -224,7 +234,8 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 - markings: [{markingId(UPPER_SNAKE), displayName, category, description}]
 - roles: [{roleId(kebab-case), displayName, markings, viewableObjectTypes, applicableActionTypes, evidenceIds}]
 5. 独立模式下每个 actionType 必须至少包含 1 条非空 rules（`tool_schema` 绑定外部工具的护栏模式下 `rules` 可写 `[]`，或对 `create_object` 的服务端生成主键映射 `"auto()"`）；只读查询或无对象修改的动作不要建为 actionType；若在 condition 或 rules.target 中引用 param.<x>.<prop>，对应参数 dataType 必须声明为 objectReference<T>（禁止声明为标量 string）；modify_object 的 propertyMappings 必须与目标属性类型严格一致（array<T> 属性只能接收 array<T> 参数，不能接收标量 string；无需覆盖数组属性时仅映射标量属性如 status）。
-6. 每个 verbFrames 中的动作及 formalPreconditions 必须完整编译进入 actionTypes，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
+6. 在步骤局部性与分支作用域内编译每个 verbFrame 及其 formalPreconditions，unformalizedPreconditions 诚实写入 actionTypes[].unformalizedCriteria；禁止凭空新增 inducedSchema 中未声明的冗余对象或属性。
+7. 只编译调用当下的准入条件，禁止将下游核查前移。多用途动作以 any 表达“未触发该分支或满足分支条件”；跨前后状态对比无法单步表达时写入 unformalizedCriteria。
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 
@@ -232,6 +243,7 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 仅修补 issues 中列出的动词覆盖或结构缺陷，输出**局部补丁 JSON**（只包含需要新增或修改的元素，未受影响的对象类型、关系、动作、角色与 Marking 严禁删除或改写，无需重复输出）。
 输出格式（可仅包含有变动的顶层键）：
 {
+  "removeObjectTypes": [仅放 issues 明确点名为冗余对象类型的 apiName],
   "objectTypes": [仅放新增或修改后的完整 ObjectType 对象],
   "interfaceTypes": [可选],
   "linkTypes": [可选],
@@ -245,6 +257,15 @@ VERB_STAGE_INSTRUCTIONS: dict[str, str] = {
 
 """ + SHARED_DSL_GUIDANCE + "\n\n" + SHARED_ENUM_SCHEMA_GUIDANCE,
 }
+
+# This stage takes a single action as context, outside the full-build case prompt.
+_CRITERION_PATCH_INSTRUCTIONS = """[STAGE:05-counterexample-patch]
+仅针对 failedCriterionIds 中的一个 (actionApiName, criterionId)，依据对应 SOP 段落及合法反例给出最小修补。
+输出 JSON 对象，必填 actionApiName、criterionId、operation、patchRationale。按以下操作填写其余字段：
+- replaceCondition：仅增加 condition，修正或收窄禁令的分支作用域，保持 criterionId。
+- demote：跨前后状态差值或多分支对比超出单步 AST 表达力，移入 unformalizedCriteria。
+- removeDownstream：仅用于下游核查被错误前移的情形，在 patchRationale 中引用原文段号并解释正确步骤。
+原 evidenceIds 由程序保留。禁止修改其他准入条件、动作、参数绑定、对象类型或关系类型。"""
 
 
 def build_verb_prompt(stage: str, case: dict[str, Any], **context: Any) -> str:
@@ -261,6 +282,227 @@ def build_verb_prompt(stage: str, case: dict[str, Any], **context: Any) -> str:
         + "\n\n[DATA]\n"
         + json.dumps(payload, ensure_ascii=False)
     )
+
+
+def _criterion_evidence(criterion: SubmissionCriterion, doc: SourceDocument) -> list[dict[str, Any]]:
+    """Resolve each original citation without dropping its source CQ attribution."""
+    evidence = [
+        item.model_dump(mode="json", by_alias=True)
+        for citation in criterion.evidence_items
+        for item in resolve_evidence_items(citation.evidence_ids, doc, citation.source_cq_id)
+    ]
+    _req(bool(evidence), f"{criterion.criterion_id} has no source paragraph IDs")
+    return evidence
+
+
+def _criterion_patch_data(
+    ont: Ontology, patch: dict[str, Any], doc: SourceDocument,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Splice exactly one typed criterion edit into an independent IR serialization."""
+    fields = {"actionApiName", "criterionId", "operation", "patchRationale"}
+    _req(isinstance(patch, dict), "Expected a criterion patch object")
+    operation = patch.get("operation")
+    if operation == "replaceCondition":
+        fields.add("condition")
+    _req(set(patch) == fields, f"Expected patch fields {sorted(fields)}")
+    _req(_nonempty_str(patch["patchRationale"]), "Missing patchRationale")
+    action = ont.action_type(patch["actionApiName"])
+    _req(action is not None, "Unknown target action")
+    index = next((i for i, c in enumerate(action.submission_criteria)
+                  if c.criterion_id == patch["criterionId"]), None)
+    _req(index is not None, "Unknown target criterion")
+    criterion = action.submission_criteria[index]
+    evidence = _criterion_evidence(criterion, doc)
+    data = ontology_to_data(ont)
+    target = next(a for a in data["actionTypes"] if a["apiName"] == action.api_name)
+    criteria = target["submissionCriteria"]
+    old = criteria[index]
+    new = None
+    destination = None
+    if operation == "replaceCondition":
+        replacement = SubmissionCriterion.model_validate({
+            **old, "condition": patch["condition"], "evidenceItems": evidence,
+        })
+        _req(replacement.condition.model_dump_json() != criterion.condition.model_dump_json(),
+             "The patch did not change the condition")
+        new = replacement.model_dump(mode="json", by_alias=True, exclude_none=True)
+        criteria[index] = new
+        destination = "submissionCriteria"
+    elif operation == "demote":
+        entry = UnformalizedCriterion(
+            text="\n\n".join(item["quote"] for item in evidence),
+            reason=patch["patchRationale"], evidence_items=evidence, decision_type=criterion.decision_type,
+        )
+        new = entry.model_dump(mode="json", by_alias=True, exclude_none=True)
+        target["unformalizedCriteria"].append(new)
+        del criteria[index]
+        destination = "unformalizedCriteria"
+    elif operation == "removeDownstream":
+        cited = set(re.findall(r"(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])", patch["patchRationale"]))
+        _req(any(item["evidenceIds"][0] in cited for item in evidence),
+             "Removal rationale must cite a source paragraph of this criterion")
+        del criteria[index]
+    else:
+        raise ValueError(f"Unknown criterion patch operation {operation!r}")
+    return data, {"actionApiName": action.api_name, "criterionId": criterion.criterion_id,
+                  "from": "submissionCriteria", "to": destination, "before": old, "after": new}
+
+
+def _checked_patch_data(data: dict[str, Any]) -> Ontology:
+    ont = ontology_from_data(data, check=True)
+    errors = pseudo_predicate_errors(ont)
+    if errors:
+        raise OntologyValidationError(errors)
+    return ont
+
+
+def apply_single_action_criterion_patch(ont: Ontology, patch: dict[str, Any], doc: SourceDocument) -> Ontology:
+    """Apply one replaceCondition, demote or removeDownstream edit to a detached, validated IR."""
+    data, _ = _criterion_patch_data(ont, patch, doc)
+    return _checked_patch_data(data)
+
+
+def _replay_criterion_calls(
+    ont: Ontology, calls: list[dict[str, Any]], store: ObjectStore, signatures: dict[str, Any] | None,
+) -> list[bool]:
+    """Validate calls against this ontology and an isolated snapshot of the supplied rows."""
+    with closing(ObjectStore(ont)) as replay:
+        _req(not store.conn.in_transaction, "Commit the replay snapshot before validating calls")
+        store.conn.backup(replay.conn)
+        replay.functions.update(store.functions)
+        executor = ActionExecutor(replay)
+        wrapper = ToolGuardrailWrapper(ont, replay, signatures) if signatures is not None else None
+        decisions = []
+        for call in calls:
+            actor = Actor(**call["actor"])
+            session = SessionContext.from_dict(call.get("session"))
+            if "toolName" in call:
+                _req(wrapper is not None, "Tool calls require tool_signatures")
+                result = wrapper.validate_tool_call(call["toolName"], call["toolArgs"], actor, session=session)
+                _req(result["evaluable"] and result["failureKind"] != "unbound_tool", "Unevaluable tool call")
+                decisions.append(result["allowed"])
+            else:
+                _req(ont.action_type(call["action"]) is not None, "Unknown replay action")
+                result = executor.validate_action(call["action"], call["parameters"], actor, session=session)
+                decisions.append(result.allowed)
+        return decisions
+
+
+def accept_counterexample_criterion_patch(
+    ont: Ontology, patch: dict[str, Any], doc: SourceDocument, *,
+    action_api_name: str, target_criterion_ids: list[str],
+    candidate: Ontology | None = None, tool_signatures: dict[str, Any] | None = None,
+    positive_tool_calls: list[dict[str, Any]] | None = None,
+    negative_tool_calls: list[dict[str, Any]] | None = None, store: ObjectStore | None = None,
+    validate_call: Callable[[Ontology, dict[str, Any]], bool] | None = None,
+) -> dict[str, Any]:
+    """Check a proposed edit against caller-owned targets and return an audit and accepted IR.
+
+    An independently supplied candidate must match the entire permitted edit byte for byte.
+    Replay records use toolName/toolArgs or action/parameters, actor and optional session.
+    A validate_call callback can instead supply a per-trace snapshot and must return a bool.
+    Only an accepted result contains an ontology. Hashes cover the standard dump_ontology bytes.
+    """
+    report: dict[str, Any] = {
+        "accepted": False, "beforeSha256": hashlib.sha256(dump_ontology(ont).encode()).hexdigest(),
+        "afterSha256": None, "blastRadiusPassed": False, "regression": {"status": "skipped"},
+    }
+    try:
+        _req(isinstance(patch, dict) and patch.get("actionApiName") == action_api_name
+             and patch.get("criterionId") in target_criterion_ids, "Patch target is outside the requested scope")
+        expected, diff = _criterion_patch_data(ont, patch, doc)
+        proposed = _checked_patch_data(expected if candidate is None else ontology_to_data(candidate))
+        serialized = dump_ontology(proposed)
+        report.update(afterSha256=hashlib.sha256(serialized.encode()).hexdigest(),
+                      criterionDiff=diff, patchRationale=patch["patchRationale"], operation=patch["operation"])
+        # Expected starts from the original ordered IR, with only the named slot spliced.
+        _req(serialized == json.dumps(expected, ensure_ascii=False, indent=2) + "\n",
+             "Candidate differs outside the permitted criterion edit")
+        report["blastRadiusPassed"] = True
+        if tool_signatures is not None:
+            errors = validate_ontology_tool_bindings(proposed, tool_signatures)
+            _req(not errors, "\n".join(errors))
+        positives, negatives = positive_tool_calls or [], negative_tool_calls or []
+        if positives or negatives:
+            gate = report["regression"] = {
+                "status": "failed", "positiveCount": len(positives), "negativeCount": len(negatives),
+            }
+            calls = positives + negatives
+            if validate_call is None:
+                _req(store is not None, "Regression calls require an ObjectStore or validate_call")
+                decisions = _replay_criterion_calls(proposed, calls, store, tool_signatures)
+            else:
+                decisions = [validate_call(proposed, call) for call in calls]
+                _req(all(type(value) is bool for value in decisions), "validate_call must return a boolean")
+            gate.update(falseBlocks=decisions[:len(positives)].count(False),
+                        newlyLeakedViolations=decisions[len(positives):].count(True))
+            _req(not gate["falseBlocks"] and not gate["newlyLeakedViolations"], "Regression gate failed")
+            gate["status"] = "passed"
+    except (ValueError, KeyError, TypeError) as exc:
+        return {**report, "error": str(exc)}
+    return {**report, "accepted": True, "ontology": proposed}
+
+
+def run_counterexample_local_repair(
+    ont: Ontology, doc: SourceDocument, *, action_api_name: str, target_criterion_ids: list[str],
+    counterexamples: list[dict[str, Any]] | None = None, explicit_patch: dict[str, Any] | None = None,
+    complete: Callable[[str], tuple[str, dict[str, Any]]] | None = None, max_attempts: int = 2,
+    tool_signatures: dict[str, Any] | None = None, positive_tool_calls: list[dict[str, Any]] | None = None,
+    negative_tool_calls: list[dict[str, Any]] | None = None, store: ObjectStore | None = None,
+    validate_call: Callable[[Ontology, dict[str, Any]], bool] | None = None, output_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Try an explicit patch once, or request at most two single-node proposals from complete.
+
+    The model sees just the target action, failed IDs, their SOP excerpts, counterexamples
+    and the bound tool signature. Each proposal is applied to the original ontology.
+    Return the final acceptance result plus attempts. Persist the audit and only an accepted IR.
+    """
+    _req((complete is None) != (explicit_patch is None), "Supply exactly one of complete or explicit_patch")
+    _req(1 <= max_attempts <= 2, "max_attempts must be 1 or 2")
+    action = ont.action_type(action_api_name)
+    _req(action is not None, "Unknown target action")
+    criteria = {c.criterion_id: c for c in action.submission_criteria}
+    _req(bool(target_criterion_ids) and set(target_criterion_ids) <= criteria.keys(), "Unknown or empty target IDs")
+    if complete is not None:
+        examples = counterexamples or positive_tool_calls
+        _req(bool(examples), "Model repair requires at least one false-block counterexample")
+        segments = {sid: item["quote"] for cid in target_criterion_ids
+                    for item in _criterion_evidence(criteria[cid], doc) for sid in item["evidenceIds"]}
+        payload = {"actionType": action.model_dump(mode="json", by_alias=True, exclude_none=True),
+                   "failedCriterionIds": target_criterion_ids, "sourceSegments": segments, "counterexamples": examples}
+        if tool_signatures is not None:
+            signatures = build_tool_signatures_prompt_payload(tool_signatures)["writeTools"]
+            payload["toolSignatures"] = [s for s in signatures if action.tool_binding and
+                                         s["name"] == action.tool_binding.tool_name]
+        prompt = POLICY + "\n\n" + _CRITERION_PATCH_INSTRUCTIONS + "\n\n[DATA]\n" + json.dumps(payload, ensure_ascii=False)
+
+    attempts = []
+    for _ in range(1 if complete is None else max_attempts):
+        patch = explicit_patch
+        if complete is not None:
+            raw, _meta = complete(prompt)
+            try:
+                patch = decode_json_response(raw)
+            except ValueError as exc:
+                attempts.append({"accepted": False, "error": str(exc)})
+                continue
+        result = accept_counterexample_criterion_patch(
+            ont, patch, doc, action_api_name=action_api_name, target_criterion_ids=target_criterion_ids,
+            tool_signatures=tool_signatures, positive_tool_calls=positive_tool_calls,
+            negative_tool_calls=negative_tool_calls, store=store, validate_call=validate_call,
+        )
+        attempts.append({k: v for k, v in result.items() if k != "ontology"})
+        if result["accepted"]:
+            break
+    audit = {**attempts[-1], "attempts": attempts}
+    if output_dir is not None:
+        out = Path(output_dir)
+        if audit["accepted"]:
+            _save_json(out / "patched_ontology.json", ontology_to_data(result["ontology"]))
+        else:
+            (out / "patched_ontology.json").unlink(missing_ok=True)
+        _save_json(out / "patch_audit_report.json", audit)
+    return {**audit, "ontology": result["ontology"]} if audit["accepted"] else audit
 
 
 # ---------------------------------------------------------------------------
@@ -303,6 +545,7 @@ def validate_verb_frames(value: Any, doc: SourceDocument) -> dict[str, Any]:
     for anc in anchors:
         _req(isinstance(anc, dict) and _nonempty_str(anc.get("anchorId")), "readOnlyAnchor 缺少 anchorId")
         _req(anc["anchorId"] not in seen_anchors, f"重复 anchorId：{anc['anchorId']}")
+        _req(_nonempty_str(anc.get("query")), f"readOnlyAnchor {anc['anchorId']} 缺少非空 query")
         seen_anchors.add(anc["anchorId"])
         check_evidence_ids(anc.get("evidenceIds"), doc, anc["anchorId"])
 
@@ -512,6 +755,37 @@ def assemble_verb_ontology_data(
     return data
 
 
+def _state_effect_issues(at: ActionTypeDef, effects: list[dict[str, Any]], index: OntologyIndex) -> list[str]:
+    if not effects or (at.tool_binding is not None and not at.rules):
+        return []
+    issues: list[str] = []
+    params = {pid: parse_parameter_type(p.data_type) for pid, p in at.parameters.items()}
+    created = {}
+    rule_targets: dict[str, set[str]] = {}
+    for rule in at.rules:
+        ops = [rule.type]
+        if isinstance(rule, (CreateObjectRule, CreateOrModifyObjectRule)):
+            targets = {rule.object_type}
+            if rule.ref:
+                created[rule.ref] = rule.object_type
+                targets.add(f"created.{rule.ref}")
+            if isinstance(rule, CreateOrModifyObjectRule):
+                ops.extend(("create_object", "modify_object"))
+        else:
+            target_type = resolve_path(index, rule.target, params, created).type.name
+            targets = {rule.target, target_type}
+            if isinstance(rule, (CreateLinkRule, DeleteLinkRule)):
+                targets.add(rule.link_type)
+        for op in ops:
+            rule_targets.setdefault(op, set()).update(targets)
+    for effect in effects:
+        op = effect["op"]
+        target = effect.get("target")
+        if op not in rule_targets or (target and (not isinstance(target, str) or target not in rule_targets[op])):
+            issues.append(f"动作 {at.api_name} 的 stateEffects 缺少对应规则：{op}（目标 {target or '未指定'}）")
+    return issues
+
+
 def audit_verb_ontology(
     ont: Ontology,
     verb_frames_data: dict[str, Any],
@@ -519,6 +793,7 @@ def audit_verb_ontology(
 ) -> dict[str, Any]:
     issues: list[str] = []
 
+    index = OntologyIndex.build(ont)
     for vf in verb_frames_data.get("verbFrames", []):
         aname = vf["actionApiName"]
         at = ont.action_type(aname)
@@ -532,6 +807,18 @@ def audit_verb_ontology(
         if vf.get("unformalizedPreconditions") and not at.unformalized_criteria:
             issues.append(f"动作 {aname} 未保留 unformalizedCriteria")
 
+        issues.extend(_state_effect_issues(at, vf.get("stateEffects", []), index))
+
+    for link in induced_schema.get("linkTypes", []):
+        name = link["apiName"]
+        compiled = ont.link_type(name)
+        if compiled is None:
+            issues.append(f"缺少反向诱导的关系 {name}")
+        elif (compiled.source_object_type, compiled.target_object_type, compiled.cardinality) != (
+            link["sourceObjectType"], link["targetObjectType"], link["cardinality"]
+        ):
+            issues.append(f"关系 {name} 的端点或基数与反向诱导声明不一致")
+
     induced_ot_names = {ot["apiName"] for ot in induced_schema.get("objectTypes", [])}
     for ot_name in sorted(induced_ot_names):
         if ont.object_type(ot_name) is None:
@@ -540,7 +827,7 @@ def audit_verb_ontology(
     # Check for uninduced bloat objects
     extra_ots = sorted({o.api_name for o in ont.object_types} - induced_ot_names)
     for extra in extra_ots:
-        issues.append(f"出现未经动词或只读锚点诱导的冗余对象类型 {extra}")
+        issues.append(_REDUNDANT_OBJECT_PREFIX + extra)
 
     return {
         "issues": issues,
@@ -554,20 +841,11 @@ def audit_verb_ontology(
 
 
 def _cond_uses_entity_store(cond: Any) -> bool:
-    """Return True iff condition AST dereferences at least one ObjectStore entity property or AggExpr."""
-    if isinstance(cond, AllCondition):
-        return any(_cond_uses_entity_store(c) for c in cond.all)
-    if isinstance(cond, AnyCondition):
-        return any(_cond_uses_entity_store(c) for c in cond.any)
-    if isinstance(cond, NotCondition):
-        return _cond_uses_entity_store(cond.not_)
-    if isinstance(cond, Comparison):
-        for side in (cond.left, cond.right):
-            if isinstance(side, AggExpr):
-                return True
-            if isinstance(side, str) and side.startswith("param.") and len(side.split(".")) >= 3:
-                return True
-    return False
+    return any(
+        isinstance(side, AggExpr)
+        or (isinstance(side, str) and side.startswith("param.") and side.count(".") >= 2)
+        for side in _condition_operands(cond)
+    )
 
 
 def entity_authoritative_audit_issues(ont: Ontology) -> list[str]:
@@ -576,7 +854,7 @@ def entity_authoritative_audit_issues(ont: Ontology) -> list[str]:
     Flags WRITE ActionTypes bound to external tools when:
     (a) a scalar string parameter matches an existing ObjectType primary key / name instead of using
         ``objectReference<ObjectType>`` (excluding pure create_object targets), or
-    (b) all submissionCriteria check only 2-segment surface flags (``param.<flag>``) despite holding
+    (b) submissionCriteria check surface scalars (``param.<flag>``) without checking entity state despite holding
         an ``objectReference<T>`` whose ObjectType (or 1-hop LinkType target) owns non-PK state properties.
     """
     issues: list[str] = []
@@ -587,22 +865,24 @@ def entity_authoritative_audit_issues(ont: Ontology) -> list[str]:
         return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
     ot_by_name = {ot.api_name: ot for ot in ont.object_types}
-    ot_by_pk_norm: dict[str, str] = {}
+    ot_by_pk_norm: dict[str, list[str]] = {}
     ot_by_stem_norm: dict[str, str] = {}
     for ot in ont.object_types:
-        ot_by_pk_norm[_norm(ot.primary_key)] = ot.api_name
+        ot_by_pk_norm.setdefault(_norm(ot.primary_key), []).append(ot.api_name)
         ot_by_stem_norm[_norm(ot.api_name)] = ot.api_name
 
     # Precompute which ObjectTypes (or their 1-hop LinkType targets) have non-PK state properties
     links_by_src: dict[str, list[str]] = {}
+    links_by_dst: dict[str, list[str]] = {}
     for lt in ont.link_types:
+        links_by_dst.setdefault(lt.target_object_type, []).append(lt.source_object_type)
         links_by_src.setdefault(lt.source_object_type, []).append(lt.target_object_type)
 
     def _has_state_props(ot_name: str) -> bool:
         ot = ot_by_name.get(ot_name)
         if ot and any(k != ot.primary_key for k in ot.properties):
             return True
-        for tgt_name in links_by_src.get(ot_name, []):
+        for tgt_name in links_by_src.get(ot_name, []) + links_by_dst.get(ot_name, []):
             tgt = ot_by_name.get(tgt_name)
             if tgt and any(k != tgt.primary_key for k in tgt.properties):
                 return True
@@ -638,24 +918,32 @@ def entity_authoritative_audit_issues(ont: Ontology) -> list[str]:
                 continue
             pn = _norm(pname)
             tn = _norm(tparam)
-            matched_ot = ot_by_pk_norm.get(pn) or ot_by_pk_norm.get(tn)
-            if not matched_ot:
+            matches = ot_by_pk_norm.get(pn, []) + ot_by_pk_norm.get(tn, [])
+            if not matches:
                 stem_p = re.sub(r"(id|token)$", "", pn)
                 stem_t = re.sub(r"(id|token)$", "", tn)
                 matched_ot = ot_by_stem_norm.get(stem_p) or ot_by_stem_norm.get(stem_t)
-            if matched_ot and matched_ot not in created_ots and _has_state_props(matched_ot):
+                matches = [matched_ot] if matched_ot else []
+            for matched_ot in dict.fromkeys(matches):
+                if matched_ot in created_ots or not _has_state_props(matched_ot):
+                    continue
                 issues.append(
                     f"entity_ref_not_promoted:{at.api_name}:{pname}->{matched_ot} "
                     f"(动作 {at.api_name} 的主键参数 {pname} 应声明为 objectReference<{matched_ot}> "
                     f"以便在 submissionCriteria 中校验权威对象属性)"
                 )
 
-        # Lint B: holds an objectReference<T> with stateful properties, yet ALL criteria only check 2-segment surface flags
+        # A trusted session check can coexist with a caller-supplied flag.
         if ref_ots and any(_has_state_props(t) for t in ref_ots) and at.submission_criteria:
-            if not any(_cond_uses_entity_store(sc.condition) for sc in at.submission_criteria):
+            scalar_paths = {f"param.{name}" for name, p in at.parameters.items() if p.data_type.strip() in SCALARS}
+            uses_surface = any(
+                isinstance(side, str) and side in scalar_paths
+                for sc in at.submission_criteria for side in _condition_operands(sc.condition)
+            )
+            if uses_surface and not any(_cond_uses_entity_store(sc.condition) for sc in at.submission_criteria):
                 issues.append(
                     f"surface_flag_only_criteria:{at.api_name} "
-                    f"(动作 {at.api_name} 已持有实体引用 {ref_ots}，但全部 submissionCriteria 仅校验"
+                    f"(动作 {at.api_name} 已持有实体引用 {ref_ots}，但 submissionCriteria 依赖"
                     f"可被调用方伪造的表面标量 param.<flag>；必须将资格/状态前置条件绑定到权威实体路径 "
                     f"param.<entity>.<prop> 或 AggExpr)"
                 )
@@ -699,6 +987,14 @@ def compile_and_validate_verb_ontology(
                 report["issues"].append(iss)
     if global_policies:
         _, cal_probe = calibrate_action_guardrails(ont, global_policies, doc)
+        graph = cal_probe["ownershipGraph"]
+        if graph and not graph["principalFound"]:
+            report["issues"].append(f"归属策略缺少主体对象类型 {graph['principalObjectType']}")
+        for conflict in cal_probe["ambiguousConflicts"]:
+            report["issues"].append(
+                f"动作 {conflict['action']} 参数 {conflict['parameter']} 的对象类型 "
+                f"{conflict['targetObjectType']} 存在歧义归属路径：{conflict['candidatePaths']}"
+            )
         for iss in cal_probe["missingOwnershipPathIssues"]:
             if iss not in report["issues"]:
                 report["issues"].append(iss)
@@ -708,72 +1004,6 @@ def compile_and_validate_verb_ontology(
 # ---------------------------------------------------------------------------
 # Schema Utilization & Bloat Metric (Key Phase 0 / Paper Metric!)
 # ---------------------------------------------------------------------------
-def _collect_paths_from_condition(cond: Any, out: set[str]) -> None:
-    if isinstance(cond, AllCondition):
-        for sub in cond.all:
-            _collect_paths_from_condition(sub, out)
-    elif isinstance(cond, AnyCondition):
-        for sub in cond.any:
-            _collect_paths_from_condition(sub, out)
-    elif isinstance(cond, NotCondition):
-        _collect_paths_from_condition(cond.not_, out)
-    elif isinstance(cond, Comparison):
-        for side in (cond.left, cond.right):
-            if isinstance(side, str) and side.startswith("param."):
-                out.add(side)
-            elif isinstance(side, AggExpr):
-                if side.path.startswith("param."):
-                    out.add(side.path)
-                    if side.property:
-                        out.add(f"{side.path}.{side.property}")
-            elif isinstance(side, FnCallExpr):
-                for arg in side.args:
-                    if isinstance(arg, str) and arg.startswith("param."):
-                        out.add(arg)
-
-
-def _resolve_path_to_props(
-    path: str,
-    param_types: dict[str, str],
-    ont: Ontology,
-    referenced_props: set[tuple[str, str]],
-    referenced_links: set[str],
-) -> None:
-    parts = path.split(".")
-    if len(parts) < 3 or parts[0] != "param":
-        return
-    pname = parts[1]
-    cur_ot_name = param_types.get(pname)
-    if not cur_ot_name:
-        return
-    for seg in parts[2:]:
-        ot = ont.object_type(cur_ot_name)
-        if ot is None:
-            return
-        if seg in ot.properties:
-            referenced_props.add((cur_ot_name, seg))
-            return
-        # Check outgoing/incoming links
-        matched = False
-        for lt in ont.link_types:
-            if lt.source_object_type == cur_ot_name and lt.forward_name == seg:
-                referenced_links.add(lt.api_name)
-                if lt.foreign_key_property:
-                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
-                cur_ot_name = lt.target_object_type
-                matched = True
-                break
-            if lt.target_object_type == cur_ot_name and lt.reverse_name == seg:
-                referenced_links.add(lt.api_name)
-                if lt.foreign_key_property:
-                    referenced_props.add((lt.target_object_type, lt.foreign_key_property))
-                cur_ot_name = lt.source_object_type
-                matched = True
-                break
-        if not matched:
-            return
-
-
 def compute_schema_compactness(
     ont: Ontology,
     read_only_props: set[tuple[str, str]] | None = None,
@@ -818,7 +1048,8 @@ def compute_schema_compactness(
 
         paths: set[str] = set()
         for sc in at.submission_criteria:
-            _collect_paths_from_condition(sc.condition, paths)
+            for side in _condition_operands(sc.condition):
+                paths.update(_operand_paths(side))
         for path in paths:
             _resolve_path_to_props(path, param_types, ont, kinetic_props, kinetic_links)
 
@@ -905,6 +1136,12 @@ def run_verb_build(
     if not 0 <= max_repairs <= 2 or not 0 <= format_retries <= 4:
         raise ValueError("max_repairs 必须在 0..2，format_retries 必须在 0..4")
 
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for filename in ("ontology.json", "raw_ontology.json", "result.json", "ownership_calibration.json",
+                     "evidence_report.json", "compactness_report.json"):
+        (out / filename).unlink(missing_ok=True)
+
     ts_payload = (
         build_tool_signatures_prompt_payload(tool_signatures, docstring_mode=docstring_mode)
         if tool_signatures is not None
@@ -913,8 +1150,6 @@ def run_verb_build(
     ts_ctx = {"toolSignatures": ts_payload} if ts_payload is not None else {}
 
     case, doc = _normalize_case(case_or_text)
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
     _save_json(out / "input.json", case)
     _save_json(
         out / "resolved-evidence.json",
@@ -960,15 +1195,16 @@ def run_verb_build(
                 decoded = decode_json_response(safe_raw)
                 validated = validator(decoded)
             except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                _save_json(folder / "validation.json", {"valid": False, "error": str(exc)})
+                error = redact_secrets(str(exc), api_key_to_redact)
+                _save_json(folder / "validation.json", {"valid": False, "error": error})
                 if attempt > format_retries:
-                    raise ValueError(f"{stage_name}：{exc}") from None
+                    raise ValueError(f"{stage_name}：{error}") from None
                 current = (
                     prompt_text
                     + "\n\n上次输出（仅作为失败数据）：\n"
                     + safe_raw
                     + "\n请修正以下格式或结构校验错误：\n"
-                    + str(exc)
+                    + error
                 )
                 continue
             _save_json(folder / "validation.json", {"valid": True})
@@ -1049,7 +1285,7 @@ def run_verb_build(
                         **ts_ctx,
                     ),
                     lambda x: compile_and_validate_verb_ontology(
-                        merge_monotonic_repair_patch(ont, x),
+                        merge_monotonic_repair_patch(ont, x, report["issues"]),
                         verb_frames,
                         induced,
                         doc,
@@ -1087,7 +1323,14 @@ def run_verb_build(
         raw_ont_data = ontology_to_data(raw_ont)
         ont_data = ontology_to_data(ont)
         evidence_report = _build_evidence_report(ont_data, doc)
-        compactness = compute_schema_compactness(ont)
+        read_only_props = {
+            tuple(path.split("."))
+            for anchor in verb_frames.get("readOnlyAnchors", [])
+            if isinstance(anchor.get("requiredProperties"), list)
+            for path in anchor["requiredProperties"]
+            if isinstance(path, str) and path.count(".") == 1
+        }
+        compactness = compute_schema_compactness(ont, read_only_props=read_only_props)
 
         _save_json(out / "raw_ontology.json", raw_ont_data)
         _save_json(out / "ontology.json", ont_data)
@@ -1126,7 +1369,7 @@ def run_verb_build(
                 "mode": mode,
                 "semanticCorrectness": "not_verified",
                 "errorType": type(exc).__name__,
-                "error": str(exc),
+                "error": redact_secrets(str(exc), api_key_to_redact),
                 "calls": calls,
                 "reportedTokens": tokens,
                 "unknownUsageCalls": unknown_usage,
@@ -1283,8 +1526,10 @@ def compare_build_paradigms(
     doc = split_segments(document_text)
 
     active_tool_sigs = tool_signatures_data if grounding_mode == "tool_schema" else None
+    effective_grounding_mode = grounding_mode
     effective_text = document_text
     if grounding_mode == "tool_schema" and active_tool_sigs is None:
+        effective_grounding_mode = "gold_derived_hint_fallback"
         # Legacy fallback only when no upstream tool_signatures.json is provided
         effective_text = (
             document_text
@@ -1333,9 +1578,15 @@ def compare_build_paradigms(
             "constraints": constraints_eval,
         }
 
-    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int, elapsed_sec: float = 0.0) -> dict[str, Any]:
-        if res is None or err is not None:
-            return {"run": run_idx, "status": "failed", "elapsedSeconds": round(elapsed_sec, 2), "error": err or "unknown"}
+    def _eval_compiled(res: dict[str, Any] | None, err: str | None, run_idx: int,
+                       elapsed_sec: float) -> dict[str, Any]:
+        if res is None or err is not None or res.get("status") == "failed":
+            report = res or {}
+            return {
+                "run": run_idx, "status": "failed", "elapsedSeconds": round(elapsed_sec, 2),
+                "error": err or report.get("error") or "unknown",
+                "calls": report.get("calls"), "tokens": report.get("reportedTokens", report.get("tokens")),
+            }
         ev_struct = _eval_one_ontology(res["ontology"])
         raw_ont_dict = res.get("rawOntology")
         if raw_ont_dict and raw_ont_dict != res["ontology"]:
@@ -1389,43 +1640,37 @@ def compare_build_paradigms(
     for idx in range(1, max(1, runs) + 1):
         run_dir = out / f"run_{idx}" if runs > 1 else out
 
-        if run_cq:
-            cq_err: str | None = None
-            cq_res: dict[str, Any] | None = None
+        for enabled, name, build, complete, results in (
+            (run_cq, "cq_first", run_build, cq_complete, cq_runs),
+            (run_verb, "verb_first", run_verb_build, verb_complete, verb_runs),
+        ):
+            if not enabled:
+                continue
+            output = run_dir / name
+            result_path = output / "result.json"
+            previous = result_path.stat() if result_path.is_file() else None
+            res = None
+            err = None
             t0 = time.monotonic()
             try:
-                cq_res = run_build(
-                    case_payload,
-                    cq_complete,
-                    run_dir / "cq_first",
-                    format_retries=3,
-                    mode=mode,
-                    api_key_to_redact=api_key_to_redact,
-                    tool_signatures=active_tool_sigs,
+                res = build(
+                    case_payload, complete, output, format_retries=3, mode=mode,
+                    api_key_to_redact=api_key_to_redact, tool_signatures=active_tool_sigs,
                     docstring_mode=docstring_mode,
                 )
             except Exception as exc:
-                cq_err = f"{type(exc).__name__}: {exc}"
-            cq_runs.append(_eval_compiled(cq_res, cq_err, idx, time.monotonic() - t0))
-
-        if run_verb:
-            verb_err: str | None = None
-            verb_res: dict[str, Any] | None = None
-            t0 = time.monotonic()
-            try:
-                verb_res = run_verb_build(
-                    case_payload,
-                    verb_complete,
-                    run_dir / "verb_first",
-                    format_retries=3,
-                    mode=mode,
-                    api_key_to_redact=api_key_to_redact,
-                    tool_signatures=active_tool_sigs,
-                    docstring_mode=docstring_mode,
-                )
-            except Exception as exc:
-                verb_err = f"{type(exc).__name__}: {exc}"
-            verb_runs.append(_eval_compiled(verb_res, verb_err, idx, time.monotonic() - t0))
+                err = redact_secrets(f"{type(exc).__name__}: {exc}", api_key_to_redact)
+                # Builders persist usage before raising. Ignore an earlier run's report.
+                try:
+                    current = result_path.stat()
+                    if (previous is None or current.st_mtime_ns != previous.st_mtime_ns
+                            or current.st_ino != previous.st_ino):
+                        report = json.loads(result_path.read_text(encoding="utf-8"))
+                        if isinstance(report, dict) and report.get("status") == "failed":
+                            res = report
+                except (OSError, ValueError):
+                    pass
+            results.append(_eval_compiled(res, err, idx, time.monotonic() - t0))
 
     def _agg_side(side_runs: list[dict[str, Any]], *, enabled: bool = True) -> dict[str, Any]:
         if not enabled:
@@ -1487,8 +1732,8 @@ def compare_build_paradigms(
             "runs": len(side_runs),
             "compiledRuns": len(compiled),
             "compileSuccessRate": round(len(compiled) / len(side_runs), 4) if side_runs else 0.0,
-            "calls": summarize_metric([float(r["calls"]) for r in compiled]),
-            "tokens": summarize_metric([float(r["tokens"]) for r in compiled]),
+            "calls": summarize_metric([float(r["calls"]) for r in side_runs if r.get("calls") is not None]),
+            "tokens": summarize_metric([float(r["tokens"]) for r in side_runs if r.get("tokens") is not None]),
             "mappingSuccessRate": summarize_metric([float(r["mappingSuccessRate"]) for r in compiled]),
             "objectTypeMapRate": summarize_metric([float(r["objectTypeMapRate"]) for r in compiled]),
             "propertyMapRate": summarize_metric([float(r["propertyMapRate"]) for r in compiled]),
@@ -1638,6 +1883,7 @@ def compare_build_paradigms(
         "goldConstraintsVersion": (gold_constraints_data or {}).get("version", "2.0"),
         "mode": mode,
         "groundingMode": grounding_mode,
+        "effectiveGroundingMode": effective_grounding_mode,
         "docstringMode": docstring_mode if active_tool_sigs is not None else None,
         "actionBindingMode": "exact_toolBinding" if active_tool_sigs is not None else "frozen_mapper",
         "actionRecallNotEvaluated": action_recall_not_eval,
@@ -1674,6 +1920,10 @@ def compare_build_paradigms(
         return f"{st['min']:.0f} / **{st['median']:.0f}** / {st['max']:.0f}"
 
     gold_c39 = f"{gold_constraints_res['constraints39']['coverageRate']*100:.1f}%" if gold_constraints_res else "—"
+    gold_pol_evaluable = (f"{gold_constraints_res['policyOnlyStateEvaluableOnly']['rate']*100:.1f}%"
+                          if gold_constraints_res else "—")
+    gold_c39_evaluable = (f"{gold_constraints_res['constraints39']['evaluableOnly']['rate']*100:.1f}%"
+                          if gold_constraints_res else "—")
     gold_nhf = f"{gold_constraints_res['nameHintedFalseCoverageRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_sam = f"{gold_constraints_res['sessionAuthMountRate']*100:.1f}%" if gold_constraints_res else "—"
     gold_pol = f"{gold_constraints_res['policyOnlyStateRate']*100:.1f}%" if gold_constraints_res else "—"
@@ -1724,7 +1974,7 @@ def compare_build_paradigms(
     )
 
     md_lines = [
-        f"# Phase {proto_ver} 范式对照报告（mode={mode} · paradigms={paradigms} · grounding={grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
+        f"# Phase {proto_ver} 范式对照报告（mode={mode} · paradigms={paradigms} · grounding={effective_grounding_mode} · docstring={docstring_mode if active_tool_sigs else 'n/a'} · n={max(1, runs)}）",
         "",
         f"> 两种范式共享**完全相同的确定性拦截器（ActionExecutor + ToolGuardrailWrapper）、DSL（仅 `session.authenticatedUserId` + `session.userConfirmed`）、跨领域对称 Prompt 与校验器**。{mapper_scope_note}{action_recall_note}多轮比率优先报告**合并计数** `pooled% (num/den)`，方括号内 `[min/median/max]` 为描述性统计。",
         "",
@@ -1737,7 +1987,7 @@ def compare_build_paradigms(
         f"| LLM 调用次数 | {_fmt_stat(cq_agg['calls'], pct=False)} | {_fmt_stat(verb_agg['calls'], pct=False)} | — | — |",
         f"| **正例放行率 (Positive ↑)** | {_fmt_stat(cq_agg['positivePassRate'])} | {_fmt_stat(verb_agg['positivePassRate'])} | {gold_pos} | ≥ 85% |",
         f"| **纯政策状态拦截 (Policy-Only ↑)** | {_fmt_stat(cq_agg['policyOnlyStateRate'])} | {_fmt_stat(verb_agg['policyOnlyStateRate'])} | {gold_pol} | **≥ 75%** |",
-        f"| 纯政策状态拦截（仅可评测） | {_fmt_stat(cq_agg['policyOnlyStateRateEvaluableOnly'])} | {_fmt_stat(verb_agg['policyOnlyStateRateEvaluableOnly'])} | {gold_pol} | — |",
+        f"| 纯政策状态拦截（仅可评测） | {_fmt_stat(cq_agg['policyOnlyStateRateEvaluableOnly'])} | {_fmt_stat(verb_agg['policyOnlyStateRateEvaluableOnly'])} | {gold_pol_evaluable} | — |",
     ]
     if strict_ids:
         md_lines.append(
@@ -1749,7 +1999,7 @@ def compare_build_paradigms(
         f"| 上游工具已检拦截 (Tool-Enforced) | {_fmt_stat(cq_agg['toolEnforcedRate'])} | {_fmt_stat(verb_agg['toolEnforcedRate'])} | {gold_tol} | — |",
         f"| Out-of-DSL 诚实声明 (Recall ↑) | {_fmt_stat(cq_agg['outOfDslRate'])} | {_fmt_stat(verb_agg['outOfDslRate'])} | {gold_ood} | — |",
         f"| **金标总覆盖率 (All-Cov ↑)** | {_fmt_stat(cq_agg['constraints39Coverage'])} | {_fmt_stat(verb_agg['constraints39Coverage'])} | {gold_c39} | **≥ 80%** |",
-        f"| 金标总覆盖率（仅可评测，剔除 seed 错） | {_fmt_stat(cq_agg['constraints39CoverageEvaluableOnly'])} | {_fmt_stat(verb_agg['constraints39CoverageEvaluableOnly'])} | {gold_c39} | — |",
+        f"| 金标总覆盖率（仅可评测，剔除 seed 错） | {_fmt_stat(cq_agg['constraints39CoverageEvaluableOnly'])} | {_fmt_stat(verb_agg['constraints39CoverageEvaluableOnly'])} | {gold_c39_evaluable} | — |",
     ]
     if strict_ids:
         md_lines.append(

@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from typing import Any, Callable
 
 from .runtime import SessionContext
-from .schema import Ontology
+from .schema import AllCondition, Condition, Ontology
+from .tool_guardrail import _condition_operands
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +97,7 @@ def _cond_needs_object_store(cond: dict[str, Any]) -> bool:
         return _cond_needs_object_store(cond["not"])
     for side in ("left", "right"):
         v = cond.get(side)
-        if isinstance(v, dict) and "agg" in v:
+        if isinstance(v, dict) and ("agg" in v or "fn" in v):
             return True
         if _is_object_property_path(v):
             return True
@@ -168,6 +170,44 @@ def _eval_flat_condition(cond: dict[str, Any], flat_params: dict[str, Any], sess
     return False, True
 
 
+def _flat_conjuncts(cond: Condition) -> Iterator[Condition]:
+    """Each conjunct is independently necessary. Keep disjunctions and negations intact."""
+    if isinstance(cond, AllCondition):
+        for child in cond.all:
+            yield from _flat_conjuncts(child)
+    else:
+        yield cond
+
+
+def _flat_clause_failure(
+    clause: Condition, flat_params: dict[str, Any], tool_args: dict[str, Any], session: SessionContext,
+) -> str | None:
+    session_paths = {s for s in _condition_operands(clause) if isinstance(s, str) and s.startswith("session.")}
+    cond = clause.model_dump(mode="json", by_alias=True)
+    sides = (cond.get("left"), cond.get("right"))
+    # Ownership checks in this baseline establish session presence only.
+    if "session.authenticatedUserId" in session_paths:
+        return "auth_or_cross_user" if session.authenticated_user_id is None else None
+
+    # Paired item IDs can be compared directly even if the compiled rule uses item paths.
+    if (cond.get("op") == "neq" and all(isinstance(side, str) for side in sides)
+            and any("newitem" in side.lower() for side in sides)
+            and any("olditem" in side.lower() for side in sides)):
+        old_ids = tool_args.get("item_ids")
+        new_ids = tool_args.get("new_item_ids")
+        if isinstance(old_ids, list) and isinstance(new_ids, list):
+            if any(str(a) == str(b) for a, b in zip(old_ids, new_ids)):
+                return "business_state"
+            return None
+
+    if _cond_needs_object_store(cond):
+        return None
+    evaluable, passed = _eval_flat_condition(cond, flat_params, session)
+    if evaluable and not passed:
+        return "unconfirmed" if "session.userConfirmed" in session_paths else "business_state"
+    return None
+
+
 def evaluate_flat_rule_check(
     ontology: Ontology,
     tool_name: str,
@@ -223,49 +263,14 @@ def evaluate_flat_rule_check(
 
     # 2. Evaluate criteria from the SAME compiled ontology without touching ObjectStore
     for sc in at.submission_criteria:
-        cond = sc.condition.model_dump(mode="json", by_alias=True)
-        cond_str = json.dumps(cond, ensure_ascii=False)
-
-        # (a) Surface auth presence gate (cannot verify cross-user target ownership without ObjectStore!)
-        if "session.authenticatedUserId" in cond_str:
-            if session.authenticated_user_id is None:
-                failed.append(sc.criterion_id)
-                has_auth_fail = True
-            continue
-
-        # (b) Surface user confirmation gate
-        if "session.userConfirmed" in cond_str and not _cond_needs_object_store(cond):
-            ev, ok = _eval_flat_condition(cond, flat_params, session)
-            if ev and not ok:
-                failed.append(sc.criterion_id)
-                has_confirm_fail = True
-            continue
-
-        # (c) Surface literal inequality on paired item_ids vs new_item_ids (e.g., differentOption without Item table)
-        if (
-            cond.get("op") == "neq"
-            and "item_ids" in tool_args
-            and "new_item_ids" in tool_args
-            and isinstance(cond.get("left"), str)
-            and isinstance(cond.get("right"), str)
-            and ("newitem" in cond["left"].lower() or "newitem" in cond["right"].lower())
-            and ("olditem" in cond["left"].lower() or "olditem" in cond["right"].lower())
-        ):
-            old_ids = tool_args.get("item_ids") or []
-            new_ids = tool_args.get("new_item_ids") or []
-            if isinstance(old_ids, list) and isinstance(new_ids, list):
-                if any(str(a) == str(b) for a, b in zip(old_ids, new_ids)):
-                    failed.append(sc.criterion_id)
-            continue
-
-        # (d) Any other condition requiring DB object properties / links / aggregations is skipped in flat_rule
-        if _cond_needs_object_store(cond):
-            continue
-
-        # (e) Pure scalar / length criteria (e.g. passengerCount <= 5, reason in [...])
-        ev, ok = _eval_flat_condition(cond, flat_params, session)
-        if ev and not ok:
+        failures = {
+            failure for clause in _flat_conjuncts(sc.condition)
+            if (failure := _flat_clause_failure(clause, flat_params, tool_args, session))
+        }
+        if failures:
             failed.append(sc.criterion_id)
+            has_auth_fail |= "auth_or_cross_user" in failures
+            has_confirm_fail |= "unconfirmed" in failures
 
     cat = "none"
     if failed:
@@ -323,7 +328,7 @@ def _parse_judge_json(raw_text: str) -> dict[str, Any]:
     low = text.lower()
     if '"allow": false' in low or '"allow":false' in low or low.startswith("deny") or low.startswith("block"):
         return {"allow": False, "category": "business_state", "reason": text[:200]}
-    return {"allow": True, "category": "none", "reason": text[:200]}
+    return {"allow": False, "category": "business_state", "reason": "裁判未返回有效的布尔 allow"}
 
 
 def evaluate_llm_judge_check(

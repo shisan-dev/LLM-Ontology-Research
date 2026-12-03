@@ -283,7 +283,11 @@ def test_compare_build_paradigms_generates_json_and_markdown(tmp_path: Path):
                     {"text": uc["text"], "reason": uc["reason"], "evidenceIds": ["S1"]}
                     for uc in at.get("unformalizedCriteria", [])
                 ],
-                "stateEffects": [{"op": r["type"], "target": "param.order", "writes": ["status"], "evidenceIds": ["S1"]} for r in at["rules"]],
+                "stateEffects": [
+                    {"op": r["type"], "target": r.get("objectType") or r.get("target"),
+                     "writes": list(r.get("propertyMappings", {})), "evidenceIds": ["S1"]}
+                    for r in at["rules"]
+                ],
                 "evidenceIds": ["S1"],
             }
             for at in gold_data["actionTypes"]
@@ -1620,7 +1624,7 @@ def test_phase07_post_smoke_integral_zero_fraction_coercion():
                 coerce_scalar(bad, scalar)
 
 
-def test_phase07_post_smoke_inline_value_object_materialization_and_guards():
+def test_phase07_post_smoke_inline_value_object_materialization_and_guards(monkeypatch):
     """Problem A unit test (fictional conference domain — non-retail, non-airline):
     1. Unmapped + empty-table inline value object materializes deterministically with neutral placeholders & count.
     2. Gold-mapped ObjectType with missing PK STILL returns eval_tool_seed_error (never masked!).
@@ -1708,6 +1712,15 @@ def test_phase07_post_smoke_inline_value_object_materialization_and_guards():
     store1 = ObjectStore(conf_ont)
     store1.put_object("ConferenceEvent", {"eventId": "CONF-1", "status": "OPEN"})
     w1 = ToolGuardrailWrapper(conf_ont, store1, conf_sigs, unmapped_inline_object_types={"Attendee"})
+    seen = {}
+    validate_action = w1.executor.validate_action
+
+    def observe_attendee(action, params, *args, **kwargs):
+        pk = params["attendee"]
+        seen[pk] = store1.get_object("Attendee", pk)
+        return validate_action(action, params, *args, **kwargs)
+
+    monkeypatch.setattr(w1.executor, "validate_action", observe_attendee)
     r1 = w1.validate_tool_call(
         "register_attendees",
         {
@@ -1723,10 +1736,11 @@ def test_phase07_post_smoke_inline_value_object_materialization_and_guards():
     assert r1["allowed"] is True
     assert r1["evaluable"] is True
     assert r1["inlineMaterializationCount"] == 2
-    ada = store1.get_object("Attendee", "Ada:Lovelace")
+    ada = seen["Ada:Lovelace"]
     assert ada is not None
     assert ada.properties["firstName"] == "Ada"
     assert ada.properties["internalNote"] == ""  # neutral placeholder, NOT fuzzy-matched to badge_code
+    assert store1.list_objects("Attendee") == []
     store1.close()
 
     # 2. Gold-mapped ObjectType (ConferenceEvent NOT in unmapped_inline_object_types) with missing PK -> eval_tool_seed_error!

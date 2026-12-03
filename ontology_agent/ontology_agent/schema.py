@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 SCALARS = frozenset({"string", "integer", "long", "double", "decimal",
                      "boolean", "date", "timestamp"})
@@ -1399,7 +1399,7 @@ LEGAL_RULE_TYPES = (
 )
 LEGAL_AGG_FNS = ("count", "sum", "avg", "min", "max")
 LEGAL_STATUSES = ("ACTIVE", "EXPERIMENTAL", "DEPRECATED")
-LEGAL_DECISION_TYPES = ("explicit", "modeling_choice", "uncertain", "inferred")
+LEGAL_DECISION_TYPES = get_args(DecisionType)
 
 SHARED_ENUM_SCHEMA_GUIDANCE = """【核心枚举字段合法取值清单（严格区分大小写，禁止自造取值）】
 - linkTypes[].cardinality 仅允许：ONE_TO_ONE | ONE_TO_MANY | MANY_TO_MANY（不存在 MANY_TO_ONE；多对一请写作 ONE_TO_MANY，将“一”的一端放 sourceObjectType、“多”的一端放 targetObjectType）。

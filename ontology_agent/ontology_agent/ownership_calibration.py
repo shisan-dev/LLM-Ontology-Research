@@ -291,7 +291,7 @@ def _cond_contains_eq(cond: Any, target_a: str, target_b_options: set[str] | Non
     if isinstance(cond, AllCondition):
         return any(_cond_contains_eq(c, target_a, target_b_options, const_val) for c in cond.all)
     if isinstance(cond, AnyCondition):
-        return any(_cond_contains_eq(c, target_a, target_b_options, const_val) for c in cond.any)
+        return bool(cond.any) and all(_cond_contains_eq(c, target_a, target_b_options, const_val) for c in cond.any)
     if isinstance(cond, NotCondition):
         return False
     if isinstance(cond, Comparison) and cond.op == "eq":
@@ -447,12 +447,22 @@ def calibrate_action_guardrails(
 
             for pid, pdef in at.parameters.items():
                 ref = params_types[pid]
-                if ref.kind != "object":
+                if ref.kind not in {"object", "object_list"}:
                     continue
                 tgt_ot_name = ref.name
                 cls_info = ownership_graph["classifications"].get(tgt_ot_name, {"kind": "shared"})
 
-                if cls_info["kind"] == "owned":
+                if ref.kind == "object_list" and cls_info["kind"] == "owned":
+                    # A scalar equality cannot establish ownership for every list member.
+                    missing_fk_issues.append(
+                        f"missing_ownership_path: 动作 {at.api_name} 参数 {pid} 缺少对集合中每个 {tgt_ot_name} 的归属校验"
+                        f"（主体 {principal_ot}）"
+                    )
+                    missing_fk_details.append({
+                        "action": at.api_name, "parameter": pid, "targetObjectType": tgt_ot_name,
+                        "principalObjectType": principal_ot, "reason": "unverified_list_ownership",
+                    })
+                elif cls_info["kind"] == "owned":
                     equiv_paths = {f"param.{pid}.{rp}" for rp in cls_info["equivalentDslRelativePaths"]}
                     already_has = any(
                         _cond_contains_eq(sc.condition, "session.authenticatedUserId", target_b_options=equiv_paths)

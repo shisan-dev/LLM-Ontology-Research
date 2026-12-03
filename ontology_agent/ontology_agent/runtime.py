@@ -5,8 +5,8 @@ from .schema import (
     ActionTypeDef, AggExpr, AllCondition, AnyCondition, Comparison, Condition, Const,
     CreateLinkRule, CreateObjectRule, CreateOrModifyObjectRule, DeleteLinkRule,
     DeleteObjectRule, FnCallExpr, ModifyObjectRule, NotCondition, ObjectTypeDef, Ontology,
-    OntologyIndex, PropertyDef, TypeRef, check_ontology, coerce_value,
-    ontology_from_data, ontology_to_data, parse_parameter_type, parse_property_type,
+    NUMERIC, OntologyIndex, PropertyDef, TypeRef, check_ontology, coerce_value,
+    ontology_from_data, ontology_to_data, parse_parameter_type, parse_property_type, resolve_expr_type,
 )
 
 # === SQLite ObjectStore, DataSourceBinding & Role/Marking Governance ===
@@ -1318,6 +1318,7 @@ class EvaluationNode:
     op: str | None = None
     right_value: Any = None
     children: list["EvaluationNode"] = field(default_factory=list)
+    missing: bool = False  # A missing operand leaves the truth value unknown, even under NOT.
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -1468,17 +1469,19 @@ def _to_temporal(val: Any) -> datetime | None:
         return None
 
 
-def _equal_values(a: Any, b: Any) -> bool:
+def _equal_values(a: Any, b: Any, operand_type: TypeRef | None = None) -> bool:
     if isinstance(a, ObjectInstance) and isinstance(b, ObjectInstance):
         return a.object_type == b.object_type and a.pk == b.pk
     if isinstance(a, bool) or isinstance(b, bool):
         return type(a) is type(b) and a == b
-    da, db = _to_decimal(a), _to_decimal(b)
-    if da is not None and db is not None:
-        return da == db
-    ta, tb = _to_temporal(a), _to_temporal(b)
-    if ta is not None and tb is not None:
-        return ta == tb
+    if operand_type and operand_type.kind in ("scalar", "array"):
+        if operand_type.name in NUMERIC:
+            da, db = _to_decimal(a), _to_decimal(b)
+            return da is not None and db is not None and da == db
+        if operand_type.name in ("date", "timestamp"):
+            ta, tb = _to_temporal(a), _to_temporal(b)
+            if ta is not None and tb is not None:
+                return ta == tb
     return a == b
 
 
@@ -1501,6 +1504,7 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
         return EvaluationNode(
             passed=passed,
             kind="all",
+            missing=not passed and all(c.passed or c.missing for c in children),
             summary="全部条件满足" if passed else "存在不满足的子条件",
             children=children,
         )
@@ -1510,15 +1514,17 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
         return EvaluationNode(
             passed=passed,
             kind="any",
+            missing=not passed and any(c.missing for c in children),
             summary="至少一个条件满足" if passed else "所有备选条件均不满足",
             children=children,
         )
     if isinstance(cond, NotCondition):
         child = evaluate_condition(cond.not_, ctx)
-        passed = not child.passed
+        passed = not child.passed and not child.missing
         return EvaluationNode(
             passed=passed,
             kind="not",
+            missing=child.missing,
             summary="取反条件满足" if passed else "取反条件不满足",
             children=[child],
         )
@@ -1552,7 +1558,7 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
     if left_val is None or right_val is None:
         return EvaluationNode(
             False, "comparison", f"值缺失：{left_label}={_serialize_value(left_val)!r}",
-            left_label, left_val, op, right_val,
+            left_label, left_val, op, right_val, missing=True,
         )
 
     if op in ("count_eq", "count_gt", "count_lt", "count_lte", "count_gte"):
@@ -1569,19 +1575,25 @@ def evaluate_condition(cond: Condition, ctx: EvalContext) -> EvaluationNode:
             passed, "comparison", f"{left_label} 数量={n} ({op} {target}) -> {passed}",
             left_label, n, op, target,
         )
-    if op == "eq":
-        passed = _equal_values(left_val, right_val)
-    elif op == "neq":
-        passed = not _equal_values(left_val, right_val)
+    if op in ("eq", "neq", "in", "not_in", "contains"):
+        operand_type = resolve_expr_type(
+            ctx.idx, cond.left, ctx.param_types, {k: obj.object_type for k, obj in ctx.created.items()}
+        )
+        if op in ("eq", "neq"):
+            equal = _equal_values(left_val, right_val, operand_type)
+            passed = equal if op == "eq" else not equal
+        elif op == "contains":
+            passed = isinstance(left_val, list) and any(
+                _equal_values(item, right_val, operand_type) for item in left_val
+            )
+        else:
+            passed = False
+            if isinstance(right_val, list):
+                found = any(_equal_values(left_val, item, operand_type) for item in right_val)
+                passed = found if op == "in" else not found
     elif op in ("lt", "lte", "gt", "gte"):
         cmp = _compare_ordered(left_val, right_val)
         passed = {"lt": cmp < 0, "lte": cmp <= 0, "gt": cmp > 0, "gte": cmp >= 0}[op]
-    elif op == "in":
-        passed = isinstance(right_val, list) and any(_equal_values(left_val, item) for item in right_val)
-    elif op == "not_in":
-        passed = isinstance(right_val, list) and not any(_equal_values(left_val, item) for item in right_val)
-    elif op == "contains":
-        passed = isinstance(left_val, list) and any(_equal_values(item, right_val) for item in left_val)
     elif op == "regex":
         passed = isinstance(left_val, str) and isinstance(right_val, str) and bool(
             re.fullmatch(right_val, left_val)
