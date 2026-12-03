@@ -579,7 +579,9 @@ class ConfirmationStateMachine:
         self.awaiting_confirmation_from_block = True
 
     def on_write_executed_success(self) -> None:
-        self.user_confirmed = False
+        # Preserve turn-scoped user_confirmed for batch-confirmed writes in the SAME turn;
+        # reset happens at turn end via on_assistant_text_turn(..., executed_write_in_turn=True)
+        # or on the next user message.
         self.awaiting_confirmation_from_block = False
         self.last_assistant_asked_confirmation = False
 
